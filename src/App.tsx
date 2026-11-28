@@ -10,7 +10,7 @@ import { OnboardingPage } from '@/pages/OnboardingPage';
 import { BusinessPage } from '@/pages/BusinessPage';
 import { BusinessNotFoundPage } from '@/pages/BusinessNotFoundPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
-import { DashboardAgenda } from '@/pages/dashboard/DashboardAgenda';
+import { AgendaPage } from '@/pages/dashboard/agenda/AgendaPage';
 import { DashboardServices } from '@/pages/dashboard/DashboardServices';
 import { DashboardClients } from '@/pages/dashboard/DashboardClients';
 import { DashboardHours } from '@/pages/dashboard/DashboardHours';
@@ -80,7 +80,13 @@ function App() {
           } />
           <Route path="/dashboard/agenda" element={
             <ProtectedDashboard>
-              <DashboardAgenda />
+              <AgendaPage />
+            </ProtectedDashboard>
+          } />
+          {/* Legacy route kept as a redirect for bookmarks */}
+          <Route path="/dashboard/agenda-prueba" element={
+            <ProtectedDashboard>
+              <Navigate to="/dashboard/agenda" replace />
             </ProtectedDashboard>
           } />
           <Route path="/dashboard/services" element={

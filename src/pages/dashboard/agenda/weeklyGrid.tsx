@@ -1,0 +1,487 @@
+import * as React from 'react';
+import type { AgendaAppointment } from '@/hooks/useAgendaData';
+import { STATUS_LABELS } from '@/utils/status';
+import { getTodayInTimezone } from '@/utils/dateTime';
+
+/* ===============================================================
+   Vertical & horizontal weekly grids — Agenda "Semanal".
+   Sticky: day/hour headers, time gutter, now-line + live clock.
+   Fully presentational: receives filtered appointments.
+   =============================================================== */
+
+/* ---------------- Time helpers ---------------- */
+export function minutesOfDay(timeStr: string): number {
+  const [h, m] = (timeStr || '00:00').split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return 0;
+  return h * 60 + m;
+}
+
+export function formatHHMM(date: Date, timezone: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+export function useNow(timezone: string, intervalMs = 20000) {
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), intervalMs);
+    return () => window.clearInterval(id);
+  }, [intervalMs]);
+  const time = formatHHMM(now, timezone);
+  return { now, time, minutes: minutesOfDay(time) };
+}
+
+export function useIsMobile(breakpoint = 768) {
+  const [isMobile, setIsMobile] = React.useState(
+    () => window.innerWidth < breakpoint
+  );
+  React.useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < breakpoint);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [breakpoint]);
+  return isMobile;
+}
+
+/* ---------------- Week labels ---------------- */
+export function shortWeekday(dateStr: string): string {
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
+}
+
+export function dayNumber(dateStr: string): number {
+  return new Date(dateStr + 'T00:00:00').getDate();
+}
+
+/* ---------------- Overlap helpers ---------------- */
+export interface ColouredAppointment extends AgendaAppointment {
+  _colIndex: number;
+  _colCount: number;
+}
+
+/** Assign each appointment a column (for vertical grid). */
+export function computeOverlaps(appointments: AgendaAppointment[]): ColouredAppointment[] {
+  if (appointments.length === 0) return [];
+  const sorted = [...appointments].sort((a, b) => minutesOfDay(a.time) - minutesOfDay(b.time));
+  const lastEnd: number[] = [];
+  const colOf = new Map<string, number>();
+  for (const apt of sorted) {
+    const start = minutesOfDay(apt.time) / 60;
+    const end = start + apt.totalDuration / 60;
+    let placed = false;
+    for (let i = 0; i < lastEnd.length; i++) {
+      if (start >= lastEnd[i] - 0.01) {
+        colOf.set(apt.id, i);
+        lastEnd[i] = end;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      colOf.set(apt.id, lastEnd.length);
+      lastEnd.push(end);
+    }
+  }
+  return sorted.map((apt) => ({
+    ...apt,
+    _colIndex: colOf.get(apt.id) ?? 0,
+    _colCount: lastEnd.length,
+  }));
+}
+
+export interface RowedAppointment extends AgendaAppointment {
+  _rowIndex: number;
+  _rowCount: number;
+}
+
+/** Assign each appointment a row (for horizontal grid). */
+export function computeRows(appointments: AgendaAppointment[]): RowedAppointment[] {
+  if (appointments.length === 0) return [];
+  const sorted = [...appointments].sort((a, b) => minutesOfDay(a.time) - minutesOfDay(b.time));
+  const lastEnd: number[] = [];
+  const rowOf = new Map<string, number>();
+  for (const apt of sorted) {
+    const start = minutesOfDay(apt.time) / 60;
+    const end = start + apt.totalDuration / 60;
+    let placed = false;
+    for (let i = 0; i < lastEnd.length; i++) {
+      if (start >= lastEnd[i] - 0.01) {
+        rowOf.set(apt.id, i);
+        lastEnd[i] = end;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      rowOf.set(apt.id, lastEnd.length);
+      lastEnd.push(end);
+    }
+  }
+  return sorted.map((apt) => ({
+    ...apt,
+    _rowIndex: rowOf.get(apt.id) ?? 0,
+    _rowCount: lastEnd.length,
+  }));
+}
+
+/* ---------------- Status -> class ---------------- */
+export function appointmentClass(status: string): string {
+  switch (status) {
+    case 'confirmed':
+    case 'completed':
+      return 'ap-appt-confirmed';
+    case 'pending':
+    case 'requires_deposit':
+      return 'ap-appt-pending';
+    case 'rejected':
+    case 'no_show':
+      return 'ap-appt-red';
+    case 'expired':
+      return 'ap-appt-expired';
+    default:
+      return 'ap-appt-muted';
+  }
+}
+
+/* ===============================================================
+   Vertical grid
+   =============================================================== */
+interface VerticalWeekGridProps {
+  dates: string[];
+  filteredByDate: Record<string, AgendaAppointment[]>;
+  calendarCountByDate: Record<string, number>;
+  selectedDate: string;
+  todayStr: string;
+  onDateSelect: (date: string) => void;
+  selectedAppointmentId: string | null;
+  onOpenAppointment: (apt: AgendaAppointment) => void;
+  bizTimezone: string;
+  isMobile: boolean;
+}
+
+export function VerticalWeekGrid({
+  dates,
+  filteredByDate,
+  calendarCountByDate,
+  selectedDate,
+  todayStr,
+  onDateSelect,
+  selectedAppointmentId,
+  onOpenAppointment,
+  bizTimezone,
+  isMobile,
+}: VerticalWeekGridProps) {
+  const now = useNow(bizTimezone);
+  const HOUR_HEIGHT = isMobile ? 40 : 52;
+  const GUTTER = isMobile ? 46 : 58;
+  const totalH = 24 * HOUR_HEIGHT;
+  const gridTemplate = `${GUTTER}px repeat(${dates.length}, minmax(0, 1fr))`;
+  const showNowLine = dates.includes(todayStr);
+  const nowTop = (now.minutes / 60) * HOUR_HEIGHT;
+  const scrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  // Auto-scroll to the current hour on mount / when the visible week changes
+  React.useEffect(() => {
+    if (!showNowLine) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const top = Math.max(0, nowTop - 140);
+    el.scrollTop = top;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dates.join('|'), showNowLine]);
+
+  return (
+    <div className="ap-week-wrap" role="group" aria-label="Vista semanal vertical">
+      <div className="ap-week-scroll" ref={scrollRef}>
+        {/* Sticky header: corner clock + day cells */}
+        <div
+          className="ap-week-head"
+          style={{ gridTemplateColumns: gridTemplate }}
+        >
+          <div className="ap-week-corner">
+            <span className="ap-week-corner-clock">{now.time}</span>
+            <span className="ap-week-corner-label">Ahora</span>
+          </div>
+          {dates.map((date) => {
+            const isToday = date === todayStr;
+            const isSelected = date === selectedDate;
+            const count = calendarCountByDate[date] || 0;
+            return (
+              <button
+                key={date}
+                type="button"
+                className="ap-week-day"
+                data-today={isToday ? 'true' : 'false'}
+                data-selected={isSelected ? 'true' : 'false'}
+                onClick={() => onDateSelect(date)}
+                aria-pressed={isSelected}
+                aria-label={`${shortWeekday(date)} ${dayNumber(date)}, ${count} turnos`}
+              >
+                <span className="ap-week-day-name">{shortWeekday(date)}</span>
+                <span className="ap-week-day-num">{dayNumber(date)}</span>
+                <span className="ap-week-day-badges">
+                  {count > 0 && <span className="ap-week-day-count">{count}</span>}
+                  {isToday && <span className="ap-week-day-today">HOY</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Scrollable body */}
+        <div className="ap-week-body" style={{ height: `${totalH}px` }}>
+          {/* Hour rows */}
+          <div className="ap-week-rows" style={{ gridTemplateColumns: gridTemplate, height: `${totalH}px` }}>
+            {Array.from({ length: 24 }, (_, h) => (
+              <React.Fragment key={h}>
+                <div className="ap-week-gutter">
+                  <span className="ap-week-gutter-num">{String(h).padStart(2, '0')}:00</span>
+                  <span className="ap-week-gutter-tick" aria-hidden="true" />
+                </div>
+                {dates.map((date) => (
+                  <div
+                    key={date}
+                    className="ap-week-cell"
+                    data-today={date === todayStr ? 'true' : 'false'}
+                    data-selected={date === selectedDate ? 'true' : 'false'}
+                    style={{ height: `${HOUR_HEIGHT}px` }}
+                    aria-hidden="true"
+                  />
+                ))}
+              </React.Fragment>
+            ))}
+          </div>
+
+          {/* Appointments overlay */}
+          <div className="ap-week-overlay" style={{ gridTemplateColumns: gridTemplate, height: `${totalH}px` }}>
+            <div aria-hidden="true" />
+            {dates.map((date) => {
+              const overlaps = computeOverlaps(filteredByDate[date] || []);
+              return (
+                <div key={date} className="ap-week-apptcol">
+                  {overlaps.map((apt) => {
+                    const top = (minutesOfDay(apt.time) / 60) * HOUR_HEIGHT;
+                    const height = Math.max((apt.totalDuration / 60) * HOUR_HEIGHT, 24);
+                    const slotWidth = 100 / apt._colCount;
+                    const left = apt._colIndex * slotWidth;
+                    const isSelected = selectedAppointmentId === apt.id;
+                    return (
+                      <button
+                        key={apt.id}
+                        type="button"
+                        className={`ap-appt ${appointmentClass(apt.status)}${isSelected ? ' ap-appt-selected' : ''}`}
+                        style={{
+                          top: `${Math.max(top, 1)}px`,
+                          height: `${height}px`,
+                          left: `calc(${left}% + 2px)`,
+                          width: `calc(${slotWidth}% - 4px)`,
+                        }}
+                        onClick={() => onOpenAppointment(apt)}
+                        aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
+                      >
+                        <span className="ap-appt-time">{apt.time}</span>
+                        {height >= 30 && <span className="ap-appt-name">{apt.clientName}</span>}
+                        {apt._colCount > 1 && height >= 32 && (
+                          <span className="ap-appt-more">+{apt._colCount - 1}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Now line */}
+          {showNowLine && (
+            <div className="ap-now-line" style={{ top: `${nowTop}px`, left: `${GUTTER}px`, right: '0px' }} aria-hidden="true">
+              <span className="ap-now-dot" />
+              <span className="ap-now-bubble">{now.time}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ===============================================================
+   Horizontal grid
+   =============================================================== */
+interface HorizontalWeekGridProps {
+  dates: string[];
+  filteredByDate: Record<string, AgendaAppointment[]>;
+  calendarCountByDate: Record<string, number>;
+  selectedDate: string;
+  todayStr: string;
+  onDateSelect: (date: string) => void;
+  selectedAppointmentId: string | null;
+  onOpenAppointment: (apt: AgendaAppointment) => void;
+  bizTimezone: string;
+  isMobile: boolean;
+}
+
+export function HorizontalWeekGrid({
+  dates,
+  filteredByDate,
+  calendarCountByDate,
+  selectedDate,
+  todayStr,
+  onDateSelect,
+  selectedAppointmentId,
+  onOpenAppointment,
+  bizTimezone,
+  isMobile,
+}: HorizontalWeekGridProps) {
+  const now = useNow(bizTimezone);
+  const HOUR_WIDTH = isMobile ? 36 : 46;
+  const DAY_LABEL_WIDTH = isMobile ? 56 : 76;
+  const APPT_ROW_HEIGHT = isMobile ? 30 : 22;
+  const APPT_ROW_GAP = 4;
+  const ROW_PAD = 8;
+  const BASE_ROW_HEIGHT = isMobile ? 130 : 92;
+
+  const rows = React.useMemo(
+    () =>
+      dates.map((date) => {
+        const appts = computeRows(filteredByDate[date] || []);
+        const rowCount = Math.max(appts.length > 0 ? appts.reduce((m, a) => Math.max(m, a._rowCount), 1) : 1, 1);
+        const contentH = appts.length === 0 ? 0 : rowCount * (APPT_ROW_HEIGHT + APPT_ROW_GAP) - APPT_ROW_GAP + ROW_PAD;
+        const height = Math.max(BASE_ROW_HEIGHT, contentH);
+        return { date, appts, rowCount, height };
+      }),
+    [dates, filteredByDate, APPT_ROW_HEIGHT, APPT_ROW_GAP, BASE_ROW_HEIGHT]
+  );
+
+  const totalH = rows.reduce((sum, r) => sum + r.height, 0);
+  const totalW = DAY_LABEL_WIDTH + 24 * HOUR_WIDTH;
+  const showNowLine = dates.includes(todayStr);
+  const nowLeft = DAY_LABEL_WIDTH + (now.minutes / 60) * HOUR_WIDTH;
+  const todayIdx = rows.findIndex((r) => r.date === todayStr);
+  const todayRowTop = todayIdx > 0 ? rows.slice(0, todayIdx).reduce((s, r) => s + r.height, 0) : 0;
+  const scrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  // Auto-scroll so the current time and the today row are visible
+  React.useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (showNowLine) {
+      const targetLeft = Math.max(0, nowLeft - el.clientWidth * 0.35);
+      el.scrollLeft = targetLeft;
+    }
+    if (todayIdx >= 0) {
+      const targetTop = Math.max(0, todayRowTop - el.clientHeight * 0.25);
+      el.scrollTop = targetTop;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dates.join('|'), showNowLine, todayIdx, todayRowTop]);
+
+  return (
+    <div className="ap-hweek-wrap" role="group" aria-label="Vista semanal horizontal">
+      <div className="ap-hweek-scroll" ref={scrollRef}>
+        {/* Sticky header: corner clock + hour labels */}
+        <div className="ap-hweek-head" style={{ width: `${totalW}px` }}>
+          <div className="ap-hweek-corner">
+            <span className="ap-week-corner-clock">{now.time}</span>
+            <span className="ap-week-corner-label">Ahora</span>
+          </div>
+          {Array.from({ length: 24 }, (_, h) => (
+            <div key={h} className="ap-hweek-hour" style={{ width: `${HOUR_WIDTH}px` }}>
+              <span className="ap-hweek-hour-num">{String(h).padStart(2, '0')}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Day rows */}
+        <div className="ap-hweek-body" style={{ width: `${totalW}px`, position: 'relative' }}>
+          {rows.map(({ date, appts, height }) => {
+            const isToday = date === todayStr;
+            const isSelected = date === selectedDate;
+            const count = calendarCountByDate[date] || 0;
+            return (
+              <div
+                key={date}
+                className="ap-hweek-row"
+                style={{
+                  height: `${height}px`,
+                  backgroundColor:
+                    isSelected && isToday
+                      ? 'color-mix(in srgb, var(--color-accent-500) 16%, transparent)'
+                      : isSelected
+                        ? 'color-mix(in srgb, var(--color-accent-500) 12%, transparent)'
+                        : isToday
+                          ? 'color-mix(in srgb, var(--color-accent-500) 10%, transparent)'
+                          : 'transparent',
+                }}
+              >
+                {/* hour hairlines */}
+                {Array.from({ length: 24 }, (_, h) => (
+                  <div
+                    key={`line-${h}`}
+                    className="ap-hweek-hourline"
+                    style={{ left: `${DAY_LABEL_WIDTH + h * HOUR_WIDTH}px` }}
+                  />
+                ))}
+
+                {/* sticky day label */}
+                <button
+                  type="button"
+                  className="ap-hweek-daylabel"
+                  data-today={isToday ? 'true' : 'false'}
+                  data-selected={isSelected ? 'true' : 'false'}
+                  onClick={() => onDateSelect(date)}
+                  aria-pressed={isSelected}
+                  aria-label={`${shortWeekday(date)} ${dayNumber(date)}, ${count} turnos`}
+                >
+                  <span className="ap-hweek-daylabel-name">{shortWeekday(date)}</span>
+                  <span className="ap-hweek-daylabel-num">{dayNumber(date)}</span>
+                  <span className="ap-hweek-daylabel-badges">
+                    {count > 0 && <span className="ap-hweek-daylabel-count">{count}</span>}
+                    {isToday && <span className="ap-hweek-daylabel-today">HOY</span>}
+                  </span>
+                </button>
+
+                {/* appointments */}
+                {appts.map((apt) => {
+                  const start = minutesOfDay(apt.time) / 60;
+                  const left = DAY_LABEL_WIDTH + start * HOUR_WIDTH + 2;
+                  const top = 4 + apt._rowIndex * (APPT_ROW_HEIGHT + APPT_ROW_GAP);
+                  const width = Math.max((apt.totalDuration / 60) * HOUR_WIDTH - 3, 26);
+                  const isSel = selectedAppointmentId === apt.id;
+                  return (
+                    <button
+                      key={apt.id}
+                      type="button"
+                      className={`ap-hweek-appt ${appointmentClass(apt.status)}${isSel ? ' ap-appt-selected' : ''}`}
+                      style={{ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${APPT_ROW_HEIGHT}px` }}
+                      onClick={() => onOpenAppointment(apt)}
+                      aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
+                    >
+                      <span className="ap-hweek-appt-name">{apt.clientName}</span>
+                      {!isMobile && (
+                        <span className="ap-hweek-appt-time">{apt.time}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+
+          {/* Now line */}
+          {showNowLine && (
+            <div
+              className="ap-hweek-nownline"
+              style={{ left: `${nowLeft}px`, height: `${totalH}px` }}
+              aria-hidden="true"
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
