@@ -21,8 +21,7 @@ function extractTokenFromHash(): { access_token: string; refresh_token: string }
 
 export function ResetPasswordPage() {
   const navigate = useNavigate();
-  const { activeTheme } = useTheme();
-  const isDark = activeTheme === 'dark';
+  const { isDark } = useTheme();
   const [password, setPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [error, setError] = React.useState('');
@@ -109,22 +108,22 @@ export function ResetPasswordPage() {
             }}
           >
             <div className="flex justify-center mb-6">
-              <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-2xl shadow-emerald-500/30">
+              <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-accent-500 to-accent-600 shadow-2xl shadow-accent-500/30">
                 <span className="text-3xl font-black text-white">N</span>
               </div>
             </div>
             <h1 className={`text-3xl font-black tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'} mb-2`}
-              style={{ fontFamily: "'Space Grotesk', 'Inter', system-ui, sans-serif" }}>
+              style={{ fontFamily: "'Fraunces', Georgia, serif" }}>
               Neudi
             </h1>
-            <p className={`text-sm ${isDark ? 'text-emerald-200/50' : 'text-zinc-500'}`}>
+            <p className={`text-sm ${isDark ? 'text-accent-200/50' : 'text-zinc-500'}`}>
               {success ? 'Contraseña actualizada' : 'Crear nueva contraseña'}
             </p>
           </div>
 
           <GlowingCard>
             <div
-              className={`relative rounded-2xl border p-6 sm:p-8 transition-all duration-1000 ${isDark ? 'border-emerald-500/20 bg-emerald-950/20 backdrop-blur-xl' : 'border-emerald-300/50 bg-white/80 backdrop-blur-xl'}`}
+              className={`relative rounded-2xl border p-6 sm:p-8 transition-all duration-1000 ${isDark ? 'border-accent-500/20 bg-accent-950/20 backdrop-blur-xl' : 'border-accent-300/50 bg-white/80 backdrop-blur-xl'}`}
               style={{
                 opacity: loaded ? 1 : 0,
                 transform: loaded ? 'translateY(0)' : 'translateY(20px)',
@@ -132,25 +131,25 @@ export function ResetPasswordPage() {
               }}
             >
               <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
-                <div className={`absolute -top-24 right-0 w-48 h-48 ${isDark ? 'bg-emerald-500/10' : 'bg-emerald-200/40'} rounded-full blur-3xl`} />
-                <div className={`absolute -bottom-24 left-0 w-48 h-48 ${isDark ? 'bg-teal-500/10' : 'bg-teal-200/40'} rounded-full blur-3xl`} />
+                <div className={`absolute -top-24 right-0 w-48 h-48 ${isDark ? 'bg-accent-500/10' : 'bg-accent-200/40'} rounded-full blur-3xl`} />
+                <div className={`absolute -bottom-24 left-0 w-48 h-48 ${isDark ? 'bg-accent-500/10' : 'bg-accent-200/40'} rounded-full blur-3xl`} />
               </div>
 
               <div className="relative">
                 {checking ? (
                   <div className="text-center py-8">
-                    <svg className="animate-spin h-8 w-8 mx-auto text-emerald-500" viewBox="0 0 24 24" fill="none">
+                    <svg className="animate-spin h-8 w-8 mx-auto text-accent-500" viewBox="0 0 24 24" fill="none">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
-                    <p className={`text-sm mt-4 ${isDark ? 'text-emerald-200/60' : 'text-zinc-500'}`}>
+                    <p className={`text-sm mt-4 ${isDark ? 'text-accent-200/60' : 'text-zinc-500'}`}>
                       Verificando enlace...
                     </p>
                   </div>
                 ) : success ? (
                   <div className="text-center">
-                    <div className={`inline-flex items-center justify-center w-14 h-14 rounded-full mb-4 ${isDark ? 'bg-emerald-500/20' : 'bg-emerald-100'}`}>
-                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={isDark ? 'text-emerald-400' : 'text-emerald-600'}>
+                    <div className={`inline-flex items-center justify-center w-14 h-14 rounded-full mb-4 ${isDark ? 'bg-accent-500/20' : 'bg-accent-100'}`}>
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={isDark ? 'text-accent-400' : 'text-accent-600'}>
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" strokeLinecap="round" />
                         <path d="M22 4L12 14.01l-3-3" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
@@ -158,12 +157,12 @@ export function ResetPasswordPage() {
                     <h3 className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                       ¡Contraseña actualizada!
                     </h3>
-                    <p className={`text-sm leading-relaxed mb-6 ${isDark ? 'text-emerald-200/60' : 'text-zinc-500'}`}>
+                    <p className={`text-sm leading-relaxed mb-6 ${isDark ? 'text-accent-200/60' : 'text-zinc-500'}`}>
                       Tu contraseña fue actualizada correctamente. Ya podés iniciar sesión.
                     </p>
                     <button
                       onClick={() => navigate('/login')}
-                      className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-emerald-500/25"
+                      className="w-full rounded-xl bg-gradient-to-r from-accent-600 to-accent-600 px-6 py-3 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-accent-500/25"
                     >
                       Ir al login
                     </button>
@@ -184,7 +183,7 @@ export function ResetPasswordPage() {
                     {sessionValid && (
                       <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
-                          <label htmlFor="password" className={`block text-sm font-medium mb-1.5 ${isDark ? 'text-emerald-100/80' : 'text-zinc-700'}`}>
+                          <label htmlFor="password" className={`block text-sm font-medium mb-1.5 ${isDark ? 'text-accent-100/80' : 'text-zinc-700'}`}>
                             Nueva contraseña
                           </label>
                           <input
@@ -194,12 +193,12 @@ export function ResetPasswordPage() {
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="Tu nueva contraseña"
                             autoComplete="new-password"
-                            className={`w-full rounded-xl border bg-white/50 dark:bg-zinc-900/50 backdrop-blur-sm px-4 py-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500/50 ${isDark ? 'border-emerald-500/20 hover:border-emerald-500/30' : 'border-emerald-200 hover:border-emerald-300'}`}
+                            className={`w-full rounded-xl border bg-white/50 dark:bg-zinc-900/50 backdrop-blur-sm px-4 py-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-accent-500/30 focus:border-accent-500/50 ${isDark ? 'border-accent-500/20 hover:border-accent-500/30' : 'border-accent-200 hover:border-accent-300'}`}
                           />
                         </div>
 
                         <div>
-                          <label htmlFor="confirm-password" className={`block text-sm font-medium mb-1.5 ${isDark ? 'text-emerald-100/80' : 'text-zinc-700'}`}>
+                          <label htmlFor="confirm-password" className={`block text-sm font-medium mb-1.5 ${isDark ? 'text-accent-100/80' : 'text-zinc-700'}`}>
                             Confirmar contraseña
                           </label>
                           <input
@@ -209,7 +208,7 @@ export function ResetPasswordPage() {
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             placeholder="Repetí tu contraseña"
                             autoComplete="new-password"
-                            className={`w-full rounded-xl border bg-white/50 dark:bg-zinc-900/50 backdrop-blur-sm px-4 py-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500/50 ${isDark ? 'border-emerald-500/20 hover:border-emerald-500/30' : 'border-emerald-200 hover:border-emerald-300'}`}
+                            className={`w-full rounded-xl border bg-white/50 dark:bg-zinc-900/50 backdrop-blur-sm px-4 py-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-accent-500/30 focus:border-accent-500/50 ${isDark ? 'border-accent-500/20 hover:border-accent-500/30' : 'border-accent-200 hover:border-accent-300'}`}
                           />
                         </div>
 
@@ -227,7 +226,7 @@ export function ResetPasswordPage() {
                         <button
                           type="submit"
                           disabled={isUpdating}
-                          className="group relative inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-9 py-4 text-lg font-bold text-white shadow-2xl shadow-emerald-500/25 transition-all duration-500 hover:shadow-emerald-500/40 hover:scale-105 active:scale-100 overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 w-full"
+                          className="group relative inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-accent-600 to-accent-600 px-9 py-4 text-lg font-bold text-white shadow-2xl shadow-accent-500/25 transition-all duration-500 hover:shadow-accent-500/40 hover:scale-105 active:scale-100 overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 w-full"
                         >
                           <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out" />
                           <span className="relative z-10">
@@ -261,7 +260,7 @@ export function ResetPasswordPage() {
           >
             <button
               onClick={() => navigate('/login')}
-              className={`text-sm inline-flex items-center gap-1.5 transition-colors duration-300 ${isDark ? 'text-emerald-200/40 hover:text-emerald-200/70' : 'text-zinc-400 hover:text-zinc-600'}`}
+              className={`text-sm inline-flex items-center gap-1.5 transition-colors duration-300 ${isDark ? 'text-accent-200/40 hover:text-accent-200/70' : 'text-zinc-400 hover:text-zinc-600'}`}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M19 12H5" strokeLinecap="round" />

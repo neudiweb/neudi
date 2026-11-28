@@ -1,48 +1,109 @@
 /* ════════════════════════════════════════════
-   LANDING REDESIGN — "Editorial Ledger"
-   Appointment-ledger identity: warm paper (light)
-   and deep ink green-black (dark), one deep-green
-   accent. Fraunces display + Inter body + IBM Plex Mono
+   LANDING REDESIGN - "Editorial Ledger"
+   Appointment-ledger identity (warm paper + deep ink).
+   4 temas: Pastel (claro/oscuro) + Armonioso (claro/oscuro).
+   Fraunces display + Inter body + IBM Plex Mono
    ════════════════════════════════════════════ */
 
 .landing {
-  --lp-paper: #f5f2ec;
-  --lp-surface: #fffefb;
-  --lp-surface-2: #edeae1;
-  --lp-ink: #182219;
-  --lp-ink-2: #465349;
-  --lp-ink-3: #667267;
-  --lp-hairline: #e0dbcd;
-  --lp-hairline-strong: #cdc7b6;
-  --lp-accent: #0c6b45;
-  --lp-accent-strong: #093f30;
-  --lp-accent-soft: #dfe9de;
-  --lp-accent-glow: rgba(12, 107, 69, 0.18);
-  --lp-ticket: #ffffff;
-  --lp-shadow: 0 28px 60px -28px rgba(24, 34, 25, 0.35);
-  --lp-shadow-tight: 0 2px 6px rgba(24, 34, 25, 0.12);
+  --lp-paper: #f6f1e9;
+  --lp-surface: #fffcf7;
+  --lp-surface-2: #eae3d3;
+  --lp-ink: #26332d;
+  --lp-ink-2: #56665c;
+  --lp-ink-3: #7d8a7e;
+  --lp-hairline: #d9d2c2;
+  --lp-hairline-strong: #c4bba4;
+  --lp-accent: #33786b;
+  --lp-accent-strong: #235a4d;
+  --lp-accent-soft: #d8e8de;
+  --lp-accent-glow: rgba(51, 120, 107, 0.18);
+  --lp-ticket: #fffcf7;
+  --lp-shadow: 0 28px 60px -28px rgba(38, 51, 45, 0.3);
+  --lp-shadow-tight: 0 2px 6px rgba(38, 51, 45, 0.12);
   background: var(--lp-paper);
   color: var(--lp-ink);
   font-family: 'Inter', system-ui, sans-serif;
   color-scheme: light;
 }
 
-[data-theme="dark"] .landing {
-  --lp-paper: #0c120e;
-  --lp-surface: #131a15;
-  --lp-surface-2: #1a231c;
-  --lp-ink: #ecf2ec;
-  --lp-ink-2: #a6b5a9;
-  --lp-ink-3: #6f7f71;
-  --lp-hairline: #222d25;
-  --lp-hairline-strong: #31402f;
-  --lp-accent: #3fd78c;
-  --lp-accent-strong: #2bd07a;
-  --lp-accent-soft: #18251d;
-  --lp-accent-glow: rgba(63, 215, 140, 0.18);
-  --lp-ticket: #161f19;
+/* === Tema: pastel-claro === */
+[data-theme="pastel-claro"] .landing {
+  --lp-paper: #fdeef6;
+  --lp-surface: #fffafd;
+  --lp-surface-2: #f7e4ef;
+  --lp-ink: #4a2c40;
+  --lp-ink-2: #7c5470;
+  --lp-ink-3: #a47d95;
+  --lp-hairline: #eccee0;
+  --lp-hairline-strong: #ddb9cd;
+  --lp-accent: #e56fa6;
+  --lp-accent-strong: #c0407c;
+  --lp-accent-soft: #fadce9;
+  --lp-accent-glow: rgba(229, 111, 166, 0.18);
+  --lp-ticket: #fffafd;
+  --lp-shadow: 0 28px 60px -28px rgba(74, 44, 64, 0.35);
+  --lp-shadow-tight: 0 2px 6px rgba(74, 44, 64, 0.12);
+  color-scheme: light;
+}
+
+/* === Tema: pastel-oscuro === */
+[data-theme="pastel-oscuro"] .landing {
+  --lp-paper: #1f1420;
+  --lp-surface: #291c2b;
+  --lp-surface-2: #332339;
+  --lp-ink: #fae9f4;
+  --lp-ink-2: #d4b6c9;
+  --lp-ink-3: #967897;
+  --lp-hairline: #382636;
+  --lp-hairline-strong: #4d3649;
+  --lp-accent: #f29ac1;
+  --lp-accent-strong: #e06fa4;
+  --lp-accent-soft: #3b2133;
+  --lp-accent-glow: rgba(242, 154, 193, 0.18);
+  --lp-ticket: #291c2b;
   --lp-shadow: 0 30px 70px -28px rgba(0, 0, 0, 0.7);
-  --lp-shadow-tight: 0 2px 10px rgba(0, 0, 0, 0.45);
+  --lp-shadow-tight: 0 2px 10px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+/* === Tema: armonioso-claro === */
+[data-theme="armonioso-claro"] .landing {
+  --lp-paper: #f6f1e9;
+  --lp-surface: #fffcf7;
+  --lp-surface-2: #eae3d3;
+  --lp-ink: #26332d;
+  --lp-ink-2: #56665c;
+  --lp-ink-3: #7d8a7e;
+  --lp-hairline: #d9d2c2;
+  --lp-hairline-strong: #c4bba4;
+  --lp-accent: #33786b;
+  --lp-accent-strong: #235a4d;
+  --lp-accent-soft: #d8e8de;
+  --lp-accent-glow: rgba(51, 120, 107, 0.18);
+  --lp-ticket: #fffcf7;
+  --lp-shadow: 0 28px 60px -28px rgba(38, 51, 45, 0.3);
+  --lp-shadow-tight: 0 2px 6px rgba(38, 51, 45, 0.12);
+  color-scheme: light;
+}
+
+/* === Tema: armonioso-oscuro === */
+[data-theme="armonioso-oscuro"] .landing {
+  --lp-paper: #101a15;
+  --lp-surface: #16221b;
+  --lp-surface-2: #1d2b23;
+  --lp-ink: #ecf2ec;
+  --lp-ink-2: #a9b8ab;
+  --lp-ink-3: #6f7f72;
+  --lp-hairline: #223128;
+  --lp-hairline-strong: #2f4238;
+  --lp-accent: #58d2a5;
+  --lp-accent-strong: #2fa476;
+  --lp-accent-soft: #18261e;
+  --lp-accent-glow: rgba(88, 210, 165, 0.18);
+  --lp-ticket: #16221b;
+  --lp-shadow: 0 30px 70px -28px rgba(0, 0, 0, 0.6);
+  --lp-shadow-tight: 0 2px 10px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
 }
 

@@ -9,9 +9,9 @@ import * as React from 'react';
 export function AuroraBackground() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute -top-40 -left-40 w-[800px] h-[800px] rounded-full bg-gradient-to-br from-emerald-500/20 via-teal-500/10 to-transparent blur-3xl animate-aurora-1" />
-      <div className="absolute top-1/3 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-teal-500/15 via-green-500/10 to-transparent blur-3xl animate-aurora-2" />
-      <div className="absolute -bottom-40 left-1/4 w-[700px] h-[700px] rounded-full bg-gradient-to-br from-emerald-500/10 via-lime-500/5 to-transparent blur-3xl animate-aurora-3" />
+      <div className="absolute -top-40 -left-40 w-[800px] h-[800px] rounded-full bg-gradient-to-br from-accent-500/20 via-accent-500/10 to-transparent blur-3xl animate-aurora-1" />
+      <div className="absolute top-1/3 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-accent-500/15 via-accent-500/10 to-transparent blur-3xl animate-aurora-2" />
+      <div className="absolute -bottom-40 left-1/4 w-[700px] h-[700px] rounded-full bg-gradient-to-br from-accent-500/10 via-accent-500/5 to-transparent blur-3xl animate-aurora-3" />
     </div>
   );
 }
@@ -37,7 +37,7 @@ export function ParticleField() {
       {Array.from({ length: 15 }, (_, i) => (
         <div
           key={i}
-          className="absolute rounded-full bg-emerald-400/15 dark:bg-emerald-300/10 animate-float-slow"
+          className="absolute rounded-full bg-accent-400/15 dark:bg-accent-300/10 animate-float-slow"
           style={{
             left: `${(i * 7.3) % 100}%`,
             top: `${(i * 11.7) % 100}%`,
@@ -58,7 +58,7 @@ export function GridOverlay() {
     <div
       className="absolute inset-0 opacity-[0.03] dark:opacity-[0.06] pointer-events-none"
       style={{
-        backgroundImage: `linear-gradient(rgba(16,185,129,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.5) 1px, transparent 1px)`,
+        backgroundImage: `linear-gradient(color-mix(in srgb, var(--color-accent-500) 50%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-accent-500) 50%, transparent) 1px, transparent 1px)`,
         backgroundSize: '60px 60px',
         animation: 'gridMove 20s linear infinite',
       }}
@@ -91,7 +91,7 @@ export function GlowingCard({ children, className = '' }: { children: React.Reac
         <div
           className="pointer-events-none absolute -inset-px rounded-2xl opacity-100 transition-opacity duration-300"
           style={{
-            background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(16, 185, 129, 0.15), transparent 40%)`,
+            background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, color-mix(in srgb, var(--color-accent-500) 15%, transparent), transparent 40%)`,
           }}
         />
       )}
@@ -117,7 +117,7 @@ export function FloatingLogo() {
           transformStyle: 'preserve-3d',
         }}
       >
-        <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-2xl shadow-emerald-500/30 transition-all duration-500 hover:rotate-6 hover:scale-110">
+        <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-accent-600 to-accent-700 shadow-2xl shadow-accent-500/30 transition-all duration-500 hover:rotate-6 hover:scale-110">
           <span className="text-3xl font-black text-white">N</span>
         </div>
       </div>
@@ -136,7 +136,7 @@ export function ShimmerButton({ children, onClick, className = '', disabled = fa
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`group relative inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-9 py-3 text-lg font-bold text-white shadow-2xl shadow-emerald-500/25 transition-all duration-500 hover:shadow-emerald-500/40 hover:scale-105 active:scale-100 overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${className}`}
+      className={`group relative inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-accent-600 to-accent-700 px-9 py-3 text-lg font-bold text-white shadow-2xl shadow-accent-500/25 transition-all duration-500 hover:shadow-accent-500/40 hover:scale-105 active:scale-100 overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${className}`}
     >
       <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out" />
       <span className="relative z-10 flex items-center gap-2">{children}</span>
@@ -148,8 +148,8 @@ export function ShimmerButton({ children, onClick, className = '', disabled = fa
 export function PulseDot() {
   return (
     <span className="relative flex h-3 w-3">
-      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-      <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-400 opacity-75"></span>
+      <span className="relative inline-flex rounded-full h-3 w-3 bg-accent-500"></span>
     </span>
   );
 }

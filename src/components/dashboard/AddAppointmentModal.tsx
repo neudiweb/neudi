@@ -206,14 +206,14 @@ export function AddAppointmentModal({
       role="dialog"
       backdropClassName="absolute inset-0 bg-black/40 backdrop-blur-sm"
       onBackdropClick={closeModal}
-      panelClassName="relative w-full max-w-lg bg-white dark:bg-zinc-900 shadow-2xl rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800"
+      panelClassName="relative w-full max-w-lg bg-[var(--ed-surface)] shadow-2xl rounded-2xl overflow-hidden border border-[var(--ed-hairline)]"
     >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Agregar turno</h2>
+        <div className="px-6 py-4 border-b border-[var(--ed-hairline)] flex items-center justify-between">
+          <h2 className="text-base font-semibold text-[var(--ed-ink)]">Agregar turno</h2>
           <button
             onClick={closeModal}
-            className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 transition-colors"
+            className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-[var(--ed-surface-hover)] text-[var(--ed-muted)] transition-colors"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
@@ -225,7 +225,7 @@ export function AddAppointmentModal({
         <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
           {/* Client name */}
           <div>
-            <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Nombre del cliente *</label>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Nombre del cliente *</label>
             <Input
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
@@ -236,7 +236,7 @@ export function AddAppointmentModal({
 
           {/* Phone */}
           <div>
-            <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Teléfono *</label>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Teléfono *</label>
             <Input
               value={formPhone}
               onChange={(e) => setFormPhone(e.target.value)}
@@ -247,7 +247,7 @@ export function AddAppointmentModal({
 
           {/* Email */}
           <div>
-            <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Email</label>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Email</label>
             <Input
               type="email"
               value={formEmail}
@@ -259,9 +259,9 @@ export function AddAppointmentModal({
 
           {/* Service */}
           <div>
-            <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Servicios *</label>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Servicios *</label>
             {services.length === 0 ? (
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">Cargando servicios...</p>
+              <p className="text-xs text-[var(--ed-muted)] py-2">Cargando servicios...</p>
             ) : (
               <div className="space-y-2">
                 {services.map((s) => {
@@ -272,13 +272,13 @@ export function AddAppointmentModal({
                       onClick={() => toggleService(s.id)}
                       className={`w-full text-left p-3 rounded-xl border transition-all duration-200 flex items-center justify-between ${
                         isSelected
-                          ? 'border-zinc-700 dark:border-zinc-300 bg-zinc-50 dark:bg-zinc-800/50 ring-1 ring-zinc-500/20 shadow-sm'
-                          : 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          ? 'border-[var(--color-accent-500)] bg-[var(--ed-accent-tint)] shadow-sm'
+                          : 'border-[var(--ed-hairline)] hover:border-[var(--ed-ink-soft)] hover:bg-[var(--ed-surface-hover)]'
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
-                          isSelected ? 'bg-zinc-900 dark:bg-zinc-900 border-zinc-600 dark:border-zinc-400' : 'border-zinc-200 dark:border-zinc-700'
+                          isSelected ? 'bg-[var(--color-accent-500)] border-[var(--color-accent-500)]' : 'border-[var(--ed-hairline)]'
                         }`}>
                           {isSelected && (
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
@@ -286,11 +286,11 @@ export function AddAppointmentModal({
                             </svg>
                           )}
                         </div>
-                        <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{s.name}</span>
+                        <span className="text-sm font-semibold text-[var(--ed-ink)]">{s.name}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">${Number(s.price)?.toLocaleString('es-AR')}</span>
-                        <span className="block text-xs text-zinc-500 dark:text-zinc-400">{s.duration_minutes} min</span>
+                        <span className="text-sm font-semibold text-[var(--ed-ink)]">${Number(s.price)?.toLocaleString('es-AR')}</span>
+                        <span className="block text-xs text-[var(--ed-muted)]">{s.duration_minutes} min</span>
                       </div>
                     </button>
                   );
@@ -300,12 +300,12 @@ export function AddAppointmentModal({
           </div>
 
           {selectedServiceIds.length > 0 && (
-            <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800">
+            <div className="p-3 rounded-xl bg-[var(--ed-paper-deep)] border border-[var(--ed-hairline)]">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-zinc-500 dark:text-zinc-400">{selectedServiceIds.length} {selectedServiceIds.length === 1 ? 'servicio' : 'servicios'}</span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">${totalPrice.toLocaleString('es-AR')}</span>
+                <span className="text-[var(--ed-muted)]">{selectedServiceIds.length} {selectedServiceIds.length === 1 ? 'servicio' : 'servicios'}</span>
+                <span className="font-semibold text-[var(--ed-ink)]">${totalPrice.toLocaleString('es-AR')}</span>
               </div>
-              <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+              <div className="flex items-center justify-between text-xs text-[var(--ed-muted)] mt-1">
                 <span>Duración</span>
                 <span>{totalDuration} min</span>
               </div>
@@ -314,7 +314,7 @@ export function AddAppointmentModal({
 
           {/* Date and Time */}
           <div>
-            <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Fecha *</label>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Fecha *</label>
             <Input
               type="date"
               value={formDate}
@@ -326,11 +326,11 @@ export function AddAppointmentModal({
           {/* Available time slots */}
           {selectedServiceIds.length > 0 && formDate && (
             <div>
-              <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Horarios disponibles</label>
+              <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Horarios disponibles</label>
               {addLoadingSlots ? (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">Cargando horarios...</p>
               ) : addSlots.length === 0 ? (
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">No hay horarios disponibles para esta fecha con los servicios seleccionados.</p>
+                <p className="text-xs text-[var(--ed-muted)] py-2">No hay horarios disponibles para esta fecha con los servicios seleccionados.</p>
               ) : (
                 <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
                   {addSlots.map((slot) => (
@@ -339,10 +339,10 @@ export function AddAppointmentModal({
                       onClick={() => { setFormTime(slot.time); onError(null); }}
                       className={`px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:scale-105 active:scale-95 ${
                         formTime === slot.time
-                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-md'
+                          ? 'bg-[var(--ed-ink)] text-[var(--ed-paper)] shadow-md'
                           : slot.available
-                          ? 'bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 hover:border-zinc-400 dark:hover:border-zinc-500'
-                          : 'bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400/40 cursor-not-allowed opacity-50'
+                          ? 'bg-[var(--ed-surface)] border border-[var(--ed-hairline)] text-[var(--ed-ink)] hover:border-[var(--ed-ink-soft)]'
+                          : 'bg-[var(--ed-paper-deep)] border border-[var(--ed-hairline-soft)] text-[var(--ed-muted)] cursor-not-allowed opacity-50'
                       }`}
                       disabled={!slot.available}
                     >
@@ -356,29 +356,29 @@ export function AddAppointmentModal({
 
           {/* Notes */}
           <div>
-            <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Notas</label>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Notas</label>
             <textarea
               value={formNotes}
               onChange={(e) => setFormNotes(e.target.value)}
               placeholder="Observaciones..."
               rows={3}
-              className="w-full border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-sm bg-zinc-50 dark:bg-zinc-800/50 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-zinc-100/20 focus:border-zinc-500/50 transition-all resize-none"
+              className="w-full border border-[var(--ed-hairline)] rounded-xl px-4 py-3 text-sm bg-[var(--ed-surface)] text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] focus:border-transparent transition-all resize-none"
             />
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-3">
+        <div className="px-6 py-4 border-t border-[var(--ed-hairline)] flex justify-end gap-3">
           <button
             onClick={closeModal}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:bg-zinc-800 transition-all duration-200"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] text-[var(--ed-ink)] hover:bg-[var(--ed-surface-hover)] transition-all duration-200"
           >
             Cancelar
           </button>
           <button
             onClick={() => { onError(null); handleAddAppointment(); }}
             disabled={!formName.trim() || !formPhone.trim() || selectedServiceIds.length === 0 || !formDate || !formTime || savingAppointment}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-md"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--ed-ink)] text-[var(--ed-paper)] shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-md"
           >
             {savingAppointment ? 'Guardando...' : 'Agregar turno'}
           </button>

@@ -104,14 +104,14 @@ export function RescheduleModal({
       role="dialog"
       backdropClassName="absolute inset-0 bg-black/40 backdrop-blur-sm"
       onBackdropClick={onClose}
-      panelClassName="relative w-full max-w-lg bg-white dark:bg-zinc-900 shadow-2xl rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800"
+      panelClassName="relative w-full max-w-lg bg-[var(--ed-surface)] shadow-2xl rounded-2xl overflow-hidden border border-[var(--ed-hairline)]"
     >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Reagendar turno</h2>
+        <div className="px-6 py-4 border-b border-[var(--ed-hairline)] flex items-center justify-between">
+          <h2 className="text-base font-semibold text-[var(--ed-ink)]">Reagendar turno</h2>
           <button
             onClick={onClose}
-            className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 transition-colors"
+            className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-[var(--ed-surface-hover)] text-[var(--ed-muted)] transition-colors"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
@@ -120,14 +120,14 @@ export function RescheduleModal({
         </div>
 
         {/* Current appointment info */}
-        <div className="px-6 py-3 bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
-          <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">Turno actual</p>
+        <div className="px-6 py-3 bg-[var(--ed-paper-deep)] border-b border-[var(--ed-hairline)]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ed-muted)] mb-1">Turno actual</p>
           <div className="flex items-center gap-2 text-sm flex-wrap">
-            <span className="font-semibold text-zinc-900 dark:text-zinc-100">{appointment.clientName}</span>
-            <span className="text-zinc-500 dark:text-zinc-400">·</span>
-            <span className="text-zinc-500 dark:text-zinc-400">{appointment.serviceNames}</span>
-            <span className="text-zinc-500 dark:text-zinc-400">·</span>
-            <span className="text-zinc-500 dark:text-zinc-400">{appointment.date} a las {appointment.time}</span>
+            <span className="font-semibold text-[var(--ed-ink)]">{appointment.clientName}</span>
+            <span className="text-[var(--ed-muted)]">·</span>
+            <span className="text-[var(--ed-muted)]">{appointment.serviceNames}</span>
+            <span className="text-[var(--ed-muted)]">·</span>
+            <span className="text-[var(--ed-muted)]">{appointment.date} a las {appointment.time}</span>
           </div>
         </div>
 
@@ -135,7 +135,7 @@ export function RescheduleModal({
         <div className="p-6 space-y-4 max-h-[50vh] overflow-y-auto">
           {/* New date */}
           <div>
-            <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Nueva fecha *</label>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Nueva fecha *</label>
             <Input
               type="date"
               value={rescheduleDate}
@@ -147,11 +147,11 @@ export function RescheduleModal({
 
           {/* New time */}
           <div>
-            <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">Nuevo horario *</label>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Nuevo horario *</label>
             {rescheduleLoadingSlots ? (
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">Cargando horarios...</p>
+              <p className="text-xs text-[var(--ed-muted)] py-2">Cargando horarios...</p>
             ) : rescheduleSlots.length === 0 ? (
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">No hay horarios disponibles para esta fecha.</p>
+              <p className="text-xs text-[var(--ed-muted)] py-2">No hay horarios disponibles para esta fecha.</p>
             ) : (
               <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
                 {rescheduleSlots.map((slot) => (
@@ -160,10 +160,10 @@ export function RescheduleModal({
                     onClick={() => setRescheduleTime(slot.time)}
                     className={`px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 hover:scale-105 active:scale-95 ${
                       rescheduleTime === slot.time
-                        ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-md'
+                        ? 'bg-[var(--ed-ink)] text-[var(--ed-paper)] shadow-md'
                         : slot.available
-                        ? 'bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 hover:border-zinc-400 dark:hover:border-zinc-500'
-                        : 'bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400/40 cursor-not-allowed opacity-50'
+                        ? 'bg-[var(--ed-surface)] border border-[var(--ed-hairline)] text-[var(--ed-ink)] hover:border-[var(--ed-ink-soft)]'
+                        : 'bg-[var(--ed-paper-deep)] border border-[var(--ed-hairline-soft)] text-[var(--ed-muted)] cursor-not-allowed opacity-50'
                     }`}
                     disabled={!slot.available}
                   >
@@ -176,17 +176,17 @@ export function RescheduleModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-3">
+        <div className="px-6 py-4 border-t border-[var(--ed-hairline)] flex justify-end gap-3">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:bg-zinc-800 transition-all duration-200"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] text-[var(--ed-ink)] hover:bg-[var(--ed-surface-hover)] transition-all duration-200"
           >
             Cancelar
           </button>
           <button
             onClick={handleReschedule}
             disabled={!rescheduleDate || !rescheduleTime || rescheduling}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-md"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--ed-ink)] text-[var(--ed-paper)] shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-md"
           >
             {rescheduling ? 'Reagendando...' : 'Confirmar reagendamiento'}
           </button>

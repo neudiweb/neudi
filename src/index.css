@@ -1,6 +1,30 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant dark (&:where([data-theme="pastel-oscuro"], [data-theme="pastel-oscuro"] *, [data-theme="armonioso-oscuro"], [data-theme="armonioso-oscuro"] *));
+
+/* === Fuentes: emite :root vars + utilidades font-display/font-sans/font-mono === */
+@theme {
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@theme inline {
+  /* === Acento: utilidades Tailwind generadas desde los tokens de tema ===
+     @theme inline inlines var() references, so bg-accent-*, text-accent-*, ...
+     resolve at runtime against the active theme block (no per-theme build needed). */
+  --color-accent-50: var(--color-accent-50);
+  --color-accent-100: var(--color-accent-100);
+  --color-accent-200: var(--color-accent-200);
+  --color-accent-300: var(--color-accent-300);
+  --color-accent-400: var(--color-accent-400);
+  --color-accent-500: var(--color-accent-500);
+  --color-accent-600: var(--color-accent-600);
+  --color-accent-700: var(--color-accent-700);
+  --color-accent-800: var(--color-accent-800);
+  --color-accent-900: var(--color-accent-900);
+  --color-accent-950: var(--color-accent-950);
+}
 
 /* Allow vertical page scroll through horizontal scroll containers on mobile */
 @layer utilities {
@@ -30,284 +54,323 @@
   display: none;
 }
 
-/* === Custom styled scrollbars === */
-
-/* Light mode scrollbars */
+/* === Custom styled scrollbars ===
+   Colores derivados de los tokens del tema activo:
+   la barra se se tiñe sola al cambiar de tema. */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f4f4f5;
+  background: var(--color-bg-surface, #f4f4f5);
 }
 ::-webkit-scrollbar-thumb {
-  background: #a1a1aa;
+  background: var(--color-zinc-400, #a1a1aa);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #71717a;
+  background: var(--color-zinc-500, #71717a);
 }
 
-/* Dark mode scrollbars */
-[data-theme="dark"] ::-webkit-scrollbar-track {
-  background: #0f0f11 !important;
-}
-[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: #3f3f46 !important;
-}
-[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
-  background: #52525b !important;
-}
+/* === Tokens de tema ===
+ * 4 temas: 2 familias (Pastel / Armonioso) x 2 modos (Claro / Oscuro).
+ * Cada bloque define TODOS los tokens del tema (accent, success/warning/danger,
+ * escala zinc + neutral (alias), semánticos). Para modificar un tema,
+ * edita solo su bloque - NUNCA el markup.
+ * Los valores de zinc/neutral hacen que las utilidades Tailwind
+ * (bg-zinc-*, text-zinc-*, border-zinc-*...) se tiñen solas.
+ */
 
-/* === Color tokens — accent palettes === */
 :root,
-[data-theme="light"] {
-  /* Accent: Blue (default) */
-  --color-accent-50: #eff6ff;
-  --color-accent-100: #dbeafe;
-  --color-accent-200: #bfdbfe;
-  --color-accent-300: #93c5fd;
-  --color-accent-400: #60a5fa;
-  --color-accent-500: #3b82f6;
-  --color-accent-600: #2563eb;
-  --color-accent-700: #1d4ed8;
-
-  /* Success */
+[data-theme="armonioso-claro"] {
+  color-scheme: light;
+  --color-accent-50: #d8e8de;
+  --color-accent-100: #c4ddd0;
+  --color-accent-200: #a3ccb8;
+  --color-accent-300: #7fbfa4;
+  --color-accent-400: #5a9e82;
+  --color-accent-500: #33786b;
+  --color-accent-600: #235a4d;
+  --color-accent-700: #1a4539;
+  --color-accent-800: #153d33;
+  --color-accent-900: #0f2e26;
+  --color-accent-950: #081f19;
   --color-success-50: #ecfdf5;
   --color-success-100: #d1fae5;
   --color-success-500: #10b981;
   --color-success-600: #059669;
   --color-success-700: #047857;
-
-  /* Warning */
   --color-warning-50: #fffbeb;
   --color-warning-100: #fef3c7;
   --color-warning-500: #f59e0b;
   --color-warning-600: #d97706;
   --color-warning-700: #b45309;
-
-  /* Danger */
   --color-danger-50: #fef2f2;
   --color-danger-100: #fee2e2;
   --color-danger-500: #ef4444;
   --color-danger-600: #dc2626;
   --color-danger-700: #b91c1c;
-
-  /* Neutral */
-  --color-neutral-50: #fafafa;
-  --color-neutral-100: #f4f4f5;
-  --color-neutral-200: #e4e4e7;
-  --color-neutral-300: #d4d4d8;
-  --color-neutral-400: #a1a1aa;
-  --color-neutral-500: #71717a;
-  --color-neutral-600: #52525b;
-  --color-neutral-700: #3f3f46;
-  --color-neutral-800: #27272a;
-  --color-neutral-900: #18181b;
-
-  /* Semantic tokens */
-  --color-bg-primary: #ffffff;
-  --color-bg-surface: #ffffff;
-  --color-bg-surface-hover: #fafafa;
-  --color-text-primary: #18181b;
-  --color-text-primary-hover: #27272a;
-  --color-text-secondary: #71717a;
+  --color-zinc-50: #faf8f3;
+  --color-zinc-100: #f4efe6;
+  --color-zinc-200: #e6ddcd;
+  --color-zinc-300: #d1c5ae;
+  --color-zinc-400: #a99c82;
+  --color-zinc-500: #6f6a5c;
+  --color-zinc-600: #554e42;
+  --color-zinc-700: #423d33;
+  --color-zinc-800: #352f26;
+  --color-zinc-900: #262219;
+  --color-zinc-950: #161310;
+  --color-neutral-50: #faf8f3;
+  --color-neutral-100: #f4efe6;
+  --color-neutral-200: #e6ddcd;
+  --color-neutral-300: #d1c5ae;
+  --color-neutral-400: #a99c82;
+  --color-neutral-500: #6f6a5c;
+  --color-neutral-600: #554e42;
+  --color-neutral-700: #423d33;
+  --color-neutral-800: #352f26;
+  --color-neutral-900: #262219;
+  --color-bg-primary: #f6f1e9;
+  --color-bg-surface: #fffcf7;
+  --color-bg-surface-hover: #eae3d3;
+  --color-text-primary: #26332d;
+  --color-text-primary-hover: #3a4a42;
+  --color-text-secondary: #56665c;
   --color-text-inverse: #ffffff;
-  --color-border-primary: #e4e4e7;
-  --color-border-strong: #d4d4d8;
-
-  /* Light text colors for dark mode overrides (inverted neutral scale) */
-  --color-text-dark-900: #f4f4f5;
-  --color-text-dark-800: #e4e4e7;
-  --color-text-dark-700: #d4d4d8;
-  --color-text-dark-600: #a1a1aa;
-  --color-text-dark-500: #71717a;
-  --color-text-dark-400: #52525b;
-  --color-text-dark-300: #3f3f46;
+  --color-border-primary: #d9d2c2;
+  --color-border-strong: #c4bba4;
 }
 
-/* === Accent color presets === */
-[data-accent="neutral"] {
-  --color-accent-50: #f9fafb;
-  --color-accent-100: #f3f4f6;
-  --color-accent-200: #e5e7eb;
-  --color-accent-300: #d1d5db;
-  --color-accent-400: #9ca3af;
-  --color-accent-500: #6b7280;
-  --color-accent-600: #4b5563;
-  --color-accent-700: #374151;
+/* === Tema: pastel-claro === */
+[data-theme="pastel-claro"] {
+  color-scheme: light;
+  --color-accent-50: #fadce9;
+  --color-accent-100: #f5c8de;
+  --color-accent-200: #eab2d0;
+  --color-accent-300: #e5a3c4;
+  --color-accent-400: #e78cb1;
+  --color-accent-500: #e56fa6;
+  --color-accent-600: #c0407c;
+  --color-accent-700: #a93568;
+  --color-accent-800: #6e2451;
+  --color-accent-900: #4d1a3c;
+  --color-accent-950: #2e1025;
+  --color-success-50: #ecfdf5;
+  --color-success-100: #d1fae5;
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-zinc-50: #fdf4fa;
+  --color-zinc-100: #faeef6;
+  --color-zinc-200: #f3dceb;
+  --color-zinc-300: #e7c4dd;
+  --color-zinc-400: #c792b0;
+  --color-zinc-500: #8a4f6f;
+  --color-zinc-600: #6d3d55;
+  --color-zinc-700: #57304a;
+  --color-zinc-800: #46253a;
+  --color-zinc-900: #2e1826;
+  --color-zinc-950: #1d0e19;
+  --color-neutral-50: #fdf4fa;
+  --color-neutral-100: #faeef6;
+  --color-neutral-200: #f3dceb;
+  --color-neutral-300: #e7c4dd;
+  --color-neutral-400: #c792b0;
+  --color-neutral-500: #8a4f6f;
+  --color-neutral-600: #6d3d55;
+  --color-neutral-700: #57304a;
+  --color-neutral-800: #46253a;
+  --color-neutral-900: #2e1826;
+  --color-bg-primary: #fdeef6;
+  --color-bg-surface: #fffafd;
+  --color-bg-surface-hover: #f7e4ef;
+  --color-text-primary: #4a2c40;
+  --color-text-primary-hover: #5f3450;
+  --color-text-secondary: #7c5470;
+  --color-text-inverse: #ffffff;
+  --color-border-primary: #eccee0;
+  --color-border-strong: #ddb9cd;
 }
 
-[data-accent="green"] {
-  --color-accent-50: #f0fdf4;
-  --color-accent-100: #dcfce7;
-  --color-accent-200: #bbf7d0;
-  --color-accent-300: #86efac;
-  --color-accent-400: #4ade80;
-  --color-accent-500: #22c55e;
-  --color-accent-600: #16a34a;
-  --color-accent-700: #15803d;
-}
-
-[data-accent="violet"] {
-  --color-accent-50: #f5f3ff;
-  --color-accent-100: #ede9fe;
-  --color-accent-200: #ddd6fe;
-  --color-accent-300: #c4b5fd;
-  --color-accent-400: #a78bfa;
-  --color-accent-500: #8b5cf6;
-  --color-accent-600: #7c3aed;
-  --color-accent-700: #6d28d9;
-}
-
-[data-accent="pink"] {
-  --color-accent-50: #fdf2f8;
-  --color-accent-100: #fce7f3;
-  --color-accent-200: #fbcfe8;
-  --color-accent-300: #f9a8d4;
-  --color-accent-400: #f472b6;
-  --color-accent-500: #ec4899;
-  --color-accent-600: #db2777;
-  --color-accent-700: #be185d;
-}
-
-[data-accent="orange"] {
-  --color-accent-50: #fff7ed;
-  --color-accent-100: #ffedd5;
-  --color-accent-200: #fed7aa;
-  --color-accent-300: #fdba74;
-  --color-accent-400: #fb923c;
-  --color-accent-500: #f97316;
-  --color-accent-600: #ea580c;
-  --color-accent-700: #c2410c;
-}
-
-/* === Dark mode === */
-[data-theme="dark"] {
-  --color-accent-50: #1e2a3a;
-  --color-accent-100: #1e3a5f;
-  --color-accent-200: #1e40af;
-  --color-accent-300: #3b82f6;
-  --color-accent-400: #60a5fa;
-  --color-accent-500: #93c5fd;
-  --color-accent-600: #bfdbfe;
-  --color-accent-700: #dbeafe;
-
+/* === Tema: pastel-oscuro (tinta violeta profundo + rosa) === */
+[data-theme="pastel-oscuro"] {
+  color-scheme: dark;
+  --color-accent-50: #33203a;
+  --color-accent-100: #f2c4da;
+  --color-accent-200: #edb6d0;
+  --color-accent-300: #e79ac2;
+  --color-accent-400: #eb7fae;
+  --color-accent-500: #f29ac1;
+  --color-accent-600: #c9557f;
+  --color-accent-700: #a93568;
+  --color-accent-800: #68284a;
+  --color-accent-900: #441e36;
+  --color-accent-950: #250f1e;
   --color-success-50: #052e16;
   --color-success-100: #14532d;
   --color-success-500: #4ade80;
   --color-success-600: #86efac;
   --color-success-700: #bbf7d0;
-
   --color-warning-50: #451a03;
   --color-warning-100: #78350f;
   --color-warning-500: #fbbf24;
   --color-warning-600: #fcd34d;
   --color-warning-700: #fde68a;
-
   --color-danger-50: #450a0a;
   --color-danger-100: #7f1d1d;
   --color-danger-500: #f87171;
   --color-danger-600: #fca5a5;
   --color-danger-700: #fecaca;
-
-  --color-neutral-50: #18181b;
-  --color-neutral-100: #1e1e20;
-  --color-neutral-200: #27272a;
-  --color-neutral-300: #3f3f46;
-  --color-neutral-400: #52525b;
-  --color-neutral-500: #71717a;
-  --color-neutral-600: #a1a1aa;
-  --color-neutral-700: #d4d4d8;
-  --color-neutral-800: #e4e4e7;
-  --color-neutral-900: #f4f4f5;
-
-  --color-bg-primary: #0f0f11;
-  --color-bg-surface: #18181b;
-  --color-bg-surface-hover: #1e1e20;
-  --color-text-primary: #f4f4f5;
-  --color-text-primary-hover: #e4e4e7;
-  --color-text-secondary: #71717a;
-  --color-text-inverse: #18181b;
-  --color-border-primary: #27272a;
-  --color-border-strong: #3f3f46;
-
-  /* Light text colors for dark mode overrides (inverted neutral scale) */
-  --color-text-dark-900: #f4f4f5;
-  --color-text-dark-800: #e4e4e7;
-  --color-text-dark-700: #d4d4d8;
-  --color-text-dark-600: #a1a1aa;
-  --color-text-dark-500: #71717a;
-  --color-text-dark-400: #52525b;
-  --color-text-dark-300: #3f3f46;
+  --color-zinc-50: #f9e9f3;
+  --color-zinc-100: #efd6e3;
+  --color-zinc-200: #e4bdd1;
+  --color-zinc-300: #d4b6c9;
+  --color-zinc-400: #b895ad;
+  --color-zinc-500: #967897;
+  --color-zinc-600: #7d5b72;
+  --color-zinc-700: #5f4259;
+  --color-zinc-800: #4a3649;
+  --color-zinc-900: #332339;
+  --color-zinc-950: #1f1420;
+  --color-neutral-50: #f9e9f3;
+  --color-neutral-100: #efd6e3;
+  --color-neutral-200: #e4bdd1;
+  --color-neutral-300: #d4b6c9;
+  --color-neutral-400: #b895ad;
+  --color-neutral-500: #967897;
+  --color-neutral-600: #7d5b72;
+  --color-neutral-700: #5f4259;
+  --color-neutral-800: #4a3649;
+  --color-neutral-900: #332339;
+  --color-bg-primary: #1f1420;
+  --color-bg-surface: #291c2b;
+  --color-bg-surface-hover: #332339;
+  --color-text-primary: #fae9f4;
+  --color-text-primary-hover: #ffd5e6;
+  --color-text-secondary: #d4b6c9;
+  --color-text-inverse: #2a1220;
+  --color-border-primary: #382636;
+  --color-border-strong: #4d3649;
 }
 
-/* Dark mode accent overrides */
-[data-theme="dark"][data-accent="neutral"] {
-  --color-accent-50: #1f1f21;
-  --color-accent-100: #2a2a2d;
-  --color-accent-200: #3a3a3e;
-  --color-accent-300: #6b7280;
-  --color-accent-400: #9ca3af;
-  --color-accent-500: #d1d5db;
-  --color-accent-600: #e5e7eb;
-  --color-accent-700: #f3f4f6;
-}
-
-[data-theme="dark"][data-accent="green"] {
-  --color-accent-50: #052e16;
-  --color-accent-100: #14532d;
-  --color-accent-200: #166534;
-  --color-accent-300: #22c55e;
-  --color-accent-400: #4ade80;
-  --color-accent-500: #86efac;
-  --color-accent-600: #bbf7d0;
-  --color-accent-700: #dcfce7;
-}
-
-[data-theme="dark"][data-accent="violet"] {
-  --color-accent-50: #1e1b4b;
-  --color-accent-100: #312e81;
-  --color-accent-200: #3730a3;
-  --color-accent-300: #8b5cf6;
-  --color-accent-400: #a78bfa;
-  --color-accent-500: #c4b5fd;
-  --color-accent-600: #ddd6fe;
-  --color-accent-700: #ede9fe;
-}
-
-[data-theme="dark"][data-accent="pink"] {
-  --color-accent-50: #4a0d2e;
-  --color-accent-100: #831843;
-  --color-accent-200: #9d174d;
-  --color-accent-300: #ec4899;
-  --color-accent-400: #f472b6;
-  --color-accent-500: #f9a8d4;
-  --color-accent-600: #fbcfe8;
-  --color-accent-700: #fce7f3;
-}
-
-[data-theme="dark"][data-accent="orange"] {
-  --color-accent-50: #431407;
-  --color-accent-100: #7c2d12;
-  --color-accent-200: #9a3412;
-  --color-accent-300: #f97316;
-  --color-accent-400: #fb923c;
-  --color-accent-500: #fdba74;
-  --color-accent-600: #fed7aa;
-  --color-accent-700: #ffedd5;
+/* === Tema: armonioso-oscuro (teal profundo, mint + dorado) === */
+[data-theme="armonioso-oscuro"] {
+  color-scheme: dark;
+  --color-accent-50: #18261e;
+  --color-accent-100: #d6e8d9;
+  --color-accent-200: #b5d9bd;
+  --color-accent-300: #a9dfbd;
+  --color-accent-400: #7ad6ab;
+  --color-accent-500: #58d2a5;
+  --color-accent-600: #1e7a58;
+  --color-accent-700: #155c40;
+  --color-accent-800: #16392d;
+  --color-accent-900: #0e261d;
+  --color-accent-950: #081a13;
+  --color-success-50: #052e16;
+  --color-success-100: #14532d;
+  --color-success-500: #4ade80;
+  --color-success-600: #86efac;
+  --color-success-700: #bbf7d0;
+  --color-warning-50: #451a03;
+  --color-warning-100: #78350f;
+  --color-warning-500: #fbbf24;
+  --color-warning-600: #fcd34d;
+  --color-warning-700: #fde68a;
+  --color-danger-50: #450a0a;
+  --color-danger-100: #7f1d1d;
+  --color-danger-500: #f87171;
+  --color-danger-600: #fca5a5;
+  --color-danger-700: #fecaca;
+  --color-zinc-50: #ecf2ee;
+  --color-zinc-100: #dbe5de;
+  --color-zinc-200: #bfcec4;
+  --color-zinc-300: #a9b8ab;
+  --color-zinc-400: #7d9179;
+  --color-zinc-500: #6f7f72;
+  --color-zinc-600: #56665c;
+  --color-zinc-700: #3f4f46;
+  --color-zinc-800: #243329;
+  --color-zinc-900: #1d2b23;
+  --color-zinc-950: #101a15;
+  --color-neutral-50: #ecf2ee;
+  --color-neutral-100: #dbe5de;
+  --color-neutral-200: #bfcec4;
+  --color-neutral-300: #a9b8ab;
+  --color-neutral-400: #7d9179;
+  --color-neutral-500: #6f7f72;
+  --color-neutral-600: #56665c;
+  --color-neutral-700: #3f4f46;
+  --color-neutral-800: #243329;
+  --color-neutral-900: #1d2b23;
+  --color-bg-primary: #101a15;
+  --color-bg-surface: #16221b;
+  --color-bg-surface-hover: #1d2b23;
+  --color-text-primary: #ecf2ec;
+  --color-text-primary-hover: #f4f9f4;
+  --color-text-secondary: #a9b8ab;
+  --color-text-inverse: #101a15;
+  --color-border-primary: #223128;
+  --color-border-strong: #2f4238;
 }
 
 /* === Global base === */
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; background-color: #000000; }
+html { scroll-behavior: smooth; background-color: var(--color-bg-primary, #faf8f3); }
 body {
   margin: 0;
   background-color: var(--color-bg-primary);
   color: var(--color-text-primary);
+  font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
+  letter-spacing: -0.006em;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Tipografía editorial: Fraunces para títulos */
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  line-height: 1.18;
+}
+
+/* Pluma de papel: textura sutil sobre toda la app */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.028;
+}
+[data-theme='pastel-oscuro'] body::before,
+[data-theme='armonioso-oscuro'] body::before {
+  opacity: 0.05;
+}
+
+/* Selección y foco */
+::selection {
+  background: color-mix(in srgb, var(--color-accent-500) 30%, transparent);
+  color: var(--color-text-primary);
+}
+:focus-visible {
+  outline: 2px solid var(--color-accent-500);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 /* === Utility classes === */
@@ -322,23 +385,30 @@ body {
   border-radius: 0.75rem;
   border: 1px solid var(--color-border-primary);
   background-color: var(--color-bg-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px -4px rgba(0, 0, 0, 0.06);
+}
+
+.card-hover {
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .card-hover:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06), 0 10px 28px -14px rgba(0, 0, 0, 0.18);
   border-color: var(--color-border-strong);
 }
 
-[data-theme="dark"] .card-hover:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+[data-theme="pastel-oscuro"] .card-hover:hover,
+[data-theme="armonioso-oscuro"] .card-hover:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
 /* === Badge component === */
 .badge-default {
   display: inline-flex;
   align-items: center;
-  background-color: var(--color-neutral-100);
+  background-color: var(--color-bg-surface-hover);
   color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-primary);
   padding: 2px 8px;
   border-radius: 9999px;
   font-size: 12px;
@@ -350,6 +420,7 @@ body {
   align-items: center;
   background-color: var(--color-success-50);
   color: var(--color-success-700);
+  border: 1px solid color-mix(in srgb, var(--color-success-500) 25%, transparent);
   padding: 2px 8px;
   border-radius: 9999px;
   font-size: 12px;
@@ -361,6 +432,7 @@ body {
   align-items: center;
   background-color: var(--color-warning-50);
   color: var(--color-warning-700);
+  border: 1px solid color-mix(in srgb, var(--color-warning-500) 25%, transparent);
   padding: 2px 8px;
   border-radius: 9999px;
   font-size: 12px;
@@ -372,6 +444,7 @@ body {
   align-items: center;
   background-color: var(--color-danger-50);
   color: var(--color-danger-700);
+  border: 1px solid color-mix(in srgb, var(--color-danger-500) 25%, transparent);
   padding: 2px 8px;
   border-radius: 9999px;
   font-size: 12px;
@@ -391,11 +464,16 @@ body {
   cursor: pointer;
   border: none;
   transition: all 0.15s ease;
+  letter-spacing: -0.005em;
 }
 
 .btn:hover:not(:disabled) { transform: translateY(-1px); }
 .btn:active:not(:disabled) { transform: translateY(0); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn:not(.btn-ghost) {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 10px -4px rgba(0, 0, 0, 0.18);
+}
 
 .btn-primary {
   background-color: var(--color-accent-600);
@@ -428,7 +506,7 @@ body {
   color: var(--color-text-secondary);
 }
 .btn-ghost:hover:not(:disabled) {
-  background-color: var(--color-neutral-100);
+  background-color: var(--color-bg-surface-hover);
   color: var(--color-text-primary);
 }
 
@@ -454,6 +532,7 @@ body {
   background-color: var(--color-bg-surface);
   transition: all 0.15s ease;
   outline: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .input input:focus, .input textarea:focus, .input select:focus {
@@ -475,7 +554,7 @@ body {
   width: 40px;
   height: 40px;
   border-radius: 9999px;
-  background-color: var(--color-neutral-100);
+  background-color: var(--color-bg-surface-hover);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -541,223 +620,48 @@ body {
 }
 
 /* === Dark mode overrides for Tailwind utilities ===
- * Tailwind v4 generates static classes at build time,
- * so we override them here for dark mode via [data-theme="dark"].
- * ALL overrides must come AFTER Tailwind imports and use !important.
+ * Tailwind v4 genera las clases estáticamente en build; aquí se
+ * re-mapean sobre tokens semánticos del tema activo (ambos oscuros).
+ * Todo con !important para vencer a las utilidades.
  */
-
-/* Text colors — map dark neutral shades to light ones */
-[data-theme="dark"] .text-neutral-900,
-[data-theme="dark"] .text-neutral-900\/90,
-[data-theme="dark"] .text-neutral-900\/80,
-[data-theme="dark"] .text-neutral-900\/70 {
-  color: #f4f4f5 !important;
+[data-theme="pastel-oscuro"] .text-black,
+[data-theme="armonioso-oscuro"] .text-black {
+  color: var(--color-text-primary) !important;
 }
 
-[data-theme="dark"] .text-neutral-800,
-[data-theme="dark"] .text-neutral-800\/90,
-[data-theme="dark"] .text-neutral-800\/80,
-[data-theme="dark"] .text-neutral-800\/70 {
-  color: #e4e4e7 !important;
+[data-theme="pastel-oscuro"] .bg-white,
+[data-theme="armonioso-oscuro"] .bg-white,
+[data-theme="pastel-oscuro"] .bg-white\/90,
+[data-theme="armonioso-oscuro"] .bg-white\/90,
+[data-theme="pastel-oscuro"] .bg-white\/80,
+[data-theme="armonioso-oscuro"] .bg-white\/80,
+[data-theme="pastel-oscuro"] .bg-white\/70,
+[data-theme="armonioso-oscuro"] .bg-white\/70 {
+  background-color: var(--color-bg-surface) !important;
 }
 
-[data-theme="dark"] .text-neutral-700,
-[data-theme="dark"] .text-neutral-700\/90,
-[data-theme="dark"] .text-neutral-700\/80,
-[data-theme="dark"] .text-neutral-700\/70 {
-  color: #d4d4d8 !important;
+[data-theme="pastel-oscuro"] .border-white,
+[data-theme="armonioso-oscuro"] .border-white {
+  border-color: var(--color-border-strong) !important;
 }
 
-[data-theme="dark"] .text-neutral-600,
-[data-theme="dark"] .text-neutral-600\/90,
-[data-theme="dark"] .text-neutral-600\/80,
-[data-theme="dark"] .text-neutral-600\/70 {
-  color: #a1a1aa !important;
+[data-theme="pastel-oscuro"] .via-white,
+[data-theme="armonioso-oscuro"] .via-white {
+  --tw-gradient-via: var(--color-bg-surface) !important;
 }
 
-[data-theme="dark"] .text-neutral-500,
-[data-theme="dark"] .text-neutral-500\/90,
-[data-theme="dark"] .text-neutral-500\/80,
-[data-theme="dark"] .text-neutral-500\/70 {
-  color: #71717a !important;
-}
-
-[data-theme="dark"] .text-neutral-400,
-[data-theme="dark"] .text-neutral-400\/90,
-[data-theme="dark"] .text-neutral-400\/80,
-[data-theme="dark"] .text-neutral-400\/70 {
-  color: #52525b !important;
-}
-
-[data-theme="dark"] .text-neutral-300,
-[data-theme="dark"] .text-neutral-300\/90,
-[data-theme="dark"] .text-neutral-300\/80,
-[data-theme="dark"] .text-neutral-300\/70 {
-  color: #3f3f46 !important;
-}
-
-[data-theme="dark"] .text-black,
-[data-theme="dark"] .text-black\/90,
-[data-theme="dark"] .text-black\/80,
-[data-theme="dark"] .text-black\/70,
-[data-theme="dark"] .text-black\/60,
-[data-theme="dark"] .text-black\/50,
-[data-theme="dark"] .text-black\/40,
-[data-theme="dark"] .text-black\/30,
-[data-theme="dark"] .text-black\/20 {
-  color: #a1a1aa !important;
-}
-
-[data-theme="dark"] .text-black\/10 {
-  color: #52525b !important;
-}
-
-/* Background colors */
-[data-theme="dark"] .bg-white,
-[data-theme="dark"] .bg-white\/90,
-[data-theme="dark"] .bg-white\/80,
-[data-theme="dark"] .bg-white\/70 {
-  background-color: #18181b !important;
-}
-
-[data-theme="dark"] .bg-neutral-900,
-[data-theme="dark"] .bg-neutral-900\/90,
-[data-theme="dark"] .bg-neutral-900\/80 {
-  background-color: #1e1e20 !important;
-}
-
-[data-theme="dark"] .bg-neutral-800,
-[data-theme="dark"] .bg-neutral-800\/90 {
-  background-color: #27272a !important;
-}
-
-[data-theme="dark"] .bg-neutral-700 {
-  background-color: #3f3f46 !important;
-}
-
-[data-theme="dark"] .bg-neutral-200 {
-  background-color: #27272a !important;
-}
-
-[data-theme="dark"] .bg-neutral-100 {
-  background-color: #1e1e20 !important;
-}
-
-[data-theme="dark"] .bg-neutral-50,
-[data-theme="dark"] .bg-neutral-50\/90,
-[data-theme="dark"] .bg-neutral-50\/80 {
-  background-color: #18181b !important;
-}
-
-/* Border colors */
-[data-theme="dark"] .border-white {
-  border-color: #3f3f46 !important;
-}
-
-[data-theme="dark"] .border-neutral-900 {
-  border-color: #3f3f46 !important;
-}
-
-[data-theme="dark"] .border-neutral-300 {
-  border-color: #3f3f46 !important;
-}
-
-[data-theme="dark"] .border-neutral-200 {
-  border-color: #27272a !important;
-}
-
-[data-theme="dark"] .border-neutral-100 {
-  border-color: #27272a !important;
-}
-
-/* Ring colors */
-[data-theme="dark"] .ring-neutral-300,
-[data-theme="dark"] .ring-neutral-300\/50,
-[data-theme="dark"] .ring-neutral-300\/20 {
-  --tw-ring-color: #3f3f46 !important;
-}
-
-[data-theme="dark"] .ring-neutral-200,
-[data-theme="dark"] .ring-neutral-200\/50 {
-  --tw-ring-color: #27272a !important;
-}
-
-/* Placeholder colors */
-[data-theme="dark"] .placeholder\:text-neutral-400::-moz-placeholder,
-[data-theme="dark"] .placeholder\:text-neutral-400::placeholder {
-  color: #52525b !important;
-}
-
-[data-theme="dark"] .placeholder\:text-neutral-500::-moz-placeholder,
-[data-theme="dark"] .placeholder\:text-neutral-500::placeholder {
-  color: #71717a !important;
-}
-
-/* Hover states */
-[data-theme="dark"] .hover\:bg-neutral-50:hover,
-[data-theme="dark"] .hover\:bg-neutral-50\/90:hover {
-  background-color: #1e1e20 !important;
-}
-
-[data-theme="dark"] .hover\:bg-neutral-100:hover {
-  background-color: #27272a !important;
-}
-
-[data-theme="dark"] .hover\:bg-neutral-200:hover {
-  background-color: #3f3f46 !important;
-}
-
-[data-theme="dark"] .hover\:bg-neutral-700:hover {
-  background-color: #52525b !important;
-}
-
-[data-theme="dark"] .hover\:bg-neutral-900:hover {
-  background-color: #1e1e20 !important;
-}
-
-[data-theme="dark"] .hover\:border-neutral-300:hover {
-  border-color: #52525b !important;
-}
-
-[data-theme="dark"] .hover\:border-neutral-100:hover {
-  border-color: #27272a !important;
-}
-
-[data-theme="dark"] .hover\:text-neutral-900:hover {
-  color: #f4f4f5 !important;
-}
-
-[data-theme="dark"] .hover\:text-neutral-600:hover {
-  color: #a1a1aa !important;
-}
-
-[data-theme="dark"] .hover\:text-neutral-700:hover {
-  color: #d4d4d8 !important;
-}
-
-/* Focus ring */
-[data-theme="dark"] .focus\:ring-accent-500\/30:focus,
-[data-theme="dark"] .focus\:ring-accent-500\/20:focus {
+[data-theme="pastel-oscuro"] .focus\:ring-accent-500\/30:focus,
+[data-theme="armonioso-oscuro"] .focus\:ring-accent-500\/30:focus,
+[data-theme="pastel-oscuro"] .focus\:ring-accent-500\/20:focus,
+[data-theme="armonioso-oscuro"] .focus\:ring-accent-500\/20:focus {
   --tw-ring-color: color-mix(in srgb, var(--color-accent-500) 30%, transparent) !important;
 }
 
-/* Shadow */
-[data-theme="dark"] .shadow-neutral-200\/50,
-[data-theme="dark"] .shadow-neutral-200 {
+[data-theme="pastel-oscuro"] .shadow-neutral-200\/50,
+[data-theme="armonioso-oscuro"] .shadow-neutral-200\/50,
+[data-theme="pastel-oscuro"] .shadow-neutral-200,
+[data-theme="armonioso-oscuro"] .shadow-neutral-200 {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
-}
-
-/* Gradient backgrounds */
-[data-theme="dark"] .from-neutral-50 {
-  --tw-gradient-from: #18181b !important;
-}
-
-[data-theme="dark"] .via-white {
-  --tw-gradient-via: #18181b !important;
-}
-
-[data-theme="dark"] .from-neutral-50\\/30 {
-  --tw-gradient-from: color-mix(in srgb, #18181b 30%, transparent) !important;
 }
 
 /* === Landing page animations === */
@@ -1001,7 +905,7 @@ body::after {
   left: 0;
   right: 0;
   height: env(safe-area-inset-bottom, 0px);
-  background-color: #000000;
+  background-color: var(--color-bg-primary, #000000);
   z-index: 99999;
   pointer-events: none;
 }

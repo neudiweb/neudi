@@ -11,7 +11,7 @@ import { isValidEmail } from '@/utils/validation';
 
 /* ─── Animated Hero Title ─── */
 function AnimatedHeroTitle() {
-  const isDark = useTheme().activeTheme === 'dark';
+  const { isDark } = useTheme();
   const [loaded, setLoaded] = React.useState(false);
 
   React.useEffect(() => {
@@ -24,7 +24,7 @@ function AnimatedHeroTitle() {
       <svg
         viewBox="0 0 1200 200"
         className="w-full h-auto overflow-visible"
-        style={{ fontFamily: "'Space Grotesk', 'Inter', system-ui, sans-serif" }}
+        style={{ fontFamily: "'Fraunces', Georgia, serif" }}
       >
         <defs>
           <linearGradient id="regTitleGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -79,7 +79,7 @@ function AnimatedHeroTitle() {
 
 /* ─── Subtitle ─── */
 function RegSubtitle() {
-  const isDark = useTheme().activeTheme === 'dark';
+  const { isDark } = useTheme();
   const [visible, setVisible] = React.useState(false);
 
   React.useEffect(() => {
@@ -121,7 +121,7 @@ export function RegisterPage() {
   
   const { register } = useAuth();
   const navigate = useNavigate();
-  const isDark = useTheme().activeTheme === 'dark';
+  const { isDark } = useTheme();
 
   /* ─── Shared validation + submission logic (works with React state or DOM values) ─── */
   const doSubmit = async () => {
@@ -202,15 +202,15 @@ export function RegisterPage() {
         const cardBorder = isDark ? 'rgba(113,113,122,0.3)' : '#e5e7eb';
         const titleColor = isDark ? '#ffffff' : '#111827';
         const bodyColor = isDark ? '#a1a1aa' : '#6b7280';
-        const btnBg = '#059669';
-        const btnHover = '#047857';
+        const btnBg = 'var(--color-accent-600)';
+        const btnHover = 'var(--color-accent-700)';
         overlay.style.cssText = `position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:${bg};backdrop-filter:blur(4px);`;
         overlay.onclick = () => { overlay.remove(); };
         const card = document.createElement('div');
         card.style.cssText = `background:${cardBg};border-radius:16px;border:1px solid ${cardBorder};padding:40px;max-width:448px;width:100%;text-align:center;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);`;
         card.innerHTML = `
-          <div style="width:64px;height:64px;border-radius:50%;background:${isDark ? 'rgba(16,185,129,0.15)' : '#ecfdf5'};display:flex;align-items:center;justify-content:center;margin:0 auto 20px;">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <div style="width:64px;height:64px;border-radius:50%;background:${isDark ? 'color-mix(in srgb, var(--color-accent-500) 15%, transparent)' : 'var(--color-accent-50)'};display:flex;align-items:center;justify-content:center;margin:0 auto 20px;">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" style="stroke:var(--color-accent-600)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
           </div>
           <h3 style="font-size:20px;font-weight:700;margin-bottom:8px;color:${titleColor};">¡Cuenta creada con éxito!</h3>
           <p style="font-size:14px;line-height:1.6;margin-bottom:32px;color:${bodyColor};">¡Tu cuenta fue creada con éxito! Por favor verifique su correo electrónico.</p>
@@ -240,7 +240,7 @@ export function RegisterPage() {
   return (
     <AuthLayout scroll maxWidth="max-w-lg mx-auto" after={<>
       {/* Bottom fade */}
-      <div className={`absolute bottom-0 inset-x-0 h-24 bg-gradient-to-t ${isDark ? 'from-zinc-950' : 'from-emerald-100/80'} to-transparent pointer-events-none`} />
+      <div className={`absolute bottom-0 inset-x-0 h-24 bg-gradient-to-t ${isDark ? 'from-zinc-950' : 'from-accent-100/80'} to-transparent pointer-events-none`} />
       {/* Terms & Conditions Modal */}
       {showTerms && (
         <Modal
@@ -270,7 +270,7 @@ export function RegisterPage() {
             <div className="overflow-y-auto px-6 py-5 space-y-6" style={{ maxHeight: 'calc(80vh - 64px)' }}>
               {/* Términos y Condiciones */}
               <div>
-                <h4 className={`text-sm font-bold mb-3 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>Términos y Condiciones de Servicio</h4>
+                <h4 className={`text-sm font-bold mb-3 ${isDark ? 'text-accent-400' : 'text-accent-700'}`}>Términos y Condiciones de Servicio</h4>
                 <div className={`text-xs leading-relaxed space-y-3 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                   <p><strong className={isDark ? 'text-zinc-200' : 'text-zinc-700'}>1. Aceptación de los términos.</strong> Al registrarte y utilizar Neudi ("la Plataforma"), confirmás que tenés al menos 18 años de edad y aceptás de forma voluntaria, expresa e inequívoca todos los términos, condiciones y políticas aquí establecidas. Si no estás de acuerdo con cualquiera de estos términos, debés abstenerte de utilizar la Plataforma.</p>
                   <p><strong className={isDark ? 'text-zinc-200' : 'text-zinc-700'}>2. Datos personales y responsabilidades del usuario.</strong> Vos garantizás que toda la información proporcionada durante el registro es veraz, correcta, completa y actualizada. Usted es el único responsable de la confidencialidad y resguardo de sus credenciales de acceso. Neudi se reserva el derecho de suspender o cancelar cualquier cuenta en la que se detecte información falsa, incompleta o que viole estos términos.</p>
@@ -286,7 +286,7 @@ export function RegisterPage() {
               </div>
               {/* Política de Privacidad */}
               <div>
-                <h4 className={`text-sm font-bold mb-3 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>Política de Privacidad y Tratamiento de Datos</h4>
+                <h4 className={`text-sm font-bold mb-3 ${isDark ? 'text-accent-400' : 'text-accent-700'}`}>Política de Privacidad y Tratamiento de Datos</h4>
                 <div className={`text-xs leading-relaxed space-y-3 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                   <p><strong className={isDark ? 'text-zinc-200' : 'text-zinc-700'}>1. Responsable del tratamiento.</strong> Los datos personales recogidos a través de Neudi son tratados por Neudi como responsable del tratamiento de la Plataforma. Los datos se procesan utilizando infraestructura de terceros proveedores de servicios en la nube.</p>
                   <p><strong className={isDark ? 'text-zinc-200' : 'text-zinc-700'}>2. Datos que recopilamos.</strong> Recopilamos los datos que usted proporciona voluntariamente al registrarse (nombre, email, contraseña) y los datos que usted ingrese al configurar su negocio y gestionar turnos (datos de clientes, horarios, servicios, reservas, etc.).</p>
@@ -315,8 +315,8 @@ export function RegisterPage() {
         >
             <div className="flex flex-col items-center px-8 py-10 text-center">
               {/* Success icon */}
-              <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-5 ${isDark ? 'bg-emerald-500/15' : 'bg-emerald-50'}`}>
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={isDark ? 'text-emerald-400' : 'text-emerald-600'}>
+              <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-5 ${isDark ? 'bg-accent-500/15' : 'bg-accent-50'}`}>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={isDark ? 'text-accent-400' : 'text-accent-600'}>
                   <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                   <polyline points="22 4 12 14.01 9 11.01" />
                 </svg>
@@ -329,7 +329,7 @@ export function RegisterPage() {
               </p>
               <button
                 onClick={() => navigate('/login')}
-                className={`w-full flex items-center justify-center gap-2 rounded-xl px-6 py-3 font-semibold text-white transition-all duration-200 hover:translate-y-[-1px] ${isDark ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                className={`w-full flex items-center justify-center gap-2 rounded-xl px-6 py-3 font-semibold text-white transition-all duration-200 hover:translate-y-[-1px] ${isDark ? 'bg-accent-600 hover:bg-accent-500' : 'bg-accent-600 hover:bg-accent-700'}`}
               >
                 Ir al login
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -379,8 +379,8 @@ export function RegisterPage() {
               <FloatingBadge>
                 <div className={`inline-flex items-center gap-2 text-xs font-semibold ${isDark ? 'bg-zinc-500/10 border-zinc-500/20 text-zinc-300' : 'bg-zinc-100 border-zinc-300 text-zinc-800'} border rounded-full px-5 py-2 mb-8 transition-all duration-500`}>
                   <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-accent-500"></span>
                   </span>
                   Registro gratuito
                 </div>
@@ -406,11 +406,11 @@ export function RegisterPage() {
                         {/* Logo */}
                         <div className="text-center mb-8">
                           <Link to="/" className="inline-flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-600 to-accent-700 flex items-center justify-center shadow-lg shadow-accent-500/20">
                               <span className="text-lg font-black text-white">N</span>
                             </div>
                             <span className={`font-bold text-2xl tracking-tight ${isDark ? 'text-zinc-100' : 'text-zinc-900'}`}
-                              style={{ fontFamily: "'Space Grotesk', 'Inter', system-ui, sans-serif" }}>Neudi</span>
+                              style={{ fontFamily: "'Fraunces', Georgia, serif" }}>Neudi</span>
                           </Link>
                         </div>
 
@@ -498,13 +498,13 @@ export function RegisterPage() {
                                 type="checkbox"
                                 checked={acceptedTerms}
                                 onChange={(e) => { setAcceptedTerms(e.target.checked); setTermsError(false); }}
-                                className="mt-0.5 w-4 h-4 rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500/30 cursor-pointer shrink-0"
+                                className="mt-0.5 w-4 h-4 rounded border-zinc-300 text-accent-600 focus:ring-accent-500/30 cursor-pointer shrink-0"
                               />
                               <span className={`text-xs leading-relaxed ${isDark ? 'text-zinc-300' : 'text-zinc-600'}`}>
                                 He leído y acepto integralmente los{' '}
-                                <button type="button" onClick={() => setShowTerms(true)} className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Términos y Condiciones</button>
+                                <button type="button" onClick={() => setShowTerms(true)} className="font-semibold text-accent-600 dark:text-accent-400 hover:underline">Términos y Condiciones</button>
                                 {' '}y la{' '}
-                                <button type="button" onClick={() => setShowTerms(true)} className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Política de Privacidad</button>
+                                <button type="button" onClick={() => setShowTerms(true)} className="font-semibold text-accent-600 dark:text-accent-400 hover:underline">Política de Privacidad</button>
                                 {' '}de Neudi.
                               </span>
                             </label>

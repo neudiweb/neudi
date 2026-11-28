@@ -6,152 +6,148 @@ import {
   type ReactNode,
 } from 'react';
 
-export type ThemeMode = 'light' | 'dark' | 'auto';
+export type ThemeFamily = 'pastel' | 'armonioso';
+export type ThemeMode = 'claro' | 'oscuro' | 'auto';
+export type ResolvedMode = 'claro' | 'oscuro';
+export type ResolvedTheme =
+  | 'pastel-claro'
+  | 'pastel-oscuro'
+  | 'armonioso-claro'
+  | 'armonioso-oscuro';
+
+export const THEMES: ResolvedTheme[] = [
+  'pastel-claro',
+  'pastel-oscuro',
+  'armonioso-claro',
+  'armonioso-oscuro',
+];
+
+export const FAMILY_LABELS: Record<ThemeFamily, string> = {
+  pastel: 'Pastel',
+  armonioso: 'Armonioso',
+};
 
 interface ThemeContextValue {
+  /** Familia elegida por el usuario (acento). */
+  family: ThemeFamily;
+  /** Modo elegido: claro / oscuro / auto (sigue al SO pero conserva la familia). */
   mode: ThemeMode;
-  activeTheme: 'light' | 'dark';
-  accent: string;
+  /** Tema resuelto (4 valores). */
+  theme: ResolvedTheme;
+  isDark: boolean;
+  setFamily: (family: ThemeFamily) => void;
   setMode: (mode: ThemeMode) => void;
-  setAccent: (accent: string) => void;
+  /** Atajo: fija familia + modo a partir del tema resuelto. */
+  setTheme: (theme: ResolvedTheme) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
+const STORAGE_FAMILY_KEY = 'neudi-theme-family';
 const STORAGE_MODE_KEY = 'neudi-theme-mode';
-const STORAGE_ACCENT_KEY = 'neudi-theme-accent';
 
-function getSystemPreference(): 'light' | 'dark' {
-  if (typeof window === 'undefined') return 'light';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+function getSystemPreference(): ResolvedMode {
+  if (typeof window === 'undefined') return 'claro';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'oscuro'
+    : 'claro';
 }
 
-function hexToHsl(hex: string): { h: number; s: number; l: number } {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return { h: 220, s: 84, l: 57 };
-  let r = parseInt(result[1], 16) / 255;
-  let g = parseInt(result[2], 16) / 255;
-  let b = parseInt(result[3], 16) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h = 0, s = 0;
-  const l = (max + min) / 2;
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-    else if (max === g) h = ((b - r) / d + 2) / 6;
-    else h = ((r - g) / d + 4) / 6;
-  }
-  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+function resolveMode(mode: ThemeMode, systemMode: ResolvedMode): ResolvedMode {
+  return mode === 'auto' ? systemMode : mode;
 }
 
-function hslToHex(h: number, s: number, l: number): string {
-  s /= 100;
-  l /= 100;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12;
-    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-    return Math.round(255 * color).toString(16).padStart(2, '0');
-  };
-  return `#${f(0)}${f(8)}${f(4)}`;
+function resolveTheme(family: ThemeFamily, mode: ThemeMode, systemMode: ResolvedMode): ResolvedTheme {
+  return `${family}-${resolveMode(mode, systemMode)}` as ResolvedTheme;
 }
 
-function generateAccentCss(hex: string): string {
-  const { h, s, l } = hexToHsl(hex);
-  const lDark = Math.max(l - 18, 12);
+function readStoredFamily(): ThemeFamily {
+  try {
+    const raw = localStorage.getItem(STORAGE_FAMILY_KEY);
+    if (raw === 'pastel' || raw === 'armonioso') return raw;
+  } catch { /* localStorage unavailable */ }
+  return 'armonioso';
+}
 
-  const light = [
-    hslToHex(h, Math.max(s - 50, 10), Math.min(l + 40, 97)),
-    hslToHex(h, Math.max(s - 40, 15), Math.min(l + 30, 93)),
-    hslToHex(h, Math.max(s - 25, 20), Math.min(l + 20, 87)),
-    hslToHex(h, Math.max(s - 10, 30), Math.min(l + 8, 78)),
-    hslToHex(h, Math.max(s - 5, 40), Math.min(l - 3, 70)),
-    hex,
-    hslToHex(h, Math.max(s - 5, 40), Math.max(l - 12, 25)),
-    hslToHex(h, Math.max(s - 12, 35), Math.max(l - 22, 18)),
-  ];
-
-  const dark = [
-    hslToHex(h, Math.max(s - 25, 15), Math.min(lDark + 32, 90)),
-    hslToHex(h, Math.max(s - 18, 20), Math.min(lDark + 22, 82)),
-    hslToHex(h, Math.max(s - 12, 25), Math.min(lDark + 14, 72)),
-    hslToHex(h, Math.max(s - 5, 35), Math.min(lDark + 6, 62)),
-    hslToHex(h, Math.max(s - 2, 45), Math.min(lDark - 2, 54)),
-    hex,
-    hslToHex(h, Math.max(s - 2, 45), Math.max(lDark - 8, 34)),
-    hslToHex(h, Math.max(s - 5, 40), Math.max(lDark - 14, 26)),
-  ];
-
-  return `
-    [data-accent="custom-light"] {
-      --color-accent-50: ${light[0]};
-      --color-accent-100: ${light[1]};
-      --color-accent-200: ${light[2]};
-      --color-accent-300: ${light[3]};
-      --color-accent-400: ${light[4]};
-      --color-accent-500: ${light[5]};
-      --color-accent-600: ${light[6]};
-      --color-accent-700: ${light[7]};
-    }
-    [data-accent="custom-dark"] {
-      --color-accent-50: ${dark[0]};
-      --color-accent-100: ${dark[1]};
-      --color-accent-200: ${dark[2]};
-      --color-accent-300: ${dark[3]};
-      --color-accent-400: ${dark[4]};
-      --color-accent-500: ${dark[5]};
-      --color-accent-600: ${dark[6]};
-      --color-accent-700: ${dark[7]};
-    }
-  `;
+function readStoredMode(): ThemeMode {
+  try {
+    const raw = localStorage.getItem(STORAGE_MODE_KEY);
+    // Legacy values (old theme system): light/dark/auto
+    if (raw === 'light') return 'claro';
+    if (raw === 'dark') return 'oscuro';
+    if (raw === 'auto' || raw === 'claro' || raw === 'oscuro') return raw;
+  } catch { /* localStorage unavailable */ }
+  return 'auto';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>(() => {
-    const stored = localStorage.getItem(STORAGE_MODE_KEY);
-    return (stored as ThemeMode) || 'auto';
-  });
+  const [family, setFamilyState] = useState<ThemeFamily>(readStoredFamily);
+  const [mode, setModeState] = useState<ThemeMode>(readStoredMode);
+  const [systemMode, setSystemMode] = useState<ResolvedMode>(getSystemPreference);
 
-  const [accent, setAccentState] = useState<string>(() => {
-    return localStorage.getItem(STORAGE_ACCENT_KEY) || 'blue';
-  });
+  // Seguir el cambio de apariencia del sistema (la familia elegida se conserva)
+  useEffect(() => {
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    const listener = () => setSystemMode(mql.matches ? 'oscuro' : 'claro');
+    mql.addEventListener('change', listener);
+    return () => mql.removeEventListener('change', listener);
+  }, []);
 
-  const [activeTheme, setActiveTheme] = useState<'light' | 'dark'>('light');
+  const theme = resolveTheme(family, mode, systemMode);
+  const isDark = theme.endsWith('-oscuro');
 
   useEffect(() => {
-    const resolved = mode === 'auto' ? getSystemPreference() : mode;
-    setActiveTheme(resolved);
-    document.documentElement.setAttribute('data-theme', resolved);
+    const root = document.documentElement;
+    root.setAttribute('data-theme', theme);
+    // Limpieza de la key legacy de acento (ignorada, no se borra)
+    root.removeAttribute('data-accent');
+    const dynamicAccent = document.getElementById('dynamic-accent-style');
+    if (dynamicAccent) dynamicAccent.remove();
 
-    const isCustom = accent.startsWith('#');
-    document.documentElement.setAttribute('data-accent', isCustom ? (resolved === 'dark' ? 'custom-dark' : 'custom-light') : accent);
+    // Meta tags por tema resuelto
+    const meta = (name: string) =>
+      document.querySelector(`meta[name="${name}"]`);
+    const themeColor =
+      theme === 'pastel-claro' ? '#fdeef6'
+      : theme === 'pastel-oscuro' ? '#1f1420'
+      : theme === 'armonioso-claro' ? '#f6f1e9'
+      : '#101a15';
+    const colorScheme = isDark ? 'dark' : 'light';
 
-    let styleEl = document.getElementById('dynamic-accent-style');
-    if (isCustom && accent.match(/^#[0-9A-Fa-f]{6}$/)) {
-      if (!styleEl) {
-        styleEl = document.createElement('style');
-        styleEl.id = 'dynamic-accent-style';
-        document.head.appendChild(styleEl);
-      }
-      styleEl.textContent = generateAccentCss(accent);
-    } else if (styleEl) {
-      styleEl.remove();
-    }
-  }, [mode, accent]);
+    const tc = meta('theme-color');
+    if (tc) tc.setAttribute('content', themeColor);
+    const cm = meta('color-scheme');
+    if (cm) cm.setAttribute('content', colorScheme);
+  }, [theme, isDark]);
+
+  function persist(familyValue: ThemeFamily, modeValue: ThemeMode) {
+    try {
+      localStorage.setItem(STORAGE_FAMILY_KEY, familyValue);
+      localStorage.setItem(STORAGE_MODE_KEY, modeValue);
+    } catch { /* localStorage unavailable */ }
+  }
+
+  function setFamily(newFamily: ThemeFamily) {
+    setFamilyState(newFamily);
+    persist(newFamily, mode);
+  }
 
   function setMode(newMode: ThemeMode) {
     setModeState(newMode);
-    localStorage.setItem(STORAGE_MODE_KEY, newMode);
+    persist(family, newMode);
   }
 
-  function setAccent(newAccent: string) {
-    setAccentState(newAccent);
-    localStorage.setItem(STORAGE_ACCENT_KEY, newAccent);
+  function setTheme(newTheme: ResolvedTheme) {
+    const [newFamily, resolved] = newTheme.split('-') as [ThemeFamily, ResolvedMode];
+    setFamilyState(newFamily);
+    setModeState(resolved);
+    persist(newFamily, resolved);
   }
 
   return (
-    <ThemeContext.Provider value={{ mode, activeTheme, accent, setMode, setAccent }}>
+    <ThemeContext.Provider
+      value={{ family, mode, theme, isDark, setFamily, setMode, setTheme }}
+    >
       {children}
     </ThemeContext.Provider>
   );

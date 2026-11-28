@@ -27,7 +27,7 @@ export function ErrorModal({ message, onClose }: ErrorModalProps) {
       <p className="text-sm text-[var(--color-text-primary)] mb-6 leading-relaxed bg-[var(--color-bg-primary)] rounded-xl p-4 border border-[var(--color-border-primary)]">{message}</p>
       <button
         onClick={onClose}
-        className="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-gradient-to-r from-zinc-800 to-zinc-900 dark:from-zinc-100 dark:to-zinc-300 text-white dark:text-zinc-900 shadow-md hover:shadow-lg transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+        className="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-[var(--ed-ink)] text-[var(--ed-paper)] shadow-md hover:shadow-lg transition-all duration-200 hover:opacity-90 hover:scale-[1.02] active:scale-[0.98]"
       >
         Entendido
       </button>

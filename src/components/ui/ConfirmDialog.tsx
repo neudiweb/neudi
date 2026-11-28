@@ -32,16 +32,16 @@ export function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Can
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
       <div className="fixed inset-x-4 bottom-8 z-[60] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-sm">
-        <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl overflow-hidden">
+        <div className="rounded-3xl border border-[var(--ed-hairline)] bg-[var(--ed-surface)] shadow-2xl overflow-hidden">
           <div className="p-6 text-center">
             {resolvedIcon}
-            <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-2">{title}</h3>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6">{message}</p>
+            <h3 className="text-base font-semibold text-[var(--ed-ink)] mb-2">{title}</h3>
+            <p className="text-sm text-[var(--ed-muted)] mb-6">{message}</p>
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={onCancel}
-                className="flex-1 px-4 py-2.5 rounded-2xl text-sm font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 border-2 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors active:scale-[0.97]"
+                className="flex-1 px-4 py-2.5 rounded-2xl text-sm font-semibold text-[var(--ed-ink-soft)] bg-[var(--ed-surface-hover)] border-2 border-[var(--ed-hairline)] hover:bg-[var(--ed-paper-deep)] transition-colors active:scale-[0.97]"
               >
                 {cancelLabel}
               </button>

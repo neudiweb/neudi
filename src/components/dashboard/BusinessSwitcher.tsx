@@ -41,10 +41,13 @@ export function BusinessSwitcher() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         disabled={isLoading}
-        className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium
-                   bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300
-                   hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-all
-                   disabled:opacity-50 disabled:cursor-not-allowed"
+        className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all"
+        style={{
+          background: 'var(--ed-surface)',
+          border: '1px solid var(--ed-hairline)',
+          color: 'var(--ed-ink-soft)',
+          boxShadow: 'var(--ed-shadow-sm)',
+        }}
         aria-label="Cambiar negocio"
         aria-expanded={isOpen}
       >
@@ -60,13 +63,15 @@ export function BusinessSwitcher() {
 
       {isOpen && (
         <>
-          <div className="absolute top-full left-0 mt-1.5 w-72 bg-white dark:bg-zinc-900
-                          border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl z-50
-                          overflow-hidden"
+          <div
+            className="absolute top-full left-0 mt-1.5 w-72 rounded-xl shadow-xl z-50 overflow-hidden ed-modal-panel"
             role="menu"
           >
-            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+            <div
+              className="px-4 py-3"
+              style={{ borderBottom: '1px solid var(--ed-hairline)', background: 'var(--ed-paper-deep)' }}
+            >
+              <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)', fontFamily: 'var(--ed-font-mono)' }}>
                 Mis negocios ({user.businesses.length})
               </p>
             </div>
@@ -79,28 +84,28 @@ export function BusinessSwitcher() {
                     key={biz.businessId}
                     onClick={() => handleSwitch(biz.businessId)}
                     disabled={isSwitchingHere || isLoading}
-                    className={`w-full text-left px-4 py-3 text-sm flex items-center justify-between
-                                transition-all duration-150
-                                ${isActive
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
-                                  : 'hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
-                                }
-                                disabled:opacity-50 disabled:cursor-not-allowed`}
+                    className="w-full text-left px-4 py-3 text-sm flex items-center justify-between transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{
+                      background: isActive ? 'var(--ed-accent-tint)' : 'transparent',
+                      color: isActive ? 'var(--color-accent-700)' : 'var(--ed-ink-soft)',
+                    }}
                     role="menuitem"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                        isActive
-                          ? 'bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-800'
-                          : 'bg-zinc-300 dark:bg-zinc-600'
-                      }`} />
+                      <div
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{
+                          background: isActive ? 'var(--color-accent-500)' : 'var(--ed-hairline)',
+                          boxShadow: isActive ? '0 0 0 3px var(--ed-accent-tint)' : 'none',
+                        }}
+                      />
                       <div className="min-w-0">
                         <p className="font-medium truncate">{biz.name}</p>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-500 capitalize">{biz.role.toLowerCase()}</p>
+                        <p className="text-[11px] capitalize" style={{ color: 'var(--ed-muted)' }}>{biz.role.toLowerCase()}</p>
                       </div>
                     </div>
                     {isActive ? (
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="shrink-0 text-emerald-500">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="shrink-0" style={{ color: 'var(--color-accent-500)' }}>
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
                     ) : isSwitchingHere ? (
@@ -113,11 +118,14 @@ export function BusinessSwitcher() {
               })}
             </div>
 
-            <div className="px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50">
+            <div
+              className="px-4 py-3"
+              style={{ borderTop: '1px solid var(--ed-hairline)', background: 'var(--ed-paper-deep)' }}
+            >
               <a
                 href="/neudi/onboarding"
-                className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400
-                           hover:text-emerald-700 dark:hover:text-emerald-300 font-medium transition-colors"
+                className="flex items-center gap-2 text-sm font-medium transition-colors hover:opacity-80"
+                style={{ color: 'var(--color-accent-600)' }}
                 onClick={() => setIsOpen(false)}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

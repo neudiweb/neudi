@@ -31,8 +31,7 @@ function NoiseOverlay() {
 
 export function BusinessNotFoundPage() {
   const navigate = useNavigate();
-  const { activeTheme } = useTheme();
-  const isDark = activeTheme === 'dark';
+  const { isDark } = useTheme();
   const [countdown, setCountdown] = React.useState(5);
   const [loaded, setLoaded] = React.useState(false);
 
@@ -81,7 +80,7 @@ export function BusinessNotFoundPage() {
             </div>
 
             <h1 className={`text-3xl font-black tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'} mb-3`}
-              style={{ fontFamily: "'Space Grotesk', 'Inter', system-ui, sans-serif" }}>
+              style={{ fontFamily: "'Fraunces', Georgia, serif" }}>
               Página no encontrada
             </h1>
 
@@ -100,7 +99,7 @@ export function BusinessNotFoundPage() {
                     key={i}
                     className={`w-2 h-2 rounded-full transition-all duration-300 ${
                       i < countdown
-                        ? isDark ? 'bg-emerald-400' : 'bg-emerald-500'
+                        ? isDark ? 'bg-accent-400' : 'bg-accent-500'
                         : isDark ? 'bg-zinc-700' : 'bg-zinc-200'
                     }`}
                   />
@@ -112,8 +111,8 @@ export function BusinessNotFoundPage() {
               onClick={handleRedirect}
               className={`inline-flex items-center gap-2 rounded-xl border-2 px-8 py-3 text-sm font-semibold transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] ${
                 isDark
-                  ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-300 hover:border-emerald-500/40 hover:bg-emerald-500/10'
-                  : 'border-emerald-300 bg-emerald-50/50 text-emerald-700 hover:border-emerald-400 hover:bg-emerald-100/70'
+                  ? 'border-accent-500/20 bg-accent-500/5 text-accent-300 hover:border-accent-500/40 hover:bg-accent-500/10'
+                  : 'border-accent-300 bg-accent-50/50 text-accent-700 hover:border-accent-400 hover:bg-accent-100/70'
               }`}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

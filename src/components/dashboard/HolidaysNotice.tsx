@@ -16,7 +16,15 @@ export function HolidaysNotice() {
   if (loading || holidays.length === 0) return null;
 
   return (
-    <div className="mb-6 rounded-2xl border border-blue-200/50 dark:border-blue-800/30 bg-gradient-to-r from-blue-50/80 to-indigo-50/60 dark:from-blue-950/30 dark:to-indigo-950/20 px-5 py-4 shadow-sm">
+    <div
+      className="mb-6 px-5 py-4"
+      style={{
+        borderRadius: '1.25rem',
+        border: '1px solid color-mix(in srgb, var(--color-accent-500) 28%, transparent)',
+        background: 'var(--ed-accent-tint)',
+        boxShadow: 'var(--ed-shadow-sm)',
+      }}
+    >
       <div className="grid grid-cols-3 gap-3">
         {holidays.map((holiday, idx) => {
           const date = parseLocalDate(holiday.date, BUSINESS_TIMEZONE);
@@ -26,14 +34,22 @@ export function HolidaysNotice() {
 
           return (
             <div key={idx} className="flex flex-col items-center gap-1.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 dark:from-blue-300 dark:to-blue-500 text-white dark:text-blue-900 text-sm font-bold shadow-md shadow-blue-500/20">
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
+                style={{
+                  background: 'linear-gradient(145deg, var(--color-accent-600), var(--color-accent-800))',
+                  color: '#fff',
+                  boxShadow: 'var(--ed-shadow-sm)',
+                  fontFamily: 'var(--ed-font-display)',
+                }}
+              >
                 {day}
               </span>
               <div className="text-center">
-                <p className="text-xs font-semibold text-blue-800 dark:text-blue-200 leading-tight">
+                <p className="text-xs font-semibold leading-tight" style={{ color: 'var(--ed-ink)' }}>
                   {dayName} {day} de {month}
                 </p>
-                <p className="text-[11px] text-blue-600 dark:text-blue-400 leading-tight mt-0.5">
+                <p className="text-[11px] leading-tight mt-0.5" style={{ color: 'var(--color-accent-600)' }}>
                   {holiday.name}
                 </p>
               </div>

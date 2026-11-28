@@ -13,8 +13,7 @@ export function OnboardingPage() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const { createBusiness } = useAuth();
   const navigate = useNavigate();
-  const { activeTheme } = useTheme();
-  const isDark = activeTheme === 'dark';
+  const { isDark } = useTheme();
 
   // Success popup state
   const [showSuccess, setShowSuccess] = React.useState(false);
@@ -152,8 +151,8 @@ export function OnboardingPage() {
           panelStyle={{ animation: 'modalIn 0.4s cubic-bezier(0.22, 1, 0.36, 1)' }}
         >
             {/* Checkmark circle */}
-            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-500">
+            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-accent-500/10">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent-500">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                 <polyline points="22 4 12 14.01 9 11.01" />
               </svg>
@@ -174,7 +173,7 @@ export function OnboardingPage() {
             {/* Progress bar */}
             <div className={`w-full h-1 rounded-full overflow-hidden ${isDark ? 'bg-zinc-800' : 'bg-zinc-200'}`}>
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500"
+                className="h-full rounded-full bg-gradient-to-r from-accent-500 to-accent-600"
                 style={{
                   animation: 'progressBar 2.5s linear forwards',
                 }}

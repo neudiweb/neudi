@@ -31,11 +31,10 @@ export function AuthLayout({
   showParticles = true,
   after,
 }: AuthLayoutProps) {
-  const { activeTheme } = useTheme();
-  const isDark = activeTheme === 'dark';
+  const { isDark } = useTheme();
 
   return (
-    <div className={`relative min-h-screen ${scroll ? 'overflow-y-auto overflow-x-hidden' : 'overflow-hidden'} transition-colors duration-700 ${isDark ? 'bg-zinc-950' : 'bg-gradient-to-br from-emerald-100 via-white to-teal-100'}`}>
+    <div className={`relative min-h-screen ${scroll ? 'overflow-y-auto overflow-x-hidden' : 'overflow-hidden'} transition-colors duration-700 ${isDark ? 'bg-zinc-950' : 'bg-gradient-to-br from-accent-100 via-white to-accent-100'}`}>
       <NoiseOverlay />
       {showThemeToggle && <ThemeToggle />}
       <AuroraBackground />
