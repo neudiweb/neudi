@@ -283,19 +283,19 @@ export function HomePage() {
                 >
                   <Link
                     to="/register"
-                    className="lp-pulse group inline-flex items-center justify-center gap-2.5 bg-[var(--lp-accent)] px-7 py-4 text-sm font-semibold text-[var(--lp-paper)] transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
+                    className="lp-pulse group inline-flex w-full items-center justify-center gap-2.5 bg-[var(--lp-accent)] px-7 py-4 text-sm font-semibold text-[var(--lp-paper)] transition-all duration-200 hover:opacity-90 active:scale-[0.98] sm:w-auto"
                   >
                     Crear mi cuenta gratis
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="transition-transform duration-300 group-hover:translate-x-1">
                       <path d="M5 12h14M12 5l7 7-7 7" />
                     </svg>
                   </Link>
-                  <a
-                    href="#como-funciona"
-                    className="inline-flex items-center justify-center gap-2 border border-[var(--lp-hairline-strong)] bg-[var(--lp-surface)] px-6 py-4 text-sm font-semibold text-[var(--lp-ink)] transition-colors duration-200 hover:border-[var(--lp-accent)] hover:text-[var(--lp-accent)]"
+                  <Link
+                    to="/login"
+                    className="lp-mono inline-flex w-full items-center justify-center gap-2 border border-[var(--lp-hairline-strong)] bg-[var(--lp-surface)] px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--lp-ink)] transition-colors duration-200 hover:border-[var(--lp-accent)] hover:text-[var(--lp-accent)] sm:w-auto"
                   >
-                    Cómo funciona
-                  </a>
+                    Iniciar sesión
+                  </Link>
                 </div>
 
                 <ul
@@ -445,10 +445,10 @@ export function HomePage() {
                 <p className="mx-auto mt-5 max-w-md text-base leading-relaxed text-[var(--lp-ink-2)]">
                   Creá tu cuenta y empezá a recibir turnos online en minutos. Gratis, sin tarjeta.
                 </p>
-                <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
+                <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-5">
                   <Link
                     to="/register"
-                    className="inline-flex items-center gap-2.5 bg-[var(--lp-accent)] px-8 py-4 text-sm font-semibold text-[var(--lp-paper)] transition-all duration-200 hover:opacity-90 active:scale-[0.98]"
+                    className="inline-flex w-full items-center justify-center gap-2.5 bg-[var(--lp-accent)] px-8 py-4 text-sm font-semibold text-[var(--lp-paper)] transition-all duration-200 hover:opacity-90 active:scale-[0.98] sm:w-auto"
                   >
                     Crear mi cuenta gratis
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -457,9 +457,9 @@ export function HomePage() {
                   </Link>
                   <Link
                     to="/login"
-                    className="lp-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--lp-ink-2)] transition-colors hover:text-[var(--lp-accent)]"
+                    className="lp-mono inline-flex w-full items-center justify-center gap-2 border border-[var(--lp-hairline-strong)] bg-[var(--lp-surface)] px-7 py-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--lp-ink)] transition-colors duration-200 hover:border-[var(--lp-accent)] hover:text-[var(--lp-accent)] sm:w-auto"
                   >
-                    Ya tengo cuenta
+                    Iniciar sesión
                   </Link>
                 </div>
               </div>

@@ -9,11 +9,57 @@ import { getTodayInTimezone, formatDate } from '@/utils/dateTime';
 ---------------------------------------------------------------- */
 export type Variant = 'a' | 'b' | 'c' | 'd';
 
-export const VARIANTS: { id: Variant; key: string; label: string }[] = [
-  { id: 'a', key: 'A', label: 'Timeline' },
-  { id: 'b', key: 'B', label: 'Calendario' },
-  { id: 'c', key: 'C', label: 'Tablero' },
-  { id: 'd', key: 'D', label: 'Semanal' },
+const variantIcon = (d: Variant) => {
+  const base = {
+    width: 16,
+    height: 16,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  if (d === 'a') {
+    return (
+      <svg {...base}>
+        <path d="M9 6h11M9 12h11M9 18h11" />
+        <circle cx="4.5" cy="6" r="1.5" fill="currentColor" stroke="none" />
+        <circle cx="4.5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+        <circle cx="4.5" cy="18" r="1.5" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  if (d === 'b') {
+    return (
+      <svg {...base}>
+        <rect x="3" y="5" width="18" height="16" rx="3" />
+        <path d="M3 10h18M8 3v4M16 3v4" />
+      </svg>
+    );
+  }
+  if (d === 'c') {
+    return (
+      <svg {...base}>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16M15 4v16" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...base}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9.5h18M3 15h18M9.5 4v16M15 4v16" />
+    </svg>
+  );
+};
+
+export const VARIANTS: { id: Variant; label: string; icon: React.ReactNode }[] = [
+  { id: 'a', label: 'Timeline', icon: variantIcon('a') },
+  { id: 'b', label: 'Calendario', icon: variantIcon('b') },
+  { id: 'c', label: 'Tablero', icon: variantIcon('c') },
+  { id: 'd', label: 'Semanal', icon: variantIcon('d') },
 ];
 
 export const STATUS_BAR_COLORS: Record<AppointmentStatusLower, string> = {
@@ -161,8 +207,9 @@ export function VariantToggle({ variant, onChange }: { variant: Variant; onChang
             data-active={active}
             onClick={() => onChange(v.id)}
             className="ap-segmented-btn"
+            aria-label={v.label}
           >
-            <span className="ap-segmented-key" aria-hidden="true">{v.key}</span>
+            <span className="inline-flex sm:hidden" aria-hidden="true">{v.icon}</span>
             <span className="hidden sm:inline">{v.label}</span>
           </button>
         );

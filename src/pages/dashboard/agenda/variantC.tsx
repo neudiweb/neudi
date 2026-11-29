@@ -127,7 +127,7 @@ export function VariantC({ ctx, dayAppointments }: VariantCProps) {
                   {lane.items.length}
                 </span>
               </div>
-              <div className="flex flex-col gap-2 p-2.5" style={{ overflowY: 'auto', maxHeight: 520 }}>
+              <div className="flex flex-col gap-2 p-2.5" >
                 {lane.items.length === 0 ? (
                   <div style={{ padding: '28px 16px', textAlign: 'center', color: 'var(--ap-muted)', fontSize: 12.5, fontWeight: 500 }}>
                     {lane.emptyHint}

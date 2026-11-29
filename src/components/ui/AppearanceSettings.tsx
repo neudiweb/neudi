@@ -1,10 +1,9 @@
 import {
   useTheme,
   THEMES,
-  FAMILY_LABELS,
   type ThemeFamily,
-  type ResolvedTheme,
 } from '@/contexts/ThemeContext';
+import type { ResolvedTheme } from '@/contexts/ThemeContext';
 
 const THEME_LABELS: Record<ResolvedTheme, string> = {
   'pastel-claro': 'Pastel claro',
@@ -13,9 +12,9 @@ const THEME_LABELS: Record<ResolvedTheme, string> = {
   'armonioso-oscuro': 'Armonioso oscuro',
 };
 
-const THEME_DESCRIPTIONS: Record<ThemeFamily, string> = {
-  pastel: 'Rosado y tinta suave',
-  armonioso: 'Verde salvia y arena',
+const FAMILY_LABELS: Record<ThemeFamily, string> = {
+  pastel: 'Pastel',
+  armonioso: 'Armonioso',
 };
 
 const SWATCHES: Record<ResolvedTheme, string> = {
@@ -25,6 +24,15 @@ const SWATCHES: Record<ResolvedTheme, string> = {
   'armonioso-oscuro': 'linear-gradient(135deg,#101a15 0%,#58d2a5 100%)',
 };
 
+const FAMILY_SWATCHES: Record<ThemeFamily, string> = {
+  pastel: SWATCHES['pastel-claro'],
+  armonioso: SWATCHES['armonioso-claro'],
+};
+
+/** Dot representing the "Automático" (system) option: half light, half dark. */
+const AUTO_SWATCH =
+  'linear-gradient(135deg,#fafaf9 0%,#fafaf9 49%,#1c1917 51%,#1c1917 100%)';
+
 export default function AppearanceSettings() {
   const { family, mode, theme, setFamily, setMode, setTheme } = useTheme();
   const isAuto = mode === 'auto';
@@ -33,11 +41,8 @@ export default function AppearanceSettings() {
     <div className="space-y-6">
       {/* Tema */}
       <div>
-        <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-1">Tema</h3>
-        <p className="text-xs text-[var(--color-text-secondary)] mb-3">
-          Elegí tu tema. Los colores se aplican a toda la app.
-        </p>
-        <div className="grid grid-cols-2 gap-2.5">
+        <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-3">Tema</h3>
+        <div className="grid grid-cols-4 gap-2.5">
           {THEMES.map((t) => {
             const active = !isAuto && t === theme;
             return (
@@ -45,26 +50,20 @@ export default function AppearanceSettings() {
                 key={t}
                 type="button"
                 onClick={() => setTheme(t)}
+                aria-label={THEME_LABELS[t]}
                 aria-pressed={active}
-                className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all ${
+                title={THEME_LABELS[t]}
+                className={`flex items-center justify-center rounded-xl border p-2.5 transition-all ${
                   active
                     ? 'border-[var(--color-accent-500)] bg-[color-mix(in_srgb,var(--color-accent-500)_12%,transparent)] shadow-sm'
                     : 'border-[var(--color-border-primary)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)]'
                 }`}
               >
                 <span
-                  className="h-8 w-8 shrink-0 rounded-lg ring-1 ring-black/10 dark:ring-white/20 shadow-inner"
+                  className="h-8 w-8 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/20 shadow-inner"
                   style={{ background: SWATCHES[t] }}
                   aria-hidden="true"
                 />
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-[var(--color-text-primary)] leading-tight truncate">
-                    {THEME_LABELS[t]}
-                  </span>
-                  <span className="block text-[10px] leading-tight text-[var(--color-text-secondary)] truncate">
-                    {THEME_DESCRIPTIONS[t.split('-')[0] as ThemeFamily]}
-                  </span>
-                </span>
               </button>
             );
           })}
@@ -73,34 +72,23 @@ export default function AppearanceSettings() {
 
       {/* Automático */}
       <div>
-        <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-1">Automático</h3>
-        <p className="text-xs text-[var(--color-text-secondary)] mb-3">
-          Seguir el tema del sistema. Se conserva la familia elegida{' '}
-          <span className="font-semibold text-[var(--color-text-primary)]">
-            ({FAMILY_LABELS[family]})
-          </span>
-          .
-        </p>
-        <label
+        <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-3">Automático</h3>
+        <div
           className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-all ${
             isAuto
               ? 'border-[var(--color-accent-500)] bg-[color-mix(in_srgb,var(--color-accent-500)_12%,transparent)]'
               : 'border-[var(--color-border-primary)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)]'
           }`}
         >
-          <div className="flex items-center gap-3">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[var(--color-text-secondary)]">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
-            <div>
-              <p className="text-sm font-medium text-[var(--color-text-primary)]">Seguir el sistema</p>
-              <p className="text-[11px] text-[var(--color-text-secondary)]">Claro u oscuro según el SO</p>
-            </div>
-          </div>
+          <span
+            className="h-6 w-6 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/20 shadow-inner"
+            style={{ background: AUTO_SWATCH }}
+            aria-hidden="true"
+          />
           <span
             role="switch"
             aria-checked={isAuto}
+            aria-label="Automático"
             onClick={(e) => {
               e.preventDefault();
               setMode(isAuto ? 'claro' : 'auto');
@@ -116,14 +104,13 @@ export default function AppearanceSettings() {
               aria-hidden="true"
             />
           </span>
-        </label>
+        </div>
       </div>
 
       {/* Familia (solo visible en automático) */}
       {isAuto && (
         <div>
-          <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-1">Familia</h3>
-          <p className="text-xs text-[var(--color-text-secondary)] mb-3">La acentuación que se conserva en modo auto.</p>
+          <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-3">Familia</h3>
           <div className="grid grid-cols-2 gap-2.5">
             {(['pastel', 'armonioso'] as ThemeFamily[]).map((f) => (
               <button
@@ -131,15 +118,19 @@ export default function AppearanceSettings() {
                 type="button"
                 onClick={() => setFamily(f)}
                 aria-pressed={family === f}
-                className={`rounded-xl border px-3 py-2.5 text-center transition-all ${
+                aria-label={FAMILY_LABELS[f]}
+                title={FAMILY_LABELS[f]}
+                className={`flex items-center justify-center rounded-xl border px-3 py-3 transition-all ${
                   family === f
                     ? 'border-[var(--color-accent-500)] bg-[color-mix(in_srgb,var(--color-accent-500)_12%,transparent)]'
                     : 'border-[var(--color-border-primary)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)]'
                 }`}
               >
-                <span className="block text-sm font-semibold text-[var(--color-text-primary)]">
-                  {FAMILY_LABELS[f]}
-                </span>
+                <span
+                  className="h-8 w-8 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/20 shadow-inner"
+                  style={{ background: FAMILY_SWATCHES[f] }}
+                  aria-hidden="true"
+                />
               </button>
             ))}
           </div>

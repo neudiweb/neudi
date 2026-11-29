@@ -259,7 +259,7 @@ export function AgendaPage() {
                 Agenda
               </h1>
             </div>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="flex flex-col items-center sm:flex-row sm:items-center sm:justify-center gap-2.5">
               <VariantToggle variant={variant} onChange={setVariant} />
               <button
                 onClick={openAddModal}

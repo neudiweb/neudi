@@ -51,7 +51,7 @@
   min-height: calc(100vh - 64px);
   border-radius: 0;
   position: relative;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 @media (min-width: 640px) {
   .ap-shell { margin: -1.5rem -1.5rem -2rem; }
@@ -226,19 +226,13 @@ button.ap-card {
   cursor: pointer;
   background: transparent;
 }
+@media (max-width: 639px) { .ap-segmented-btn { padding: 8px 12px; } }
 .ap-segmented-btn:hover { color: var(--ap-ink); }
 .ap-segmented-btn[data-active="true"] {
   background: var(--ap-ink);
   color: var(--ap-paper);
   box-shadow: var(--ap-shadow-sm);
 }
-.ap-segmented-key {
-  font-family: var(--ap-font-display);
-  font-weight: 700;
-  font-size: 13px;
-  line-height: 1;
-}
-
 /* ------------------ Kicker & hero ------------------ */
 .ap-kicker {
   font-family: var(--ap-font-mono);
@@ -686,26 +680,10 @@ button.ap-card {
 .ap-hweek-wrap {
   border: 1px solid var(--ap-hairline);
   border-radius: 1.25rem;
-  overflow: hidden;
+  overflow: clip;
   background: var(--ap-surface);
   box-shadow: var(--ap-shadow-sm);
 }
-.ap-week-scroll,
-.ap-hweek-scroll {
-  max-height: min(76vh, 860px, calc(100vh - 420px));
-  min-height: 220px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ap-hairline) transparent;
-}
-.ap-week-scroll::-webkit-scrollbar,
-.ap-hweek-scroll::-webkit-scrollbar { height: 10px; width: 10px; }
-.ap-week-scroll::-webkit-scrollbar-thumb,
-.ap-hweek-scroll::-webkit-scrollbar-thumb { background: var(--ap-hairline); border-radius: 999px; border: 2px solid var(--ap-surface); }
-.ap-week-scroll::-webkit-scrollbar-corner,
-.ap-hweek-scroll::-webkit-scrollbar-corner { background: transparent; }
-
 /* ---------------- Vertical grid ---------------- */
 .ap-week-head {
   display: grid;
@@ -1006,7 +984,8 @@ button.ap-card {
 }
 @media (max-width: 768px) { .ap-hweek-corner { width: 56px; } }
 .ap-hweek-hour {
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1025,10 +1004,20 @@ button.ap-card {
 @media (max-width: 768px) {
   .ap-hweek-hour-num { font-size: 8.5px; }
 }
+.ap-hweek-hours {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ap-hweek-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .ap-hweek-body { position: relative; }
 .ap-hweek-row {
   position: relative;
-  display: block;
+  display: flex;
   border-bottom: 1px solid var(--ap-hairline-soft);
 }
 .ap-hweek-row:last-child { border-bottom: none; }
@@ -1044,7 +1033,7 @@ button.ap-card {
   position: sticky;
   left: 0;
   z-index: 20;
-  float: left;
+  flex: 0 0 auto;
   width: 76px;
   min-height: 100%;
   display: flex;

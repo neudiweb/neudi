@@ -39,7 +39,7 @@ export function DashboardServices() {
 
   const [formName, setFormName] = React.useState('');
   const [formDescription, setFormDescription] = React.useState('');
-  const [formDuration, setFormDuration] = React.useState(30);
+  const [formDuration, setFormDuration] = React.useState('30');
   const [formPrice, setFormPrice] = React.useState(0);
 
   const fetchServices = React.useCallback(async (bizId: string) => {
@@ -116,7 +116,7 @@ export function DashboardServices() {
     setEditingId(null);
     setFormName('');
     setFormDescription('');
-    setFormDuration(30);
+    setFormDuration('30');
     setFormPrice(0);
   };
 
@@ -124,7 +124,7 @@ export function DashboardServices() {
     setEditingId(service.id);
     setFormName(service.name);
     setFormDescription(service.description);
-    setFormDuration(service.durationMinutes);
+    setFormDuration(String(service.durationMinutes));
     setFormPrice(service.price);
     setShowForm(true);
   };
@@ -139,10 +139,16 @@ export function DashboardServices() {
 
     if (!businessId || !formName.trim()) return;
 
+    const duration = formDuration.trim() === '' ? NaN : Number(formDuration);
+    if (!Number.isFinite(duration) || !Number.isInteger(duration) || duration < 1) {
+      setSaveError('Ingresá una duración válida (en minutos).');
+      return;
+    }
+
     const serviceData = {
       name: formName,
       description: formDescription || null,
-      duration_minutes: formDuration,
+      duration_minutes: duration,
       price: formPrice,
     };
 
@@ -693,11 +699,16 @@ export function DashboardServices() {
                     <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--ed-ink-soft)' }}>Duración</label>
                     <div className="relative">
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
                         value={formDuration}
-                        onChange={(e) => setFormDuration(Number(e.target.value))}
-                        min={15}
-                        step={15}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/[^0-9]/g, '');
+                          setFormDuration(digits === '' ? '' : String(parseInt(digits, 10)));
+                        }}
+                        placeholder="Ej: 30"
+                        aria-label="Duración en minutos"
                         className="ed-input pr-14"
                       />
                       <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold pointer-events-none" style={{ color: 'var(--ed-muted)' }}>min</span>

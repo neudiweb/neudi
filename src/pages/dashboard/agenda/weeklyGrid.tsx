@@ -182,21 +182,20 @@ export function VerticalWeekGrid({
   const gridTemplate = `${GUTTER}px repeat(${dates.length}, minmax(0, 1fr))`;
   const showNowLine = dates.includes(todayStr);
   const nowTop = (now.minutes / 60) * HOUR_HEIGHT;
-  const scrollRef = React.useRef<HTMLDivElement | null>(null);
+  const bodyRef = React.useRef<HTMLDivElement | null>(null);
 
-  // Auto-scroll to the current hour on mount / when the visible week changes
+  // Auto-scroll so the current time is visible (page-level scroll)
   React.useEffect(() => {
     if (!showNowLine) return;
-    const el = scrollRef.current;
+    const el = bodyRef.current;
     if (!el) return;
-    const top = Math.max(0, nowTop - 140);
-    el.scrollTop = top;
+    const docTop = el.getBoundingClientRect().top + window.scrollY + nowTop;
+    window.scrollTo({ top: Math.max(0, docTop - window.innerHeight * 0.25), behavior: 'auto' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dates.join('|'), showNowLine]);
 
   return (
     <div className="ap-week-wrap" role="group" aria-label="Vista semanal vertical">
-      <div className="ap-week-scroll" ref={scrollRef}>
         {/* Sticky header: corner clock + day cells */}
         <div
           className="ap-week-head"
@@ -232,8 +231,7 @@ export function VerticalWeekGrid({
           })}
         </div>
 
-        {/* Scrollable body */}
-        <div className="ap-week-body" style={{ height: `${totalH}px` }}>
+        <div className="ap-week-body" ref={bodyRef} style={{ height: `${totalH}px` }}>
           {/* Hour rows */}
           <div className="ap-week-rows" style={{ gridTemplateColumns: gridTemplate, height: `${totalH}px` }}>
             {Array.from({ length: 24 }, (_, h) => (
@@ -304,7 +302,6 @@ export function VerticalWeekGrid({
             </div>
           )}
         </div>
-      </div>
     </div>
   );
 }
@@ -338,7 +335,6 @@ export function HorizontalWeekGrid({
   isMobile,
 }: HorizontalWeekGridProps) {
   const now = useNow(bizTimezone);
-  const HOUR_WIDTH = isMobile ? 36 : 46;
   const DAY_LABEL_WIDTH = isMobile ? 56 : 76;
   const APPT_ROW_HEIGHT = isMobile ? 30 : 22;
   const APPT_ROW_GAP = 4;
@@ -358,46 +354,39 @@ export function HorizontalWeekGrid({
   );
 
   const totalH = rows.reduce((sum, r) => sum + r.height, 0);
-  const totalW = DAY_LABEL_WIDTH + 24 * HOUR_WIDTH;
   const showNowLine = dates.includes(todayStr);
-  const nowLeft = DAY_LABEL_WIDTH + (now.minutes / 60) * HOUR_WIDTH;
   const todayIdx = rows.findIndex((r) => r.date === todayStr);
   const todayRowTop = todayIdx > 0 ? rows.slice(0, todayIdx).reduce((s, r) => s + r.height, 0) : 0;
-  const scrollRef = React.useRef<HTMLDivElement | null>(null);
+  const bodyRef = React.useRef<HTMLDivElement | null>(null);
 
-  // Auto-scroll so the current time and the today row are visible
+  // Auto-scroll so the today row is visible (page-level scroll)
   React.useEffect(() => {
-    const el = scrollRef.current;
+    if (todayIdx < 0) return;
+    const el = bodyRef.current;
     if (!el) return;
-    if (showNowLine) {
-      const targetLeft = Math.max(0, nowLeft - el.clientWidth * 0.35);
-      el.scrollLeft = targetLeft;
-    }
-    if (todayIdx >= 0) {
-      const targetTop = Math.max(0, todayRowTop - el.clientHeight * 0.25);
-      el.scrollTop = targetTop;
-    }
+    const docTop = el.getBoundingClientRect().top + window.scrollY + todayRowTop;
+    window.scrollTo({ top: Math.max(0, docTop - window.innerHeight * 0.25), behavior: 'auto' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dates.join('|'), showNowLine, todayIdx, todayRowTop]);
+  }, [dates.join('|'), todayIdx, todayRowTop]);
 
   return (
     <div className="ap-hweek-wrap" role="group" aria-label="Vista semanal horizontal">
-      <div className="ap-hweek-scroll" ref={scrollRef}>
-        {/* Sticky header: corner clock + hour labels */}
-        <div className="ap-hweek-head" style={{ width: `${totalW}px` }}>
+        <div className="ap-hweek-head">
           <div className="ap-hweek-corner">
             <span className="ap-week-corner-clock">{now.time}</span>
             <span className="ap-week-corner-label">Ahora</span>
           </div>
-          {Array.from({ length: 24 }, (_, h) => (
-            <div key={h} className="ap-hweek-hour" style={{ width: `${HOUR_WIDTH}px` }}>
-              <span className="ap-hweek-hour-num">{String(h).padStart(2, '0')}</span>
-            </div>
-          ))}
+          <div className="ap-hweek-hours">
+            {Array.from({ length: 24 }, (_, h) => (
+              <div key={h} className="ap-hweek-hour">
+                <span className="ap-hweek-hour-num">{String(h).padStart(2, '0')}</span>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Day rows */}
-        <div className="ap-hweek-body" style={{ width: `${totalW}px`, position: 'relative' }}>
+        <div className="ap-hweek-body" ref={bodyRef}>
           {rows.map(({ date, appts, height }) => {
             const isToday = date === todayStr;
             const isSelected = date === selectedDate;
@@ -418,15 +407,6 @@ export function HorizontalWeekGrid({
                           : 'transparent',
                 }}
               >
-                {/* hour hairlines */}
-                {Array.from({ length: 24 }, (_, h) => (
-                  <div
-                    key={`line-${h}`}
-                    className="ap-hweek-hourline"
-                    style={{ left: `${DAY_LABEL_WIDTH + h * HOUR_WIDTH}px` }}
-                  />
-                ))}
-
                 {/* sticky day label */}
                 <button
                   type="button"
@@ -445,29 +425,40 @@ export function HorizontalWeekGrid({
                   </span>
                 </button>
 
-                {/* appointments */}
-                {appts.map((apt) => {
-                  const start = minutesOfDay(apt.time) / 60;
-                  const left = DAY_LABEL_WIDTH + start * HOUR_WIDTH + 2;
-                  const top = 4 + apt._rowIndex * (APPT_ROW_HEIGHT + APPT_ROW_GAP);
-                  const width = Math.max((apt.totalDuration / 60) * HOUR_WIDTH - 3, 26);
-                  const isSel = selectedAppointmentId === apt.id;
-                  return (
-                    <button
-                      key={apt.id}
-                      type="button"
-                      className={`ap-hweek-appt ${appointmentClass(apt.status)}${isSel ? ' ap-appt-selected' : ''}`}
-                      style={{ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${APPT_ROW_HEIGHT}px` }}
-                      onClick={() => onOpenAppointment(apt)}
-                      aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
-                    >
-                      <span className="ap-hweek-appt-name">{apt.clientName}</span>
-                      {!isMobile && (
-                        <span className="ap-hweek-appt-time">{apt.time}</span>
-                      )}
-                    </button>
-                  );
-                })}
+                <div className="ap-hweek-track">
+                  {/* hour hairlines */}
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <div
+                      key={`line-${h}`}
+                      className="ap-hweek-hourline"
+                      style={{ left: `${(h / 24) * 100}%` }}
+                    />
+                  ))}
+
+                  {/* appointments */}
+                  {appts.map((apt) => {
+                    const start = minutesOfDay(apt.time) / 60;
+                    const leftPct = (start / 24) * 100;
+                    const top = 4 + apt._rowIndex * (APPT_ROW_HEIGHT + APPT_ROW_GAP);
+                    const widthPct = (apt.totalDuration / 60 / 24) * 100;
+                    const isSel = selectedAppointmentId === apt.id;
+                    return (
+                      <button
+                        key={apt.id}
+                        type="button"
+                        className={`ap-hweek-appt ${appointmentClass(apt.status)}${isSel ? ' ap-appt-selected' : ''}`}
+                        style={{ left: `${leftPct}%`, top: `${top}px`, width: `max(26px, ${widthPct}%)`, height: `${APPT_ROW_HEIGHT}px` }}
+                        onClick={() => onOpenAppointment(apt)}
+                        aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
+                      >
+                        <span className="ap-hweek-appt-name">{apt.clientName}</span>
+                        {!isMobile && (
+                          <span className="ap-hweek-appt-time">{apt.time}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
@@ -476,12 +467,11 @@ export function HorizontalWeekGrid({
           {showNowLine && (
             <div
               className="ap-hweek-nownline"
-              style={{ left: `${nowLeft}px`, height: `${totalH}px` }}
+              style={{ left: `calc(${DAY_LABEL_WIDTH}px + (100% - ${DAY_LABEL_WIDTH}px) * ${now.minutes / (60 * 24)})`, height: `${totalH}px` }}
               aria-hidden="true"
             />
           )}
         </div>
-      </div>
     </div>
   );
 }
