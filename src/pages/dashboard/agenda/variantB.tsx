@@ -130,8 +130,8 @@ export function VariantB({ ctx, dayAppointments }: VariantBProps) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
         {/* Month grid */}
         <aside
-          className="ap-card min-w-0"
-          style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 10, alignSelf: 'start', position: 'sticky', top: '1.25rem' }}
+          className="ap-card ap-monthgrid-aside min-w-0"
+          style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 10, alignSelf: 'start' }}
         >
           <div className="ap-monthgrid-head">
             <button className="ap-navbtn" onClick={() => navigateMonth(-1)} aria-label="Mes anterior">

@@ -176,7 +176,7 @@ export function VerticalWeekGrid({
   isMobile,
 }: VerticalWeekGridProps) {
   const now = useNow(bizTimezone);
-  const HOUR_HEIGHT = isMobile ? 40 : 52;
+  const HOUR_HEIGHT = isMobile ? 44 : 56;
   const GUTTER = isMobile ? 46 : 58;
   const totalH = 24 * HOUR_HEIGHT;
   const gridTemplate = `${GUTTER}px repeat(${dates.length}, minmax(0, 1fr))`;
@@ -224,7 +224,6 @@ export function VerticalWeekGrid({
                 <span className="ap-week-day-num">{dayNumber(date)}</span>
                 <span className="ap-week-day-badges">
                   {count > 0 && <span className="ap-week-day-count">{count}</span>}
-                  {isToday && <span className="ap-week-day-today">HOY</span>}
                 </span>
               </button>
             );
@@ -263,7 +262,7 @@ export function VerticalWeekGrid({
                 <div key={date} className="ap-week-apptcol">
                   {overlaps.map((apt) => {
                     const top = (minutesOfDay(apt.time) / 60) * HOUR_HEIGHT;
-                    const height = Math.max((apt.totalDuration / 60) * HOUR_HEIGHT, 24);
+                    const height = Math.max((apt.totalDuration / 60) * HOUR_HEIGHT, isMobile ? 16 : 20);
                     const slotWidth = 100 / apt._colCount;
                     const left = apt._colIndex * slotWidth;
                     const isSelected = selectedAppointmentId === apt.id;
@@ -282,7 +281,7 @@ export function VerticalWeekGrid({
                         aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
                       >
                         <span className="ap-appt-time">{apt.time}</span>
-                        {height >= 30 && <span className="ap-appt-name">{apt.clientName}</span>}
+                        {height >= 22 && <span className="ap-appt-name">{apt.clientName}</span>}
                         {apt._colCount > 1 && height >= 32 && (
                           <span className="ap-appt-more">+{apt._colCount - 1}</span>
                         )}
@@ -421,7 +420,6 @@ export function HorizontalWeekGrid({
                   <span className="ap-hweek-daylabel-num">{dayNumber(date)}</span>
                   <span className="ap-hweek-daylabel-badges">
                     {count > 0 && <span className="ap-hweek-daylabel-count">{count}</span>}
-                    {isToday && <span className="ap-hweek-daylabel-today">HOY</span>}
                   </span>
                 </button>
 
