@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index';
 import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import { STATUS_LABELS } from '@/utils/status';
-import { getTodayInTimezone, formatDate } from '@/utils/dateTime';
+import { formatDate, addDaysToDate } from '@/utils/dateTime';
 
 /* ----------------------------------------------------------------
    Variant type + constants
@@ -278,49 +278,125 @@ export function HeroDay({ selectedDate, count, todayStr, tomorrowStr }: {
 }
 
 /* ----------------------------------------------------------------
-   Week strip
+   Day / week selector (single date selector for the agenda)
 ---------------------------------------------------------------- */
-export function WeekStrip({ weekDays, selectedDate, countsByDate, pendingByDate, onDateSelect, todayStr }: {
-  weekDays: string[];
+export function DayWeekSelector({ selectedDate, setSelectedDate, todayStr, weekDays, countsByDate, pendingByDate, bizTimezone }: {
   selectedDate: string;
+  setSelectedDate: (d: string) => void;
+  todayStr: string;
+  weekDays: string[];
   countsByDate: Record<string, number>;
   pendingByDate: Record<string, number>;
-  onDateSelect: (date: string) => void;
-  todayStr: string;
+  bizTimezone: string;
 }) {
+  const [expanded, setExpanded] = React.useState(false);
+
+  const label = React.useMemo(() => {
+    const w = weekDayFullLabel(selectedDate);
+    const cap = w.charAt(0).toUpperCase() + w.slice(1);
+    const d = new Date(selectedDate + 'T00:00:00');
+    const month = d.toLocaleDateString('es-AR', { month: 'long' });
+    return `${cap}, ${d.getDate()} de ${month}`;
+  }, [selectedDate]);
+
+  const weekLabel = React.useMemo(() => {
+    const start = new Date(weekDays[0] + 'T00:00:00');
+    const end = new Date(weekDays[6] + 'T00:00:00');
+    const fmt = (d: Date) => d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace(/\./g, '');
+    return `${fmt(start)} – ${fmt(end)}`;
+  }, [weekDays]);
+
+  const stepDay = (dir: number) => setSelectedDate(addDaysToDate(selectedDate, dir, bizTimezone));
+  const stepWeek = (dir: number) => setSelectedDate(addDaysToDate(selectedDate, dir * 7, bizTimezone));
+  const isToday = selectedDate === todayStr;
+
+  const pillRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
+  React.useEffect(() => {
+    if (!expanded) return;
+    pillRefs.current[selectedDate]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [expanded, weekDays, selectedDate]);
+
   return (
-    <div className="flex gap-2 overflow-x-auto ap-no-scrollbar pb-1" role="list" aria-label="Semana seleccionada">
-      {weekDays.map((date) => {
-        const count = countsByDate[date] || 0;
-        const pending = pendingByDate[date] || 0;
-        const isSelected = date === selectedDate;
-        const isToday = date === todayStr;
-        return (
-          <button
-            key={date}
-            role="listitem"
-            data-selected={isSelected}
-            onClick={() => onDateSelect(date)}
-            className="ap-weekday"
-            aria-label={`${weekDayFullLabel(date)} ${shortDateLabel(date)}, ${count} turnos`}
-            aria-current={isToday ? 'date' : undefined}
-          >
-            <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--ap-muted)' }}>
-              {weekDayLabel(date)}
-            </span>
-            <span className="ap-mono" style={{ fontSize: 20, fontWeight: 600, color: isToday ? 'var(--color-accent-600)' : 'var(--ap-ink)', lineHeight: 1 }}>
-              {new Date(date + 'T00:00:00').getDate()}
-            </span>
-            <span className="ap-weekday-count" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              {count > 0 && `${count} del día`}
-              {pending > 0 && (
-                <span style={{ width: 6, height: 6, borderRadius: 999, background: '#F59E0B', display: 'inline-block' }} aria-label={`${pending} pendientes`} />
-              )}
-              {count === 0 && '—'}
-            </span>
-          </button>
-        );
-      })}
+    <div className="ap-daynav" role="group" aria-label="Selector de día">
+      <div className="ap-daynav-collapsed">
+        <button onClick={() => stepDay(-1)} className="ap-navbtn" aria-label="Día anterior">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <button
+          className="ap-daynav-label"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-label="Mostrar selector de semana"
+        >
+          <span className="ap-daynav-label-text">{label}</span>
+          <svg className="ap-daynav-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <button onClick={() => stepDay(1)} className="ap-navbtn" aria-label="Día siguiente">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+            <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        {!isToday ? (
+          <button onClick={() => setSelectedDate(todayStr)} className="ap-today-btn">Hoy</button>
+        ) : (
+          <span className="ap-today-btn ap-daynav-placeholder" aria-hidden="true">Hoy</span>
+        )}
+      </div>
+      {expanded && (
+        <div className="ap-daynav-panel">
+          <div className="ap-daynav-panel-head">
+            <button onClick={() => stepWeek(-1)} className="ap-navbtn" aria-label="Semana anterior">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <span className="ap-daynav-week-label">{weekLabel}</span>
+            <button onClick={() => stepWeek(1)} className="ap-navbtn" aria-label="Semana siguiente">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </div>
+          <div className="flex gap-2 overflow-x-auto ap-no-scrollbar pb-1" role="list" aria-label="Semana seleccionada">
+            {weekDays.map((date) => {
+              const count = countsByDate[date] || 0;
+              const pending = pendingByDate[date] || 0;
+              const isSelected = date === selectedDate;
+              const isTodayDate = date === todayStr;
+              return (
+                <button
+                  key={date}
+                  role="listitem"
+                  ref={(el) => { pillRefs.current[date] = el; }}
+                  data-selected={isSelected}
+                  onClick={() => setSelectedDate(date)}
+                  className="ap-weekday"
+                  aria-label={`${weekDayFullLabel(date)} ${shortDateLabel(date)}, ${count} turnos`}
+                  aria-current={isTodayDate ? 'date' : undefined}
+                >
+                  <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--ap-muted)' }}>
+                    {weekDayLabel(date)}
+                  </span>
+                  <span className="ap-mono" style={{ fontSize: 20, fontWeight: 600, color: isTodayDate ? 'var(--color-accent-600)' : 'var(--ap-ink)', lineHeight: 1 }}>
+                    {new Date(date + 'T00:00:00').getDate()}
+                  </span>
+                  <span className="ap-weekday-count" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    {count > 0 && `${count} del día`}
+                    {pending > 0 && (
+                      <span style={{ width: 6, height: 6, borderRadius: 999, background: '#F59E0B', display: 'inline-block' }} aria-label={`${pending} pendientes`} />
+                    )}
+                    {count === 0 && '-'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -475,50 +551,133 @@ export interface PageCtx {
 /* ----------------------------------------------------------------
    Shared filter bar (search + status chips + past toggle)
 ---------------------------------------------------------------- */
-export function FilterBar({ searchQuery, onSearchQueryChange, filterStatus, onFilterStatusChange, showPast, onTogglePast }: {
+export function FilterBar({ searchQuery, onSearchQueryChange, filterStatus, onFilterStatusChange, showPast, onTogglePast, showMobilePastToggle = true }: {
   searchQuery: string;
   onSearchQueryChange: (q: string) => void;
   filterStatus: string;
   onFilterStatusChange: (s: string) => void;
   showPast: boolean;
   onTogglePast: () => void;
+  showMobilePastToggle?: boolean;
 }) {
   const statuses = ['all', 'pending', 'confirmed', 'completed', 'no_show', 'cancelled', 'expired', 'rejected'];
+  const statusLabel = (status: string) => status === 'all' ? 'Todos' : STATUS_LABELS[status as keyof typeof STATUS_LABELS] ?? status;
+
+  const [filterOpen, setFilterOpen] = React.useState(false);
+  const ddRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!filterOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (ddRef.current && !ddRef.current.contains(e.target as Node)) setFilterOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFilterOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [filterOpen]);
+
+  const closeAndPick = (status: string) => {
+    onFilterStatusChange(status);
+    setFilterOpen(false);
+  };
+
+  const searchBox = (
+    <div className="relative flex-1 min-w-0">
+      <svg
+        aria-hidden="true"
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--ap-muted)', pointerEvents: 'none' }}
+      >
+        <circle cx="11" cy="11" r="8" />
+        <path d="M21 21l-4.35-4.35" strokeLinecap="round" />
+      </svg>
+      <input
+        type="search"
+        value={searchQuery}
+        onChange={(e) => onSearchQueryChange(e.target.value)}
+        placeholder="Buscar cliente o servicio…"
+        aria-label="Buscar cliente o servicio"
+        className="ap-search"
+      />
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-        <div className="relative flex-1">
-          <svg
-            aria-hidden="true"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--ap-muted)', pointerEvents: 'none' }}
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="M21 21l-4.35-4.35" strokeLinecap="round" />
-          </svg>
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder="Buscar cliente o servicio…"
-            aria-label="Buscar cliente o servicio"
-            className="ap-search"
-          />
-        </div>
+      {/* Desktop: search + past toggle */}
+      <div className="hidden sm:flex gap-2 sm:items-center">
+        {searchBox}
         <PastToggle showPast={showPast} onToggle={onTogglePast} />
       </div>
-      <div className="flex gap-2 overflow-x-auto ap-no-scrollbar pb-0.5 sm:flex-wrap" role="group" aria-label="Filtrar por estado">
+
+      {/* Mobile: filter dropdown + search, side by side */}
+      <div className="flex sm:hidden items-center gap-2">
+        <div ref={ddRef} className="ap-filter-dd shrink-0" data-open={filterOpen ? 'true' : undefined}>
+          <button
+            type="button"
+            className="ap-filter-dd-btn"
+            aria-haspopup="listbox"
+            aria-expanded={filterOpen}
+            aria-label="Filtrar por estado"
+            onClick={() => setFilterOpen((v) => !v)}
+          >
+            <span className="ap-filter-dd-btn-text">{statusLabel(filterStatus)}</span>
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="ap-filter-dd-chev">
+              <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          {filterOpen && (
+            <ul className="ap-filter-dd-list" role="listbox" aria-label="Filtrar por estado">
+              {statuses.map((status) => {
+                const active = filterStatus === status;
+                return (
+                  <li key={status} role="presentation">
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      className="ap-filter-dd-item"
+                      onClick={() => closeAndPick(status)}
+                    >
+                      <span>{statusLabel(status)}</span>
+                      <svg className="ap-filter-dd-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                        <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        {searchBox}
+      </div>
+
+      {/* Mobile: past toggle (hidden when moved next to the view-mode buttons) */}
+      {showMobilePastToggle && (
+        <div className="sm:hidden flex justify-center">
+          <PastToggle showPast={showPast} onToggle={onTogglePast} />
+        </div>
+      )}
+
+      {/* Desktop: status chips */}
+      <div className="hidden sm:flex gap-2 overflow-x-auto ap-no-scrollbar pb-0.5 sm:flex-wrap" role="group" aria-label="Filtrar por estado">
         {statuses.map((status) => {
           const active = filterStatus === status;
-          const label = status === 'all' ? 'Todos' : STATUS_LABELS[status as keyof typeof STATUS_LABELS] ?? status;
           return (
             <button key={status} data-active={active} onClick={() => onFilterStatusChange(status)} className="ap-chip" aria-pressed={active}>
-              {label}
+              {statusLabel(status)}
             </button>
           );
         })}

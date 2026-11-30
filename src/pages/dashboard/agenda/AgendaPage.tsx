@@ -20,6 +20,7 @@ import { RescheduleModal } from '@/components/dashboard/RescheduleModal';
 import { AddAppointmentModal } from '@/components/dashboard/AddAppointmentModal';
 import {
   VariantToggle,
+  DayWeekSelector,
   getWeekDays,
   type Variant,
   type PageCtx,
@@ -123,12 +124,6 @@ export function AgendaPage() {
 
   const goToday = () => {
     setSelectedDate(getTodayInTimezone(bizTimezone));
-  };
-
-  const onDatePickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.value) {
-      setSelectedDate(e.target.value);
-    }
   };
 
   const weekDays = React.useMemo(() => getWeekDays(selectedDate), [selectedDate]);
@@ -252,14 +247,14 @@ export function AgendaPage() {
       <div className="ap-shell" role="main" aria-label="Agenda">
         <div className="px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-8">
           {/* Page header */}
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="ap-kicker">Agenda</p>
-              <h1 className="ap-display mt-1.5" style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', color: 'var(--ap-ink)' }}>
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2 min-w-0">
+              <h1 className="ap-display" style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', color: 'var(--ap-ink)' }}>
                 Agenda
               </h1>
+              <HolidaysStrip />
             </div>
-            <div className="flex flex-col items-center sm:flex-row sm:items-center sm:justify-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2.5">
               <VariantToggle variant={variant} onChange={setVariant} />
               <button
                 onClick={openAddModal}
@@ -274,45 +269,20 @@ export function AgendaPage() {
             </div>
           </div>
 
-          {/* Date navigation */}
-          <div className="flex items-center gap-2 mt-5 flex-wrap">
-            <button
-              onClick={() => navigateDate(-1)}
-              className="ap-navbtn"
-              aria-label="Día anterior"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={onDatePickerChange}
-              className="ap-dateinput"
-              style={{ flex: '1 1 auto', minWidth: 150, maxWidth: 260 }}
-              aria-label="Seleccionar fecha"
-            />
-            <button
-              onClick={() => navigateDate(1)}
-              className="ap-navbtn"
-              aria-label="Día siguiente"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            {selectedDate !== todayStr && (
-              <button onClick={goToday} className="ap-today-btn">
-                Hoy
-              </button>
-            )}
-          </div>
-
-          {/* Upcoming holidays strip */}
-          <div style={{ marginTop: 16 }}>
-            <HolidaysStrip />
-          </div>
+          {/* Day / week selector (hidden in variantD: it keeps its own internal week nav) */}
+          {variant !== 'd' && (
+            <div style={{ marginTop: 16 }}>
+              <DayWeekSelector
+                selectedDate={selectedDate}
+                setSelectedDate={setSelectedDate}
+                todayStr={todayStr}
+                weekDays={weekDays}
+                countsByDate={calendarCountByDate}
+                pendingByDate={calendarPendingCountByDate}
+                bizTimezone={bizTimezone}
+              />
+            </div>
+          )}
 
           {/* Variant content */}
           <div style={{ marginTop: 22 }}>

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 
-export function BusinessSwitcher() {
+export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean }) {
   const { user, switchBusiness, isLoading } = useAuth();
   const [isOpen, setIsOpen] = React.useState(false);
   const [isSwitching, setIsSwitching] = React.useState<string | null>(null);
@@ -41,7 +41,7 @@ export function BusinessSwitcher() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         disabled={isLoading}
-        className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all"
+        className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all ${fullWidth ? 'w-full' : ''}`}
         style={{
           background: 'var(--ed-surface)',
           border: '1px solid var(--ed-hairline)',
@@ -55,8 +55,8 @@ export function BusinessSwitcher() {
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
           <polyline points="9 22 9 12 15 12 15 22" />
         </svg>
-        <span className="truncate max-w-[100px] xl:max-w-[150px]">{current?.name || 'Negocio'}</span>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform ${isOpen ? 'rotate-180' : ''}`}>
+        <span className={`truncate ${fullWidth ? 'flex-1 min-w-0 text-left' : 'max-w-[100px] xl:max-w-[150px]'}`}>{current?.name || 'Negocio'}</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}>
           <polyline points="6 9 12 15 18 9" />
         </svg>
       </button>
@@ -64,7 +64,7 @@ export function BusinessSwitcher() {
       {isOpen && (
         <>
           <div
-            className="absolute top-full left-0 mt-1.5 w-72 rounded-xl shadow-xl z-50 overflow-hidden ed-modal-panel"
+            className={`absolute top-full left-0 mt-1.5 ${fullWidth ? 'w-full' : 'w-72'} rounded-xl shadow-xl z-50 overflow-hidden ed-modal-panel`}
             role="menu"
           >
             <div

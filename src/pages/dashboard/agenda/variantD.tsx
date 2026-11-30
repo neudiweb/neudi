@@ -3,6 +3,7 @@ import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import { getTodayInTimezone } from '@/utils/dateTime';
 import {
   FilterBar,
+  PastToggle,
   type PageCtx,
 } from './shared';
 import {
@@ -170,12 +171,20 @@ export function VariantD({ ctx }: VariantDProps) {
             <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        {!todayInGrid && (
+        {!todayInGrid ? (
           <button type="button" onClick={goToday} className="ap-today-btn">
             Hoy
           </button>
+        ) : (
+          <span className="ap-today-btn ap-daynav-placeholder" aria-hidden="true">Hoy</span>
         )}
+        <div className="hidden sm:flex">{subViewToggle}</div>
+      </div>
+
+      {/* Mobile: view-mode toggle + past toggle, side by side */}
+      <div className="sm:hidden flex items-center justify-center gap-2 flex-wrap">
         {subViewToggle}
+        <PastToggle showPast={showPast} onToggle={onTogglePast} />
       </div>
 
       {/* Filters */}
@@ -186,6 +195,7 @@ export function VariantD({ ctx }: VariantDProps) {
         onFilterStatusChange={onFilterStatusChange}
         showPast={showPast}
         onTogglePast={onTogglePast}
+        showMobilePastToggle={false}
       />
 
       {/* Grid */}

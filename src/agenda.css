@@ -341,6 +341,7 @@ button.ap-card {
   font-size: 10px;
   font-weight: 600;
   color: var(--ap-muted);
+  white-space: nowrap;
 }
 .ap-weekday[data-selected="true"] .ap-weekday-count { color: var(--color-accent-600); }
 [data-theme="pastel-oscuro"] .ap-weekday[data-selected="true"] .ap-weekday-count,
@@ -374,6 +375,7 @@ button.ap-card {
 .ap-search::placeholder { color: var(--ap-muted); }
 
 /* ------------------ Today button / chip ------------------ */
+.ap-daynav-collapsed .ap-today-btn { flex-shrink: 0; }
 .ap-today-btn {
   border-radius: 999px;
   border: 1px solid var(--ap-hairline);
@@ -1186,19 +1188,15 @@ button.ap-card {
 
 /* ---------------- Upcoming holidays strip ---------------- */
 .ap-holidays {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
-  padding: 8px 12px;
-  border: 1px solid var(--ap-hairline);
-  border-radius: 12px;
-  background: var(--ap-surface);
 }
 .ap-holidays-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ap-muted);
   flex: 0 0 auto;
@@ -1206,8 +1204,8 @@ button.ap-card {
 .ap-holidays-chip {
   display: inline-flex;
   align-items: baseline;
-  gap: 7px;
-  padding: 3px 10px;
+  gap: 6px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--ap-paper-deep);
   border: 1px solid var(--ap-hairline-soft);
@@ -1226,7 +1224,7 @@ button.ap-card {
   color: var(--ap-ink-soft);
 }
 @media (max-width: 640px) {
-  .ap-holidays { gap: 8px; padding: 7px 10px; }
+  .ap-holidays { gap: 5px; }
   .ap-holidays-chip { padding: 2px 8px; gap: 5px; }
 }
 
@@ -1239,4 +1237,160 @@ button.ap-card {
 /* ---------------- Dark mode tweaks ---------------- */
 [data-theme='pastel-oscuro'] .ap-now-bubble,
 [data-theme='armonioso-oscuro'] .ap-now-bubble { box-shadow: 0 4px 14px -2px rgba(244, 63, 94, 0.45); }
+
+
+
+
+/* -------------------- Day / week selector -------------------- */
+.ap-daynav { display: flex; flex-direction: column; gap: 10px; width: fit-content; max-width: 100%; }
+.ap-daynav-placeholder { visibility: hidden; pointer-events: none; white-space: nowrap; }
+.ap-daynav-collapsed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+.ap-daynav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ap-hairline);
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .15s ease;
+}
+.ap-daynav-label:hover { background: var(--ap-surface-hover); transform: translateY(-1px); }
+.ap-daynav-label-text { overflow: hidden; text-overflow: ellipsis; }
+.ap-daynav-chev { transition: transform .2s ease; flex-shrink: 0; color: var(--ap-muted); }
+.ap-daynav-label[aria-expanded='true'] .ap-daynav-chev { transform: rotate(180deg); }
+.ap-daynav-panel {
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--ap-hairline);
+  background: var(--ap-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+}
+.ap-daynav-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ap-daynav-week-label {
+  flex: 1;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ap-muted);
+  white-space: nowrap;
+}
+
+/* Mobile: full width, give the label more room, keep day arrows compact */
+@media (max-width: 640px) {
+  .ap-daynav { width: 100%; }
+  .ap-daynav-label { flex: 1 1 auto; justify-content: space-between; min-width: 0; padding: 9px 12px; }
+}
+
+/* -------------------- Custom status dropdown (mobile) -------------------- */
+.ap-filter-dd {
+  position: relative;
+  flex-shrink: 0;
+  max-width: 42vw;
+}
+.ap-filter-dd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--ap-hairline);
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.ap-filter-dd-btn:hover { background: var(--ap-surface-hover); }
+.ap-filter-dd-btn:focus-visible {
+  outline: none;
+  border-color: var(--color-accent-500);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
+}
+.ap-filter-dd-btn-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ap-filter-dd-chev {
+  color: var(--ap-muted);
+  transition: transform .18s ease;
+  flex-shrink: 0;
+}
+.ap-filter-dd[data-open='true'] .ap-filter-dd-chev { transform: rotate(180deg); }
+.ap-filter-dd-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  min-width: max(100%, 172px);
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--ap-hairline);
+  background: var(--ap-surface);
+  box-shadow: 0 16px 40px -10px rgba(34, 26, 18, 0.28);
+}
+.ap-filter-dd-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ap-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s ease, color .12s ease;
+}
+.ap-filter-dd-item:hover {
+  background: var(--ap-surface-hover);
+  color: var(--ap-ink);
+}
+.ap-filter-dd-item[aria-selected='true'] {
+  background: color-mix(in srgb, var(--color-accent-500) 14%, transparent);
+  color: var(--color-accent-600);
+}
+.ap-filter-dd-check {
+  opacity: 0;
+  flex-shrink: 0;
+}
+.ap-filter-dd-item[aria-selected='true'] .ap-filter-dd-check { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .ap-filter-dd-btn, .ap-filter-dd-chev, .ap-filter-dd-item { transition: none; }
+}
 

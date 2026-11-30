@@ -3,7 +3,6 @@ import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import type { PageCtx } from './shared';
 import {
   HeroDay,
-  WeekStrip,
   KpiTile,
   AppointmentCard,
   EmptyAgenda,
@@ -21,9 +20,6 @@ export function VariantA({ ctx, dayAppointments }: VariantAProps) {
     selectedDate,
     todayStr,
     tomorrowStr,
-    weekDays,
-    calendarCountByDate,
-    calendarPendingCountByDate,
     filterStatus,
     onFilterStatusChange,
     searchQuery,
@@ -90,23 +86,12 @@ export function VariantA({ ctx, dayAppointments }: VariantAProps) {
           )}
         </div>
 
-        {/* Right: KPIs + week strip */}
+        {/* Right: KPIs */}
         <aside className="flex flex-col gap-3 min-w-0">
           <div className="grid grid-cols-3 lg:grid-cols-1 gap-2.5">
             <KpiTile label="Hoy" value={todayCount} index={0} />
             <KpiTile label="Semana" value={weekCount} index={1} />
             <KpiTile label="Pendientes" value={totalPendingCount} accent="accent" index={2} />
-          </div>
-          <div className="ap-card" style={{ padding: '12px 10px' }}>
-            <p className="ap-kicker px-1.5 pb-2">Semana</p>
-            <WeekStrip
-              weekDays={weekDays}
-              selectedDate={selectedDate}
-              countsByDate={calendarCountByDate}
-              pendingByDate={calendarPendingCountByDate}
-              onDateSelect={ctx.setSelectedDate}
-              todayStr={todayStr}
-            />
           </div>
         </aside>
       </div>

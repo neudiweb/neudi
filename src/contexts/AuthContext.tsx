@@ -203,6 +203,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await supabase.auth.signUp({
           email,
           password,
+          options: {
+            data: { full_name: name },
+            emailRedirectTo: `${window.location.origin}/neudi/login`,
+          },
         });
 
       console.log('[AuthContext] signUp result:', { authData: !!authData, authError });

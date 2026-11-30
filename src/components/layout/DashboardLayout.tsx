@@ -71,6 +71,8 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const currentBusiness = user?.businesses?.find((b) => b.businessId === user.businessId);
+  const brandLetter = (currentBusiness?.name ?? '').trim().charAt(0).toUpperCase() || 'N';
 
   return (
     <div className="min-h-screen flex" style={{ background: 'var(--ed-paper)' }}>
@@ -106,12 +108,23 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
               )}
             </svg>
           </button>
-          <Link to="/" className="flex items-center gap-3 min-w-0">
-            <div className="ed-wordmark"><span>N</span></div>
-            {sidebarOpen && <span className="ed-wordmark-name">Neudi</span>}
+          <Link to="/" className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="ed-wordmark"><span>{brandLetter}</span></div>
+            {sidebarOpen && (
+              <div className="ed-brand-text" style={{ fontSize: 18 }}>
+                <span className="ed-biz-name">{currentBusiness?.name ?? 'Negocio'}</span>
+                <span className="ed-brand-small">Neudi<sup>&reg;</sup></span>
+              </div>
+            )}
           </Link>
-          {sidebarOpen && <BusinessSwitcher />}
         </div>
+
+        {/* Business switcher (own row, keeps the brand block uncrowded) */}
+        {sidebarOpen && (
+          <div className="px-3 pb-3 shrink-0" style={{ borderBottom: '1px solid var(--ed-hairline)' }}>
+            <BusinessSwitcher fullWidth />
+          </div>
+        )}
 
         {/* Main navigation */}
         <nav className="flex-1 py-5 px-3 space-y-1 overflow-y-auto">
@@ -200,11 +213,14 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
                 <path d="M3 12h18M3 6h18M3 18h18" strokeLinecap="round" />
               </svg>
             </button>
-            <Link to="/" className="flex items-center gap-2">
+            <Link to="/" className="flex items-center gap-2 min-w-0">
               <div className="ed-wordmark" style={{ width: 28, height: 28, borderRadius: 9 }}>
-                <span style={{ fontSize: 12 }}>N</span>
+                <span style={{ fontSize: 12 }}>{brandLetter}</span>
               </div>
-              <span className="ed-wordmark-name" style={{ fontSize: 15 }}>Neudi</span>
+              <div className="ed-brand-text" style={{ fontSize: 15 }}>
+                <span className="ed-biz-name">{currentBusiness?.name ?? 'Negocio'}</span>
+                <span className="ed-brand-small">Neudi<sup>&reg;</sup></span>
+              </div>
             </Link>
           </div>
           <ThemeToggle variant="pill" />
