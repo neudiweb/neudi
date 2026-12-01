@@ -390,25 +390,6 @@ button.ap-card {
 }
 .ap-today-btn:hover { background: var(--ap-surface-hover); transform: translateY(-1px); }
 
-.ap-today-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-accent-500) 45%, transparent);
-  background: var(--ap-accent-tint);
-  color: var(--color-accent-600);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 6px 12px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-[data-theme="pastel-oscuro"] .ap-today-chip,
-[data-theme="armonioso-oscuro"] .ap-today-chip {
-  color: var(--color-accent-300);
-}
 
 /* ------------------ Time block ------------------ */
 .ap-timeblock {
@@ -1398,5 +1379,84 @@ button.ap-card {
     font-size: 12px;
     gap: 6px;
     border-radius: 12px;
+  }
+}
+
+/* ---------------- Page header (Agenda | holidays / controls) ---------------- */
+.ap-pageheader {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ap-pageheader-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ap-pageheader-top h1 {
+  flex: 0 0 auto;
+}
+.ap-pageheader-top .ap-holidays {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ap-pageheader-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ap-pageheader-left {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ap-pageheader-right {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ap-pageheader-right .ap-cta {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Smaller screens (not mobile): controls go on top, centered; selector below */
+@media (max-width: 1023.98px) {
+  .ap-pageheader-controls {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .ap-pageheader-right {
+    order: -1;
+    margin-left: 0;
+  }
+  .ap-pageheader-left {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .ap-pageheader-left .ap-daynav {
+    width: 100%;
+    max-width: 460px;
+  }
+}
+
+/* Very small phones: compact the segmented toggle */
+@media (max-width: 400px) {
+  .ap-segmented-btn {
+    width: 34px;
+    padding: 8px 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .ap-segmented {
+    gap: 2px;
+    padding: 3px;
   }
 }

@@ -86,8 +86,7 @@ export function VariantD({ ctx }: VariantDProps) {
     const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
     const monthShort = (d: Date) => d.toLocaleDateString('es-AR', { month: 'short' }).replace(/\./g, '');
     if (sameMonth) {
-      const monthYearLong = end.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
-      return `${start.getDate()} – ${end.getDate()} de ${monthYearLong}`;
+      return `${start.getDate()}–${end.getDate()} ${monthShort(end)} ${end.getFullYear()}`;
     }
     return `${start.getDate()} ${monthShort(start)} – ${end.getDate()} ${monthShort(end)} ${end.getFullYear()}`;
   }, [weekDays]);

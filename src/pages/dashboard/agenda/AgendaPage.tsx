@@ -246,43 +246,49 @@ export function AgendaPage() {
     <DashboardLayout currentTab="agenda">
       <div className="ap-shell" role="main" aria-label="Agenda">
         <div className="px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-8">
-          {/* Page header */}
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-            <div className="flex flex-wrap items-end gap-x-4 gap-y-2 min-w-0">
-              <h1 className="ap-display" style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', color: 'var(--ap-ink)' }}>
+          {/* Page header: Agenda left, holidays right, controls right */}
+          <div className="ap-pageheader">
+            <div className="ap-pageheader-top">
+              <h1
+                className="ap-display"
+                style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', color: 'var(--ap-ink)' }}
+              >
                 Agenda
               </h1>
               <HolidaysStrip />
             </div>
-            <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2.5">
-              <VariantToggle variant={variant} onChange={setVariant} />
-              <button
-                onClick={openAddModal}
-                className="ap-cta"
-                style={{ justifyContent: 'center' }}
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-                </svg>
-                Agregar turno
-              </button>
+
+            <div className="ap-pageheader-controls">
+              {/* Day / week selector (hidden in variantD: it keeps its own internal week nav) */}
+              {variant !== 'd' && (
+                <div className="ap-pageheader-left">
+                  <DayWeekSelector
+                    selectedDate={selectedDate}
+                    setSelectedDate={setSelectedDate}
+                    todayStr={todayStr}
+                    weekDays={weekDays}
+                    countsByDate={calendarCountByDate}
+                    pendingByDate={calendarPendingCountByDate}
+                    bizTimezone={bizTimezone}
+                  />
+                </div>
+              )}
+
+              <div className="ap-pageheader-right">
+                <VariantToggle variant={variant} onChange={setVariant} />
+                <button
+                  onClick={openAddModal}
+                  className="ap-cta"
+                  style={{ justifyContent: 'center' }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+                  </svg>
+                  Agregar turno
+                </button>
+              </div>
             </div>
           </div>
-
-          {/* Day / week selector (hidden in variantD: it keeps its own internal week nav) */}
-          {variant !== 'd' && (
-            <div style={{ marginTop: 16 }}>
-              <DayWeekSelector
-                selectedDate={selectedDate}
-                setSelectedDate={setSelectedDate}
-                todayStr={todayStr}
-                weekDays={weekDays}
-                countsByDate={calendarCountByDate}
-                pendingByDate={calendarPendingCountByDate}
-                bizTimezone={bizTimezone}
-              />
-            </div>
-          )}
 
           {/* Variant content */}
           <div style={{ marginTop: 22 }}>

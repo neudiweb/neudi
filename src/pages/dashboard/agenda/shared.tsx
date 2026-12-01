@@ -254,8 +254,6 @@ export function HeroDay({ selectedDate, count, todayStr, tomorrowStr }: {
   const d = new Date(selectedDate + 'T00:00:00');
   const weekday = isToday ? 'Hoy' : isTomorrow ? 'Mañana' : weekDayFullLabel(selectedDate);
   const dateLabel = d.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
-  const chip = isToday ? 'Hoy' : isTomorrow ? 'Mañana' : null;
-
   return (
     <div className="ap-hero">
       <div>
@@ -264,7 +262,6 @@ export function HeroDay({ selectedDate, count, todayStr, tomorrowStr }: {
           <h2 className="ap-hero-title capitalize" style={{ fontSize: 'clamp(2rem, 4.5vw, 3.1rem)' }}>
             {weekday}
           </h2>
-          {chip && <span className="ap-today-chip">{chip}</span>}
         </div>
         <p style={{ color: 'var(--ap-muted)', fontWeight: 500, marginTop: 6, fontSize: 14 }}>
           {dateLabel} ·{' '}
