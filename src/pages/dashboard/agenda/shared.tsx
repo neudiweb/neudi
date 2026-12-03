@@ -232,10 +232,10 @@ export function KpiTile({ label, value, hint, accent, index }: {
     ? { borderColor: 'color-mix(in srgb, var(--color-accent-500) 45%, var(--ap-hairline))', background: 'var(--ap-accent-tint)' }
     : undefined;
   return (
-    <div className={`ap-kpi ap-fade-in-${(index ?? 0) + 1}`} style={{ ...accentStyle, padding: '14px 16px' }}>
-      <span className="ap-kicker" style={{ fontSize: 9.5 }}>{label}</span>
-      <p className="ap-hero-num" style={{ fontSize: 34, marginTop: 4 }}>{value}</p>
-      {hint && <span style={{ fontSize: 11, color: 'var(--ap-muted)', fontWeight: 500 }}>{hint}</span>}
+    <div className={`ap-kpi ap-kpi--lg ap-fade-in-${(index ?? 0) + 1}`} style={{ ...accentStyle }}>
+      <span className="ap-kicker">{label}</span>
+      <p className="ap-hero-num">{value}</p>
+      {hint && <span className="ap-kpi-hint">{hint}</span>}
     </div>
   );
 }

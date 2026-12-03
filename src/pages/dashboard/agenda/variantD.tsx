@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import { getTodayInTimezone } from '@/utils/dateTime';
 import {
+  DayWeekSelector,
   FilterBar,
   PastToggle,
   type PageCtx,
@@ -26,6 +27,7 @@ export function VariantD({ ctx }: VariantDProps) {
     loading,
     appointmentsByDate,
     calendarCountByDate,
+    calendarPendingCountByDate,
     filterStatus,
     onFilterStatusChange,
     searchQuery,
@@ -144,7 +146,20 @@ export function VariantD({ ctx }: VariantDProps) {
 
   return (
     <section id="variant-panel-d" role="tabpanel" aria-label="Semanal" className="ap-fade-in flex flex-col gap-4">
-      {/* Week navigation row */}
+      {/* Week navigation row - replaced by the day selector in mobile single-day view */}
+      {singleDay ? (
+        <div className="ap-daynav-wrap">
+        <DayWeekSelector
+          selectedDate={selectedDate}
+          setSelectedDate={setSelectedDate}
+          todayStr={todayStr}
+          weekDays={weekDays}
+          countsByDate={calendarCountByDate}
+          pendingByDate={calendarPendingCountByDate}
+          bizTimezone={bizTimezone}
+        />
+        </div>
+      ) : (
       <div className="ap-d-nav">
         <button
           type="button"
@@ -179,6 +194,7 @@ export function VariantD({ ctx }: VariantDProps) {
         )}
         <div className="hidden sm:flex">{subViewToggle}</div>
       </div>
+      )}
 
       {/* Mobile: view-mode toggle + past toggle, side by side */}
       <div className="sm:hidden flex items-center justify-center gap-2 flex-wrap">

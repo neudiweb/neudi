@@ -156,18 +156,14 @@ export function VariantC({ ctx, dayAppointments }: VariantCProps) {
 function Kpi({ label, value, accent, hint }: { label: string; value: number; accent?: boolean; hint?: string }) {
   return (
     <div
-      className="ap-kpi"
+      className="ap-kpi ap-kpi--md"
       style={{
-        padding: '12px 14px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
         ...(accent ? { borderColor: 'color-mix(in srgb, var(--color-accent-500) 45%, var(--ap-hairline))', background: 'var(--ap-accent-tint)' } : {}),
       }}
     >
-      <span className="ap-kicker" style={{ fontSize: 9 }}>{label}</span>
-      <span className="ap-hero-num" style={{ fontSize: 26, lineHeight: 1.1 }}>{value}</span>
-      {hint && <span style={{ fontSize: 10.5, color: 'var(--ap-muted)', fontWeight: 500, textTransform: 'capitalize' }}>{hint}</span>}
+      <span className="ap-kicker">{label}</span>
+      <span className="ap-hero-num">{value}</span>
+      {hint && <span className="ap-kpi-hint">{hint}</span>}
     </div>
   );
 }

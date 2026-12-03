@@ -253,18 +253,13 @@ export function VariantB({ ctx, dayAppointments }: VariantBProps) {
 function KpiMini({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
     <div
-      className="ap-kpi"
+      className="ap-kpi ap-kpi--row"
       style={{
-        padding: '10px 12px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 8,
         ...(accent ? { borderColor: 'color-mix(in srgb, var(--color-accent-500) 45%, var(--ap-hairline))', background: 'var(--ap-accent-tint)' } : {}),
       }}
     >
-      <span className="ap-kicker" style={{ fontSize: 9 }}>{label}</span>
-      <span className="ap-hero-num" style={{ fontSize: 24 }}>{value}</span>
+      <span className="ap-kicker">{label}</span>
+      <span className="ap-hero-num">{value}</span>
     </div>
   );
 }

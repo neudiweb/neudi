@@ -96,6 +96,47 @@
 }
 .ap-kpi:hover { box-shadow: var(--ap-shadow-md); }
 
+/* KPI variants — sizes come from CSS so mobile can shrink them */
+.ap-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.ap-kpi-hint {
+  font-size: 11px;
+  color: var(--ap-muted);
+  font-weight: 500;
+  text-transform: capitalize;
+}
+.ap-kpi--lg .ap-kicker { font-size: 9.5px; letter-spacing: 0.12em; }
+.ap-kpi--lg .ap-hero-num { font-size: 34px; margin-top: 4px; }
+.ap-kpi--row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.ap-kpi--row .ap-kicker { font-size: 9px; letter-spacing: 0.12em; }
+.ap-kpi--row .ap-hero-num { font-size: 24px; }
+.ap-kpi--md { padding: 12px 14px; gap: 2px; }
+.ap-kpi--md .ap-kicker { font-size: 9px; letter-spacing: 0.12em; }
+.ap-kpi--md .ap-hero-num { font-size: 26px; line-height: 1.1; }
+
+@media (max-width: 768px) {
+  .ap-kpi { padding: 9px 10px; gap: 2px; border-radius: 0.9rem; }
+  .ap-kpi--lg .ap-hero-num { font-size: 22px; }
+  .ap-kpi--row { padding: 8px 9px; gap: 6px; }
+  .ap-kpi--row .ap-kicker { font-size: 8px; letter-spacing: 0.08em; }
+  .ap-kpi--row .ap-hero-num { font-size: 19px; }
+  .ap-kpi--md { padding: 9px 10px; }
+  .ap-kpi--md .ap-kicker { font-size: 8px; letter-spacing: 0.08em; }
+  .ap-kpi--md .ap-hero-num { font-size: 21px; }
+  .ap-kpi-hint { font-size: 9.5px; }
+}
+
 /* ---------------- Appointment card ---------------- */
 .ap-card {
   background: var(--ap-surface);
@@ -965,15 +1006,22 @@ button.ap-card {
   border-right: 1px solid var(--ap-hairline);
 }
 @media (max-width: 768px) { .ap-hweek-corner { width: 56px; } }
-.ap-hweek-hour {
-  flex: 1 1 0;
+.ap-hweek-hours-viewport {
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+}
+.ap-hweek-hour {
+  flex: 0 0 78px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-right: 1px solid var(--ap-hairline-soft);
   padding: 8px 0;
   box-sizing: border-box;
+}
+@media (max-width: 768px) {
+  .ap-hweek-hour { flex: 0 0 56px; }
 }
 .ap-hweek-hour:last-child { border-right: none; }
 .ap-hweek-hour-num {
@@ -988,9 +1036,20 @@ button.ap-card {
 }
 .ap-hweek-hours {
   display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
+  will-change: transform;
 }
+.ap-hweek-scroll {
+  overflow-x: auto;
+  overflow-y: clip;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ap-hairline) transparent;
+  overscroll-behavior-x: contain;
+}
+.ap-hweek-scroll::-webkit-scrollbar { height: 6px; }
+.ap-hweek-scroll::-webkit-scrollbar-thumb { background: var(--ap-hairline); border-radius: 3px; }
+.ap-hweek-scroll::-webkit-scrollbar-track { background: transparent; }
 .ap-hweek-track {
   position: relative;
   flex: 1 1 auto;
@@ -1212,6 +1271,8 @@ button.ap-card {
 
 
 /* -------------------- Day / week selector -------------------- */
+.ap-daynav-wrap { width: 100%; display: flex; justify-content: center; }
+.ap-daynav-wrap .ap-daynav { width: 100%; max-width: 460px; }
 .ap-daynav { display: flex; flex-direction: column; gap: 10px; width: fit-content; max-width: 100%; }
 .ap-daynav-placeholder { visibility: hidden; pointer-events: none; white-space: nowrap; }
 .ap-daynav-collapsed {
