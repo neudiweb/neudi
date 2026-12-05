@@ -21,10 +21,39 @@ interface AppointmentModalProps {
 export function AppointmentModal({
   appointment,
   bizTimezone,
-  onClose,
+  onClose: onCloseProp,
   onReschedule,
   onUpdateStatus,
 }: AppointmentModalProps) {
+  // Close from the UI (X, backdrop, ESC, action buttons): first pop the
+  // history entry registered on mount (see the popstate effect below),
+  // then close. This keeps the back stack in sync no matter how the
+  // modal is dismissed.
+  const onClose = React.useCallback(() => {
+    window.history.back();
+    onCloseProp();
+  }, [onCloseProp]);
+
+  // Make the system "back" gesture (Android back button / iOS edge swipe)
+  // close the modal instead of leaving the app: register an entry in the
+  // browser history while the modal is open, and close on pop.
+  React.useEffect(() => {
+    // Guard against double-push (StrictMode remounts / effect re-runs).
+    if (window.history.state?.apModal !== 'appointment') {
+      window.history.pushState({ apModal: 'appointment' }, '');
+    }
+    const onPop = () => {
+      // A stacked dialog (RescheduleModal) takes priority; re-register
+      // the entry so the back stack stays consistent.
+      if (document.querySelectorAll('[role="dialog"]').length > 1) {
+        window.history.pushState({ apModal: 'appointment' }, '');
+        return;
+      }
+      onCloseProp();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [onCloseProp]);
   const closeBtnRef = React.useRef<HTMLButtonElement>(null);
   const topRef = React.useRef<HTMLDivElement>(null);
 
