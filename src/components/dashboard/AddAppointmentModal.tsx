@@ -5,7 +5,7 @@ import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { supabase, type Service } from '@/lib/supabase';
 import { getAvailableSlots } from '@/services/appointmentService';
 import { buildTimestampISO, getTodayInTimezone, parseLocalDate } from '@/utils/dateTime';
-import { useHolidayBlock } from '@/hooks/useHolidayBlock';
+import { CalendarPicker } from '@/components/ui/CalendarPicker';
 
 interface AddAppointmentModalProps {
   initialDate: string;
@@ -42,10 +42,6 @@ export function AddAppointmentModal({
   const [formNotes, setFormNotes] = React.useState('');
   const [addSlots, setAddSlots] = React.useState<Array<{ time: string; available: boolean }>>([]);
   const [addLoadingSlots, setAddLoadingSlots] = React.useState(false);
-
-  // Feriados: si el negocio los tiene bloqueados, no se puede agendar en ese día.
-  const { blockHolidays, isHoliday } = useHolidayBlock(businessSlug);
-  const isHolidayBlocked = Boolean(formDate) && blockHolidays && isHoliday(formDate);
 
   const fetchServices = React.useCallback(async (bizId: string) => {
     if (!bizId) return;
@@ -120,7 +116,8 @@ export function AddAppointmentModal({
   };
 
   // Los horarios de hoy que ya empezaron no se muestran (la BD también los rechaza).
-  const isToday = formDate === getTodayInTimezone(bizTimezone);
+  const todayStr = getTodayInTimezone(bizTimezone);
+  const isToday = formDate === todayStr;
   let nowHM = '00:00';
   if (isToday) {
     try {
@@ -139,10 +136,6 @@ export function AddAppointmentModal({
   // Submit new appointment via RPC with slot availability check
   const handleAddAppointment = async () => {
     if (!businessSlug || !formName.trim() || !formPhone.trim() || selectedServiceIds.length === 0 || !formDate || !formTime) return;
-    if (blockHolidays && isHoliday(formDate)) {
-      onError('Este día es feriado y está bloqueado para turnos. Podés desactivarlo en Configuración → Agenda.');
-      return;
-    }
 
     setSavingAppointment(true);
     onError(null);
@@ -347,12 +340,11 @@ export function AddAppointmentModal({
           {/* Date and Time */}
           <div>
             <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Fecha *</label>
-            <Input
-              type="date"
+            <CalendarPicker
               value={formDate}
-              onChange={(e) => setFormDate(e.target.value)}
-              min={getTodayInTimezone(bizTimezone)}
-              className="rounded-xl"
+              onChange={(v) => setFormDate(v)}
+              min={todayStr}
+              today={todayStr}
             />
           </div>
 
@@ -360,17 +352,7 @@ export function AddAppointmentModal({
           {selectedServiceIds.length > 0 && formDate && (
             <div>
               <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Horarios disponibles</label>
-              {isHolidayBlocked ? (
-                <p
-                  className="text-xs font-semibold py-2.5 px-3 rounded-xl"
-                  style={{
-                    color: 'var(--ed-danger, #e11d48)',
-                    background: 'color-mix(in srgb, #e11d48 8%, transparent)',
-                  }}
-                >
-                  Este día es feriado y está bloqueado para turnos. Podés desactivarlo en Configuración → Agenda.
-                </p>
-              ) : addLoadingSlots ? (
+              {addLoadingSlots ? (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">Cargando horarios...</p>
               ) : visibleSlots.length === 0 ? (
                 <p className="text-xs text-[var(--ed-muted)] py-2">No hay horarios disponibles para esta fecha con los servicios seleccionados.</p>
@@ -420,7 +402,7 @@ export function AddAppointmentModal({
           </button>
           <button
             onClick={() => { onError(null); handleAddAppointment(); }}
-            disabled={!formName.trim() || !formPhone.trim() || selectedServiceIds.length === 0 || !formDate || !formTime || savingAppointment || isHolidayBlocked}
+            disabled={!formName.trim() || !formPhone.trim() || selectedServiceIds.length === 0 || !formDate || !formTime || savingAppointment}
             className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--ed-ink)] text-[var(--ed-paper)] shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-md"
           >
             {savingAppointment ? 'Guardando...' : 'Agregar turno'}

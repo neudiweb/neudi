@@ -28,31 +28,6 @@ export function DashboardSettings() {
   const [notifyNew, setNotifyNew] = React.useState<boolean | null>(null);
   const [notifyUpcoming, setNotifyUpcoming] = React.useState<boolean | null>(null);
   const [notifSaved, setNotifSaved] = React.useState(false);
-
-  // ---- Agenda: bloquear feriados -------------------------------------------
-  const [blockHolidays, setBlockHolidays] = React.useState<boolean | null>(null);
-  const [blockHolidaysError, setBlockHolidaysError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (business) {
-      setBlockHolidays(Boolean((business as any).block_holidays));
-    }
-  }, [business]);
-
-  const toggleBlockHolidays = async (value: boolean) => {
-    if (!businessId) return;
-    setBlockHolidays(value);
-    setBlockHolidaysError(null);
-    const { error } = await supabase.rpc('set_business_block_holidays', {
-      p_business_id: businessId,
-      p_block: value,
-    } as any);
-    if (error) {
-      console.error('Error guardando bloqueo de feriados:', error);
-      setBlockHolidays(!value);
-      setBlockHolidaysError('No se pudo guardar el cambio. Intentá de nuevo.');
-    }
-  };
   const [deviceState, setDeviceState] = React.useState<DeviceState>('checking');
   const [deviceBusy, setDeviceBusy] = React.useState(false);
   const [deviceError, setDeviceError] = React.useState<string | null>(null);
@@ -260,36 +235,6 @@ export function DashboardSettings() {
                     </button>
                   )}
                 </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Agenda */}
-          <div className="mb-10 max-w-2xl">
-            <h2 className="ed-section-label mb-4">Agenda</h2>
-            <div className="ed-card p-6">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-sm font-semibold" style={{ color: 'var(--ed-ink)' }}>
-                    Bloquear feriados
-                  </p>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--ed-muted)' }}>
-                    Si está encendido, no vas a poder crear turnos los días feriado de Argentina.
-                  </p>
-                  {blockHolidaysError && (
-                    <p className="text-xs mt-1" style={{ color: 'var(--ed-danger, #e11d48)' }}>{blockHolidaysError}</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleBlockHolidays(!(blockHolidays ?? false))}
-                  data-on={blockHolidays ?? false}
-                  disabled={blockHolidays === null}
-                  className="ed-switch shrink-0"
-                  role="switch"
-                  aria-checked={blockHolidays ?? false}
-                  aria-label="Bloquear feriados"
-                />
               </div>
             </div>
           </div>
