@@ -4,6 +4,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/hooks/useBusiness';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
+import { FloatingActionButtons } from '@/components/common/FloatingActionButtons';
+import { FloatingSearchBar } from '@/components/common/FloatingSearchBar';
+import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 
 interface Client {
   id: string;
@@ -45,6 +48,7 @@ export function DashboardClients() {
   const { businessId } = useBusiness(businessSlug);
   const [clients, setClients] = React.useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [searchOpen, setSearchOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
 
   const fetchClients = React.useCallback(async (bizId: string) => {
@@ -124,6 +128,9 @@ export function DashboardClients() {
     if (businessId) fetchClients(businessId);
   }, [businessId, fetchClients]);
 
+  // System back gesture closes the floating search bar.
+  useModalBackGesture(searchOpen, () => setSearchOpen(false));
+
   const filtered = clients.filter((c) => {
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
@@ -137,7 +144,7 @@ export function DashboardClients() {
   return (
     <DashboardLayout currentTab="clients">
       <div className="ed-shell">
-        <div className="ed-shell-inner">
+        <div className="ed-shell-inner ed-page-with-fabs">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 ed-fade-in">
             <div className="flex items-center gap-4">
@@ -220,6 +227,12 @@ export function DashboardClients() {
               </button>
             )}
           </div>
+
+          {/* Floating search — appears once the header/stats/toolbar scroll out of view */}
+          <FloatingActionButtons
+            onSearch={() => setSearchOpen(true)}
+            searchLabel="Buscar cliente"
+          />
 
           {loading ? (
             <div className="flex items-center justify-center py-20">
@@ -318,6 +331,17 @@ export function DashboardClients() {
             </div>
           )}
         </div>
+
+        {/* Floating search bar — only the input floats; the client list
+            behind it filters live (same query as the toolbar input). */}
+        <FloatingSearchBar
+          open={searchOpen}
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          onClose={() => setSearchOpen(false)}
+          placeholder="Buscar por nombre, teléfono o email..."
+          ariaLabel="Buscar cliente (flotante)"
+        />
       </div>
     </DashboardLayout>
   );

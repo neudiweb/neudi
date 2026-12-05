@@ -1585,6 +1585,14 @@ button.ap-card {
   opacity: 1;
   pointer-events: auto;
 }
+/* On desktop the sidebar pushes the content column, so center the pill
+   over that column (viewport center + half the sidebar width) instead of
+   over the raw viewport. Below `lg` the sidebar is an overlay and 50% is
+   the correct center. --ed-sb-w is kept in sync with the real sidebar
+   width by a ResizeObserver in DashboardLayout. */
+@media (min-width: 1024px) {
+  .ap-floatbar { left: calc(50% + var(--ed-sb-w, 288px) / 2); }
+}
 .ap-floatbar-day {
   display: inline-flex;
   align-items: center;

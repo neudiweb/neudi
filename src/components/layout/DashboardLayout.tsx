@@ -71,6 +71,20 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const asideRef = React.useRef<HTMLElement>(null);
+
+  // Expose the real sidebar width as --ed-sb-w so viewport-fixed elements
+  // (e.g. the agenda's floating bar) can center over the content column
+  // instead of the raw viewport. Follows the collapse animation too.
+  React.useEffect(() => {
+    const el = asideRef.current;
+    if (!el) return;
+    const sync = () => document.documentElement.style.setProperty('--ed-sb-w', `${el.offsetWidth}px`);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const currentBusiness = user?.businesses?.find((b) => b.businessId === user.businessId);
   const brandLetter = (currentBusiness?.name ?? '').trim().charAt(0).toUpperCase() || 'N';
 
@@ -86,15 +100,17 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
 
       {/* Sidebar */}
       <aside
+        ref={asideRef}
+        data-collapsed={sidebarOpen ? undefined : 'true'}
         className={`fixed lg:sticky top-0 left-0 h-screen z-50 flex flex-col ed-sidebar transition-all duration-300 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } ${sidebarOpen ? 'w-72' : 'w-[76px]'}`}
+        }`}
       >
         {/* Logo section */}
         <div className="ed-sidebar-top">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="hidden lg:flex w-8 h-8 items-center justify-center rounded-lg transition-colors shrink-0"
+            className="ed-collapse-btn hidden lg:flex w-8 h-8 items-center justify-center rounded-lg transition-colors shrink-0"
             style={{ color: 'var(--ed-muted)' }}
             aria-label={sidebarOpen ? 'Colapsar sidebar' : 'Expandir sidebar'}
             onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--ed-surface)'; e.currentTarget.style.color = 'var(--ed-ink)'; }}
@@ -110,26 +126,22 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
           </button>
           <Link to="/" className="flex items-center gap-3 min-w-0 flex-1">
             <div className="ed-wordmark"><span>{brandLetter}</span></div>
-            {sidebarOpen && (
-              <div className="ed-brand-text" style={{ fontSize: 18 }}>
-                <span className="ed-biz-name">{currentBusiness?.name ?? 'Negocio'}</span>
-                <span className="ed-brand-small">Neudi<sup>&reg;</sup></span>
-              </div>
-            )}
+            <div className="ed-collapse-hide ed-brand-text" style={{ fontSize: 18 }}>
+              <span className="ed-biz-name">{currentBusiness?.name ?? 'Negocio'}</span>
+              <span className="ed-brand-small">Neudi<sup>&reg;</sup></span>
+            </div>
           </Link>
         </div>
 
         {/* Business switcher (own row, keeps the brand block uncrowded) */}
-        {sidebarOpen && (
-          <div className="px-3 pb-3 shrink-0" style={{ borderBottom: '1px solid var(--ed-hairline)' }}>
-            <BusinessSwitcher fullWidth />
-          </div>
-        )}
+        <div className="ed-collapse-hide px-3 pb-3 shrink-0" style={{ borderBottom: '1px solid var(--ed-hairline)' }}>
+          <BusinessSwitcher fullWidth />
+        </div>
 
         {/* Main navigation */}
         <nav className="flex-1 py-5 px-3 space-y-1 overflow-y-auto">
-          <div className="mb-2 px-3">
-            {sidebarOpen && <div className="ed-nav-label">Menú principal</div>}
+          <div className="ed-collapse-hide mb-2 px-3">
+            <div className="ed-nav-label">Menú principal</div>
           </div>
           {tabs.map((tab) => {
             const isActive = currentTab === tab.id;
@@ -143,55 +155,49 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
                 title={!sidebarOpen ? tab.label : undefined}
               >
                 <span className="ed-nav-icon">{tab.icon}</span>
-                {sidebarOpen && <span className="flex-1 truncate">{tab.label}</span>}
+                <span className="ed-collapse-hide flex-1 truncate">{tab.label}</span>
               </Link>
             );
           })}
         </nav>
 
         {/* Settings */}
-        {sidebarOpen && (
-          <div className="border-t px-3 py-3" style={{ borderColor: 'var(--ed-hairline)' }}>
-            <Link
-              to="/dashboard/settings"
-              data-active={currentTab === 'settings'}
-              className="ed-nav-item"
-            >
-              <span className="ed-nav-icon">{settingsTab.icon}</span>
-              <span className="flex-1">{settingsTab.label}</span>
-            </Link>
-          </div>
-        )}
+        <div className="ed-collapse-hide border-t px-3 py-3" style={{ borderColor: 'var(--ed-hairline)' }}>
+          <Link
+            to="/dashboard/settings"
+            data-active={currentTab === 'settings'}
+            className="ed-nav-item"
+          >
+            <span className="ed-nav-icon">{settingsTab.icon}</span>
+            <span className="flex-1">{settingsTab.label}</span>
+          </Link>
+        </div>
 
         {/* User section */}
         <div className="px-3 py-3 shrink-0" style={{ borderTop: '1px solid var(--ed-hairline)' }}>
-          <div className={`flex items-center gap-3 ${sidebarOpen ? '' : 'justify-center'}`}>
+          <div className="ed-user-row flex items-center gap-3">
             <div className="ed-avatar">
               {user?.email.charAt(0).toUpperCase()}
             </div>
-            {sidebarOpen && (
-              <>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>{user?.businessName}</p>
-                  <p className="text-xs truncate" style={{ color: 'var(--ed-muted)' }}>{user?.email}</p>
-                </div>
-                <button
-                  onClick={async () => { await logout(); }}
-                  className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors shrink-0"
-                  style={{ background: 'var(--ed-surface)', color: 'var(--ed-muted)', border: '1px solid var(--ed-hairline)' }}
-                  aria-label="Cerrar sesión"
-                  onMouseEnter={(e) => { e.currentTarget.style.color = '#BE123C'; e.currentTarget.style.background = 'rgba(244,63,94,0.10)'; e.currentTarget.style.borderColor = 'rgba(244,63,94,0.32)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ed-muted)'; e.currentTarget.style.background = 'var(--ed-surface)'; e.currentTarget.style.borderColor = 'var(--ed-hairline)'; }}
-                  title="Cerrar sesión"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16,13 20,9 16,5" strokeLinecap="round" strokeLinejoin="round" />
-                    <line x1="20" y1="12" x2="8" y2="12" />
-                  </svg>
-                </button>
-              </>
-            )}
+            <div className="ed-collapse-hide flex-1 min-w-0">
+              <p className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>{user?.businessName}</p>
+              <p className="text-xs truncate" style={{ color: 'var(--ed-muted)' }}>{user?.email}</p>
+            </div>
+            <button
+              onClick={async () => { await logout(); }}
+              className="ed-collapse-hide flex items-center justify-center w-8 h-8 rounded-lg transition-colors shrink-0"
+              style={{ background: 'var(--ed-surface)', color: 'var(--ed-muted)', border: '1px solid var(--ed-hairline)' }}
+              aria-label="Cerrar sesión"
+              onMouseEnter={(e) => { e.currentTarget.style.color = '#BE123C'; e.currentTarget.style.background = 'rgba(244,63,94,0.10)'; e.currentTarget.style.borderColor = 'rgba(244,63,94,0.32)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ed-muted)'; e.currentTarget.style.background = 'var(--ed-surface)'; e.currentTarget.style.borderColor = 'var(--ed-hairline)'; }}
+              title="Cerrar sesión"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16,13 20,9 16,5" strokeLinecap="round" strokeLinejoin="round" />
+                <line x1="20" y1="12" x2="8" y2="12" />
+              </svg>
+            </button>
           </div>
         </div>
       </aside>

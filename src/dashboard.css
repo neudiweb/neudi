@@ -231,6 +231,84 @@ button.ed-card { cursor: pointer; }
 .ed-cta:focus-visible { outline: 2px solid var(--color-accent-500); outline-offset: 2px; }
 .ed-cta:disabled { opacity: 0.55; cursor: not-allowed; }
 
+/* ---------------- Floating action buttons (FABs) ----------------
+   Round accent "+" plus a secondary glass search button that slide in
+   once the page header scrolls out of view (same reveal pattern as the
+   agenda's floating bar). Mobile: one button per bottom corner. From
+   `sm` up: side by side, centered over the viewport, and over the
+   content column from `lg` up. z-index 30 stays below toasts (40)
+   and modals (50). */
+.ed-fabs {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  pointer-events: none;
+  transform: translateY(220%);
+  opacity: 0;
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+.ed-fabs[data-show='true'] {
+  transform: translateY(0);
+  opacity: 1;
+}
+.ed-fabs .ed-fab { pointer-events: auto; }
+/* Single button (search-only pages): keep it in the right corner on
+   mobile instead of floating left under space-between. */
+.ed-fabs .ed-fab:first-child:last-child { margin-left: auto; }
+
+.ed-fab {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-accent-600), var(--color-accent-700));
+  box-shadow: var(--ed-shadow-md);
+  cursor: pointer;
+}
+.ed-fab-secondary {
+  color: var(--ed-ink-soft);
+  background: color-mix(in srgb, var(--ed-paper) 88%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--ed-hairline);
+}
+.ed-fab:hover { filter: brightness(1.06); }
+.ed-fabs[data-show='true'] .ed-fab:active { transform: scale(0.94); }
+.ed-fab:focus-visible { outline: 2px solid var(--color-accent-500); outline-offset: 2px; }
+
+/* From `sm` up: centered pair instead of corner layout. */
+@media (min-width: 640px) {
+  .ed-fabs {
+    left: 50%;
+    right: auto;
+    width: max-content;
+    justify-content: center;
+    gap: 12px;
+    padding: 0;
+    transform: translate(-50%, 220%);
+  }
+  .ed-fabs[data-show='true'] { transform: translate(-50%, 0); }
+}
+/* Desktop: center over the content column (sidebar pushes it), same
+   as .ap-floatbar — --ed-sb-w is kept in sync by DashboardLayout. */
+@media (min-width: 1024px) {
+  .ed-fabs { left: calc(50% + var(--ed-sb-w, 288px) / 2); }
+}
+/* Room so the floating FABs never cover the last card at max scroll;
+   gap content↔FAB equals the FAB's bottom offset (14px). */
+.ed-page-with-fabs { padding-bottom: 84px; }
+
 .ed-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 0.6rem 0.95rem;
@@ -454,6 +532,33 @@ button.ed-card { cursor: pointer; }
 .ed-sidebar {
   background: var(--ed-paper);
   border-right: 1px solid var(--ed-hairline);
+  width: 288px;
+}
+/* Collapse is desktop-only: below `lg` the drawer is always full
+   width with labels, no matter the collapsed state (which can leak
+   in when the viewport shrinks after collapsing on desktop). At `lg`
+   the collapsed rail is 88px wide — enough for the toggle + wordmark
+   (10+24+6+36+10) without overflowing into the top bar. */
+@media (min-width: 1024px) {
+  .ed-sidebar[data-collapsed='true'] { width: 88px; }
+  .ed-sidebar[data-collapsed='true'] .ed-collapse-hide { display: none; }
+  .ed-sidebar[data-collapsed='true'] .ed-sidebar-top { padding: 0 10px; gap: 6px; }
+  .ed-sidebar[data-collapsed='true'] .ed-collapse-btn { width: 24px; height: 24px; }
+  .ed-sidebar[data-collapsed='true'] .ed-user-row { justify-content: center; }
+  /* Collapsed rail: nav entries become centered square icon buttons so
+     the hover/active fill hugs the icon instead of stretching wide. */
+  .ed-sidebar[data-collapsed='true'] .ed-nav-item {
+    width: 52px;
+    height: 52px;
+    margin-inline: auto;
+    padding: 0;
+    justify-content: center;
+  }
+  .ed-sidebar[data-collapsed='true'] .ed-nav-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
 }
 .ed-sidebar-top {
   display: flex; align-items: center; gap: 12px;

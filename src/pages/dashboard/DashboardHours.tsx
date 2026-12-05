@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { supabase, type BusinessHour } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/hooks/useBusiness';
@@ -38,6 +39,129 @@ interface TimeRangeState {
 interface DayHoursState {
   jsDay: number;
   ranges: TimeRangeState[];
+}
+
+/**
+ * Custom dropdown for the per-range capacity (1-10 turnos). The native
+ * <select> list can't be styled, so this renders a themed popover. The
+ * menu goes through a portal with fixed positioning because the day card
+ * clips its content (`overflow-hidden`).
+ */
+function CapacitySelect({ value, onChange, disabled }: {
+  value: number;
+  onChange: (value: number) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [pos, setPos] = React.useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
+  const btnRef = React.useRef<HTMLButtonElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!btnRef.current?.contains(t) && !menuRef.current?.contains(t)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    // The menu is fixed-positioned, so it would detach from the trigger
+    // while the page scrolls under it.
+    const onScroll = () => setOpen(false);
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
+
+  const toggle = () => {
+    if (open) { setOpen(false); return; }
+    const r = btnRef.current!.getBoundingClientRect();
+    // Open upward when there isn't enough room below (menu ≈ 280px tall).
+    const openUp = window.innerHeight - r.bottom < 290 && r.top > 290;
+    setPos(openUp
+      ? { left: r.left, width: r.width, bottom: window.innerHeight - r.top + 6 }
+      : { left: r.left, width: r.width, top: r.bottom + 6 });
+    setOpen(true);
+  };
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Turnos máximos"
+        onClick={toggle}
+        className="ed-input flex items-center justify-between gap-2 text-left"
+        style={{
+          fontSize: '13px',
+          padding: '0.45rem 0.65rem',
+          opacity: disabled ? 0.6 : 1,
+          cursor: disabled ? 'not-allowed' : 'pointer',
+        }}
+      >
+        <span className="tabular-nums font-medium">{value} {value === 1 ? 'turno' : 'turnos'}</span>
+        <svg
+          width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
+          style={{ color: 'var(--ed-muted)', transition: 'transform .15s ease', transform: open ? 'rotate(180deg)' : undefined }}
+          aria-hidden="true"
+        >
+          <polyline points="6 9 12 15 18 9" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {open && pos && createPortal(
+        <div
+          ref={menuRef}
+          role="listbox"
+          aria-label="Turnos máximos"
+          className="fixed z-[65] rounded-xl border p-1 shadow-xl"
+          style={{
+            left: pos.left,
+            width: pos.width,
+            top: pos.top,
+            bottom: pos.bottom,
+            maxHeight: 272,
+            overflowY: 'auto',
+            backgroundColor: 'color-mix(in srgb, var(--ed-surface) 97%, transparent)',
+            borderColor: 'var(--ed-hairline)',
+          }}
+        >
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+            const selected = n === value;
+            return (
+              <button
+                key={n}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => { onChange(n); setOpen(false); }}
+                className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-[var(--ed-surface-hover)]"
+                style={{
+                  color: selected ? 'var(--color-accent-600)' : 'var(--ed-ink-soft)',
+                  background: selected ? 'color-mix(in srgb, var(--color-accent-500) 10%, transparent)' : undefined,
+                }}
+              >
+                <span className="tabular-nums">{n} {n === 1 ? 'turno' : 'turnos'}</span>
+                {selected && (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+                    <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </button>
+            );
+          })}
+        </div>,
+        document.body
+      )}
+    </>
+  );
 }
 
 const DEFAULT_RANGE: TimeRangeState = {
@@ -502,27 +626,21 @@ export function DashboardHours() {
                               <label className="block text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: 'var(--ed-muted)', fontFamily: 'var(--ed-font-mono)' }}>
                                 Turnos máx.
                               </label>
-                              <select
+                              <CapacitySelect
                                 value={range.maxAppointments}
-                                onChange={(e) => {
+                                disabled={!range.isActive}
+                                onChange={(n) => {
                                   setDayHours((prev) => {
                                     const next = new Map(prev);
                                     const dayData = next.get(jsDay);
                                     if (!dayData) return prev;
                                     const newRanges = [...dayData.ranges];
-                                    newRanges[rangeIndex] = { ...newRanges[rangeIndex], maxAppointments: parseInt(e.target.value) };
+                                    newRanges[rangeIndex] = { ...newRanges[rangeIndex], maxAppointments: n };
                                     next.set(jsDay, { ...dayData, ranges: newRanges });
                                     return next;
                                   });
                                 }}
-                                disabled={!range.isActive}
-                                className="ed-input"
-                                style={{ fontSize: '13px', padding: '0.45rem 0.65rem' }}
-                              >
-                                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                                  <option key={n} value={n}>{n} {n === 1 ? 'turno' : 'turnos'}</option>
-                                ))}
-                              </select>
+                              />
                             </div>
 
                             {/* Time inputs */}

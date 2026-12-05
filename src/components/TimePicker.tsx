@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 interface TimePickerProps {
   startTime: string;
@@ -107,7 +108,7 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
         </button>
       </div>
 
-      {isOpen && (
+      {isOpen && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-in fade-in duration-150"
           onClick={(e) => {
@@ -157,7 +158,7 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
                       Hora
                     </label>
                     <select
-                      value={tempStartHour}
+                      value={String(tempStartHour).padStart(2, '0')}
                       onChange={(e) => setTempStartHour(parseInt(e.target.value))}
                       className="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] appearance-none cursor-pointer"
                     >
@@ -172,7 +173,7 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
                       Minuto
                     </label>
                     <select
-                      value={tempStartMinute}
+                      value={String(tempStartMinute).padStart(2, '0')}
                       onChange={(e) => setTempStartMinute(parseInt(e.target.value))}
                       className="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] appearance-none cursor-pointer"
                     >
@@ -197,7 +198,7 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
                       Hora
                     </label>
                     <select
-                      value={tempEndHour}
+                      value={String(tempEndHour).padStart(2, '0')}
                       onChange={(e) => setTempEndHour(parseInt(e.target.value))}
                       className="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] appearance-none cursor-pointer"
                     >
@@ -212,7 +213,7 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
                       Minuto
                     </label>
                     <select
-                      value={tempEndMinute}
+                      value={String(tempEndMinute).padStart(2, '0')}
                       onChange={(e) => setTempEndMinute(parseInt(e.target.value))}
                       className="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] appearance-none cursor-pointer"
                     >
@@ -235,7 +236,8 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

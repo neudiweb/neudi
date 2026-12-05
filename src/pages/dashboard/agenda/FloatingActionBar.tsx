@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { addDaysToDate } from '@/utils/dateTime';
+import { useScrollReveal } from '@/hooks/useScrollReveal';
 import { PastToggle } from './shared';
 
 /**
@@ -21,19 +22,7 @@ export function FloatingActionBar({ selectedDate, todayStr, bizTimezone, onSelec
   onTogglePast: () => void;
   onAddAppointment: () => void;
 }) {
-  const [visible, setVisible] = React.useState(false);
-  const sentinelRef = React.useRef<HTMLSpanElement>(null);
-
-  React.useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setVisible(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-      { threshold: 0 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const { sentinelRef, visible } = useScrollReveal<HTMLSpanElement>();
 
   const stepDay = (delta: number) => onSelectedDateChange(addDaysToDate(selectedDate, delta, bizTimezone));
   // "sáb, 5 dic" -> "Sáb 5 dic" (compact, no comma, lowercase month)

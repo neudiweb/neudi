@@ -4,6 +4,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/hooks/useBusiness';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
+import { FloatingActionButtons } from '@/components/common/FloatingActionButtons';
+import { FloatingSearchBar } from '@/components/common/FloatingSearchBar';
 import { ErrorModal } from '@/components/ErrorModal';
 import { Modal } from '@/components/ui/Modal';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
@@ -37,6 +39,7 @@ export function DashboardServices() {
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [searchOpen, setSearchOpen] = React.useState(false);
 
   const [formName, setFormName] = React.useState('');
   const [formDescription, setFormDescription] = React.useState('');
@@ -128,6 +131,8 @@ export function DashboardServices() {
     setShowForm(false);
     resetForm();
   });
+  // Same for the floating search overlay.
+  useModalBackGesture(searchOpen, () => setSearchOpen(false));
 
   const openEdit = (service: ServiceItem) => {
     setEditingId(service.id);
@@ -491,7 +496,7 @@ export function DashboardServices() {
   return (
     <DashboardLayout currentTab="services">
       <div className="ed-shell">
-        <div className="ed-shell-inner">
+        <div className="ed-shell-inner ed-page-with-fabs">
           {/* Success toast */}
           {showSuccess && (
             <Toast variant="success" position="center" title="Servicio guardado con éxito" />
@@ -587,6 +592,15 @@ export function DashboardServices() {
               </div>
             </div>
           )}
+
+          {/* Floating actions — appear once the header/toolbar scroll out of view */}
+          <FloatingActionButtons
+            onAdd={openNew}
+            onSearch={() => setSearchOpen(true)}
+            showSearch={services.length > 0}
+            addLabel="Agregar nuevo servicio"
+            searchLabel="Buscar servicio"
+          />
 
           {loading ? (
             <div className="flex items-center justify-center py-20">
@@ -750,6 +764,17 @@ export function DashboardServices() {
             </div>
           </Modal>
         )}
+
+        {/* Floating search bar — only the input floats; the real list
+            behind it filters live (same query as the toolbar input). */}
+        <FloatingSearchBar
+          open={searchOpen}
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          onClose={() => setSearchOpen(false)}
+          placeholder="Buscar servicios..."
+          ariaLabel="Buscar servicio (flotante)"
+        />
 
         {(saveError || deleteError) && (
           <ErrorModal
