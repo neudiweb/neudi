@@ -620,6 +620,8 @@ button.ap-card {
    ========================================================== */
 
 /* ---------------- Container ---------------- */
+/* Selector a la izquierda (mismo componente que Timeline / Calendario /
+   Tablero) y toggle Vertical/Horizontal empujado a la derecha. */
 .ap-d-nav {
   display: flex;
   align-items: center;
@@ -627,50 +629,14 @@ button.ap-card {
   flex-wrap: nowrap;
   min-width: 0;
 }
-.ap-d-nav-center {
-  flex: 1 1 auto;
-  text-align: center;
+.ap-d-nav > .ap-daynav {
+  flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
 }
-.ap-d-nav-label {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--ap-ink);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.ap-d-nav-toggle {
+  margin-left: auto;
+  flex-shrink: 0;
 }
-.ap-d-nav-sub {
-  font-size: 10.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--ap-muted);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ap-d-nav-btn {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  border: 1px solid var(--ap-hairline);
-  background: var(--ap-surface);
-  color: var(--ap-ink-soft);
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease, color 0.15s ease;
-}
-.ap-d-nav-btn:hover { background: var(--ap-surface-hover); color: var(--ap-ink); transform: translateY(-1px); }
-.ap-d-nav-btn:active { transform: translateY(0) scale(0.96); }
-.ap-d-nav-btn:focus-visible { outline: 2px solid var(--color-accent-500); outline-offset: 2px; }
 .ap-d-toggle {
   flex: 0 0 auto;
   display: inline-flex;
@@ -891,8 +857,16 @@ button.ap-card {
 }
 .ap-appt:hover { transform: translateY(-1px); box-shadow: var(--ap-shadow-md); filter: saturate(1.08); z-index: 6; }
 .ap-appt:focus-visible { outline: 2px solid var(--color-accent-500); outline-offset: 2px; z-index: 6; }
-.ap-appt-confirmed { background: var(--color-accent-500); color: #fff; }
-.ap-appt-confirmed:hover { background: var(--color-accent-600); }
+/* Same gradient as the .ap-cta button so confirmed chips match the CTA
+   in every theme (solid accent-500 read as a different pink/green at night). */
+.ap-appt-confirmed {
+  background: linear-gradient(135deg, var(--color-accent-600), var(--color-accent-700));
+  color: #fff;
+}
+.ap-appt-confirmed:hover {
+  background: linear-gradient(135deg, var(--color-accent-600), var(--color-accent-700));
+  filter: brightness(1.06);
+}
 .ap-appt-pending {
   background: #FEF3C7;
   color: #78350F;
@@ -1010,6 +984,10 @@ button.ap-card {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
+  /* Flex so the hour row stretches to the FULL header height (the corner
+     clock sets it): hour numbers stay vertically centred and the cell
+     dividers reach the header's bottom separator line. */
+  display: flex;
 }
 .ap-hweek-hour {
   flex: 0 0 78px;
@@ -1043,13 +1021,14 @@ button.ap-card {
   overflow-x: auto;
   overflow-y: clip;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ap-hairline) transparent;
+  /* No native bar: a reserved scrollbar strip would leave the hour
+     hairlines short of the bottom edge of the recuadro. Horizontal
+     scrolling still works via touch, trackpad and shift+wheel. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   overscroll-behavior-x: contain;
 }
-.ap-hweek-scroll::-webkit-scrollbar { height: 6px; }
-.ap-hweek-scroll::-webkit-scrollbar-thumb { background: var(--ap-hairline); border-radius: 3px; }
-.ap-hweek-scroll::-webkit-scrollbar-track { background: transparent; }
+.ap-hweek-scroll::-webkit-scrollbar { display: none; }
 .ap-hweek-track {
   position: relative;
   flex: 1 1 auto;
@@ -1059,9 +1038,21 @@ button.ap-card {
 .ap-hweek-row {
   position: relative;
   display: flex;
-  border-bottom: 1px solid var(--ap-hairline-soft);
 }
-.ap-hweek-row:last-child { border-bottom: none; }
+/* Row separator drawn as an overlay: a real border-bottom would steal 1px
+   from the row's content box (border-box) and leave every hour hairline
+   short of the bottom edge of the recuadro. */
+.ap-hweek-row::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--ap-hairline-soft);
+  pointer-events: none;
+  z-index: 1;
+}
 .ap-hweek-hourline {
   position: absolute;
   top: 0;
@@ -1259,7 +1250,7 @@ button.ap-card {
 
 /* ---------------- Reduced motion ---------------- */
 @media (prefers-reduced-motion: reduce) {
-  .ap-appt, .ap-hweek-appt, .ap-d-toggle-btn, .ap-d-nav-btn, .ap-card, .ap-kpi,
+  .ap-appt, .ap-hweek-appt, .ap-d-toggle-btn, .ap-card, .ap-kpi,
   .ap-week-cell, .ap-week-day, .ap-hweek-daylabel { transition: none !important; }
 }
 
@@ -1271,8 +1262,6 @@ button.ap-card {
 
 
 /* -------------------- Day / week selector -------------------- */
-.ap-daynav-wrap { width: 100%; display: flex; justify-content: center; }
-.ap-daynav-wrap .ap-daynav { width: 100%; max-width: 460px; }
 .ap-daynav { display: flex; flex-direction: column; gap: 10px; width: fit-content; max-width: 100%; }
 .ap-daynav-placeholder { visibility: hidden; pointer-events: none; white-space: nowrap; }
 .ap-daynav-collapsed {

@@ -21,8 +21,6 @@ export function VariantD({ ctx }: VariantDProps) {
   const {
     selectedDate,
     setSelectedDate,
-    navigateDate,
-    goToday,
     todayStr,
     loading,
     appointmentsByDate,
@@ -77,25 +75,6 @@ export function VariantD({ ctx }: VariantDProps) {
   const singleDay = isMobile && subViewMode === 'vertical';
   const gridDates = singleDay ? [selectedDate] : weekDays;
 
-  const navigateWeek = React.useCallback(
-    (dir: number) => navigateDate(dir * 7),
-    [navigateDate]
-  );
-
-  const weekLabel = React.useMemo(() => {
-    const start = new Date(weekDays[0] + 'T00:00:00');
-    const end = new Date(weekDays[6] + 'T00:00:00');
-    const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
-    const monthShort = (d: Date) => d.toLocaleDateString('es-AR', { month: 'short' }).replace(/\./g, '');
-    if (sameMonth) {
-      return `${start.getDate()}–${end.getDate()} ${monthShort(end)} ${end.getFullYear()}`;
-    }
-    return `${start.getDate()} ${monthShort(start)} – ${end.getDate()} ${monthShort(end)} ${end.getFullYear()}`;
-  }, [weekDays]);
-
-  const gridDatesForLabel = singleDay ? [selectedDate] : weekDays;
-  const todayInGrid = gridDatesForLabel.includes(localToday);
-
   const subViewToggle = (
     <div className="ap-d-toggle" role="tablist" aria-label="Vista sub-grid">
       <button
@@ -146,9 +125,10 @@ export function VariantD({ ctx }: VariantDProps) {
 
   return (
     <section id="variant-panel-d" role="tabpanel" aria-label="Semanal" className="ap-fade-in flex flex-col gap-4">
-      {/* Week navigation row - replaced by the day selector in mobile single-day view */}
-      {singleDay ? (
-        <div className="ap-daynav-wrap">
+      {/* Date / week selector — the exact same component used by
+          Timeline / Calendario / Tablero, so the nav looks identical
+          in every view (desktop and mobile, vertical and horizontal). */}
+      <div className="ap-d-nav">
         <DayWeekSelector
           selectedDate={selectedDate}
           setSelectedDate={setSelectedDate}
@@ -158,43 +138,8 @@ export function VariantD({ ctx }: VariantDProps) {
           pendingByDate={calendarPendingCountByDate}
           bizTimezone={bizTimezone}
         />
-        </div>
-      ) : (
-      <div className="ap-d-nav">
-        <button
-          type="button"
-          className="ap-d-nav-btn"
-          onClick={() => navigateWeek(-1)}
-          aria-label="Semana anterior"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-            <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <div className="ap-d-nav-center">
-          <h2 className="ap-d-nav-label">{weekLabel}</h2>
-          <p className="ap-d-nav-sub">Semana</p>
-        </div>
-        <button
-          type="button"
-          className="ap-d-nav-btn"
-          onClick={() => navigateWeek(1)}
-          aria-label="Semana siguiente"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-            <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        {!todayInGrid ? (
-          <button type="button" onClick={goToday} className="ap-today-btn">
-            Hoy
-          </button>
-        ) : (
-          <span className="ap-today-btn ap-daynav-placeholder" aria-hidden="true">Hoy</span>
-        )}
-        <div className="hidden sm:flex">{subViewToggle}</div>
+        <div className="ap-d-nav-toggle hidden sm:flex">{subViewToggle}</div>
       </div>
-      )}
 
       {/* Mobile: view-mode toggle + past toggle, side by side */}
       <div className="sm:hidden flex items-center justify-center gap-2 flex-wrap">
