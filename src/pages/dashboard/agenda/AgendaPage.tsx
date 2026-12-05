@@ -16,6 +16,7 @@ import {
   addDaysToDate,
 } from '@/utils/dateTime';
 import { AppointmentModal } from './AppointmentModal';
+import { FloatingActionBar } from './FloatingActionBar';
 import { RescheduleModal } from '@/components/dashboard/RescheduleModal';
 import { AddAppointmentModal } from '@/components/dashboard/AddAppointmentModal';
 import {
@@ -290,8 +291,20 @@ export function AgendaPage() {
             </div>
           </div>
 
-          {/* Variant content */}
-          <div style={{ marginTop: 22 }}>
+          {/* Quick actions: appears once the header scrolls out of view */}
+          <FloatingActionBar
+            selectedDate={selectedDate}
+            todayStr={todayStr}
+            bizTimezone={bizTimezone}
+            onSelectedDateChange={setSelectedDate}
+            showPast={showPast}
+            onTogglePast={() => setShowPast((v) => !v)}
+            onAddAppointment={openAddModal}
+          />
+
+          {/* Variant content — extra bottom room so the floating bar
+              never covers the last rows when it slides in */}
+          <div className="ap-agenda-content" style={{ marginTop: 22 }}>
             {variant === 'a' && <VariantA ctx={ctx} dayAppointments={dayAppointments} />}
             {variant === 'b' && <VariantB ctx={ctx} dayAppointments={dayAppointments} />}
             {variant === 'c' && <VariantC ctx={ctx} dayAppointments={dayAppointments} />}

@@ -515,7 +515,7 @@ export function PastToggle({ showPast, onToggle }: { showPast: boolean; onToggle
       style={{ padding: '6px 10px 6px 12px', borderRadius: 999, border: '1px solid var(--ap-hairline)', background: 'var(--ap-surface)', cursor: 'pointer', transition: 'border-color .15s ease' }}
     >
       <span className="ap-switch" data-on={showPast} aria-hidden="true" />
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-muted)', whiteSpace: 'nowrap' }}>
+      <span className="ap-switch-label" style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-muted)', whiteSpace: 'nowrap' }}>
         {showPast ? 'Mostrar todos' : 'Solo futuros'}
       </span>
     </button>

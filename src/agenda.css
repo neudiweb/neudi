@@ -1540,6 +1540,98 @@ button.ap-card {
   }
 }
 
+/* Bottom room for the floating bar: tuned per breakpoint so the gap
+   between the last content row and the pill equals the pill's bottom
+   offset (14px) — the grid sits visually "glued" above the bar. */
+.ap-agenda-content { padding-bottom: 50px; }
+@media (min-width: 640px) {
+  .ap-agenda-content { padding-bottom: 50px; }
+}
+@media (min-width: 1024px) {
+  .ap-agenda-content { padding-bottom: 50px; }
+}
+
+/* ============================================================
+   Floating quick-actions bar — hidden while the agenda
+   header is visible; slides in once it scrolls out of the
+   viewport. Floating rounded pill anchored at the bottom on
+   every screen size. z-index stays below modals (50) and
+   toasts (40).
+   ============================================================ */
+.ap-floatbar {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--ap-surface) 90%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--ap-hairline);
+  border-radius: 999px;
+  box-shadow: var(--ap-shadow-md, 0 12px 32px rgb(0 0 0 / 0.18));
+  transform: translate(-50%, 220%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+.ap-floatbar[data-show="true"] {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.ap-floatbar-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ap-floatbar-day-label {
+  height: 34px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--ap-hairline);
+  background: var(--ap-surface);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ap-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+/* Inside the pill: arrows, day label and CTA share the same height */
+.ap-floatbar .ap-navbtn { width: 34px; height: 34px; border-radius: 10px; }
+.ap-floatbar .ap-navbtn svg { width: 14px; height: 14px; }
+.ap-floatbar .ap-cta { height: 34px; padding: 0 14px; gap: 6px; border-radius: 10px; }
+.ap-floatbar-day-label:hover { background: var(--ap-surface-hover); }
+.ap-floatbar .ap-cta { flex-shrink: 0; white-space: nowrap; }
+/* Mobile: keep the switch's accessible name but hide its visual label */
+.ap-floatbar-sw { position: relative; display: inline-flex; }
+@media (max-width: 639.98px) {
+  .ap-floatbar { gap: 8px; padding: 8px 10px; }
+  .ap-floatbar .ap-cta { font-size: 13px; }
+  .ap-floatbar-sw .ap-switch-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Very small phones: shorten the CTA label so the pill never clips */
+.ap-floatbar-cta-short { display: none; }
+@media (max-width: 375px) {
+  .ap-floatbar-cta-full { display: none; }
+  .ap-floatbar-cta-short { display: inline; }
+}
 /* ============================================================
    Appointment detail modal — centered dialog on desktop,
    bottom-anchored sheet on mobile (drag the handle / swipe down
