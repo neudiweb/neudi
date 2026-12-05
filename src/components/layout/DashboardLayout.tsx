@@ -56,6 +56,28 @@ const tabs = [
       </svg>
     ),
   },
+  {
+    id: 'team',
+    label: 'Equipo',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    ),
+  },
+  {
+    id: 'economy',
+    label: 'Economía',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <line x1="12" y1="1" x2="12" y2="23" strokeLinecap="round" />
+        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" strokeLinecap="round" />
+      </svg>
+    ),
+  },
 ];
 
 const settingsTab = {
@@ -70,7 +92,7 @@ const settingsTab = {
 };
 
 export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLayoutProps) {
-  const { user, logout } = useAuth();
+  const { user, logout, role } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
@@ -109,6 +131,11 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
 
   const currentBusiness = user?.businesses?.find((b) => b.businessId === user.businessId);
   const brandLetter = (currentBusiness?.name ?? '').trim().charAt(0).toUpperCase() || 'N';
+
+  // Economía solo se muestra a OWNER y ADMIN (la página también valida el rol).
+  const visibleTabs = tabs.filter(
+    (tab) => tab.id !== 'economy' || role === 'OWNER' || role === 'ADMIN'
+  );
 
   return (
     <div className="min-h-screen flex" style={{ background: 'var(--ed-paper)' }}>
@@ -165,7 +192,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
           <div className="ed-collapse-hide mb-2 px-3">
             <div className="ed-nav-label">Menú principal</div>
           </div>
-          {tabs.map((tab) => {
+          {visibleTabs.map((tab) => {
             const isActive = currentTab === tab.id;
             return (
               <Link
@@ -206,6 +233,22 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
               <p className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>{user?.businessName}</p>
               <p className="text-xs truncate" style={{ color: 'var(--ed-muted)' }}>{user?.email}</p>
             </div>
+            <Link
+              to="/onboarding"
+              onClick={(e) => handleNavClick(e, '/onboarding')}
+              className="ed-collapse-hide flex items-center justify-center w-8 h-8 rounded-lg transition-colors shrink-0"
+              style={{ background: 'var(--ed-surface)', color: 'var(--ed-muted)', border: '1px solid var(--ed-hairline)' }}
+              aria-label="Crear mi negocio"
+              title="Crear mi negocio"
+              onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-accent-ink, var(--ed-ink))'; e.currentTarget.style.background = 'var(--ed-accent-tint, var(--ed-surface-hover))'; e.currentTarget.style.borderColor = 'var(--color-accent-fill, var(--ed-hairline))'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ed-muted)'; e.currentTarget.style.background = 'var(--ed-surface)'; e.currentTarget.style.borderColor = 'var(--ed-hairline)'; }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 9l1.5-5h15L21 9" />
+                <path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9" />
+                <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+              </svg>
+            </Link>
             <button
               onClick={async () => { await logout(); }}
               className="ed-collapse-hide flex items-center justify-center w-8 h-8 rounded-lg transition-colors shrink-0"

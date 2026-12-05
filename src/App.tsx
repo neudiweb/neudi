@@ -14,6 +14,8 @@ import { AgendaPage } from '@/pages/dashboard/agenda/AgendaPage';
 import { DashboardServices } from '@/pages/dashboard/DashboardServices';
 import { DashboardClients } from '@/pages/dashboard/DashboardClients';
 import { DashboardHours } from '@/pages/dashboard/DashboardHours';
+import { DashboardTeam } from '@/pages/dashboard/DashboardTeam';
+import { DashboardEconomy } from '@/pages/dashboard/DashboardEconomy';
 import { DashboardSettings } from '@/pages/dashboard/DashboardSettings';
 
 // Wrapper: every dashboard page sits behind AuthGuard + PlanGuard
@@ -102,6 +104,16 @@ function App() {
           <Route path="/dashboard/hours" element={
             <ProtectedDashboard>
               <DashboardHours />
+            </ProtectedDashboard>
+          } />
+          <Route path="/dashboard/team" element={
+            <ProtectedDashboard>
+              <DashboardTeam />
+            </ProtectedDashboard>
+          } />
+          <Route path="/dashboard/economy" element={
+            <ProtectedDashboard>
+              <DashboardEconomy />
             </ProtectedDashboard>
           } />
           <Route path="/dashboard/settings" element={

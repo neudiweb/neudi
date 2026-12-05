@@ -2,43 +2,22 @@ import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { LoadingSpinner } from '@/components/common/States';
-import { useTheme } from '@/contexts/ThemeContext';
 
 export function OnboardingPage() {
   const [businessName, setBusinessName] = React.useState('');
   const [error, setError] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const { createBusiness } = useAuth();
+  const { createBusiness, reloadAuth, user, pendingEmail } = useAuth();
   const navigate = useNavigate();
-  const { isDark } = useTheme();
 
-  // Success popup state
-  const [showSuccess, setShowSuccess] = React.useState(false);
+  // Estado "esperando invitación" (usuario logueado sin negocio)
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
+  const [notYetMessage, setNotYetMessage] = React.useState(false);
 
-  // Check if user just registered — show success popup on mount
-  React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const justRegistered = sessionStorage.getItem('register_success');
-      if (justRegistered) {
-        sessionStorage.removeItem('register_success');
-        setShowSuccess(true);
-      }
-    }
-  }, []);
-
-  // Auto-dismiss popup and redirect to dashboard
-  React.useEffect(() => {
-    if (showSuccess) {
-      const timer = setTimeout(() => {
-        setShowSuccess(false);
-        navigate('/dashboard');
-      }, 2500);
-      return () => clearTimeout(timer);
-    }
-  }, [showSuccess, navigate]);
+  // Sin negocio: puede esperar que lo agreguen o crear el suyo.
+  const isWaiting = !user;
 
   const slugPreview = businessName
     .toLowerCase()
@@ -58,22 +37,97 @@ export function OnboardingPage() {
     setError('');
     const result = await createBusiness(businessName.trim());
     setIsSubmitting(false);
-    if (result.error) setError(result.error);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    navigate('/dashboard');
+  };
+
+  const handleRefreshMembership = async () => {
+    setIsRefreshing(true);
+    setNotYetMessage(false);
+    const result = await reloadAuth();
+    setIsRefreshing(false);
+    if (result.user) {
+      navigate('/dashboard');
+    } else {
+      setNotYetMessage(true);
+    }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[var(--color-bg-primary)] via-[var(--color-bg-surface)] to-accent-50/30 px-4">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[var(--color-bg-primary)] via-[var(--color-bg-surface)] to-accent-50/30 px-4 py-8">
+      <div className="w-full max-w-md space-y-4">
         {/* Logo */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-2">
           <Link to="/" className="inline-block">
             <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">Neudi</h1>
           </Link>
-          <p className="text-sm text-[var(--color-text-secondary)] mt-1">Creá tu negocio</p>
+          <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+            {isWaiting ? 'Tu cuenta está lista' : 'Crear un negocio nuevo'}
+          </p>
         </div>
 
-        {/* Card */}
+        {/* Waiting card — solo para cuentas sin negocio */}
+        {isWaiting && (
+          <div className="bg-[var(--color-bg-surface)] border border-[var(--color-border-primary)] rounded-xl shadow-sm p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-accent-500/10 flex items-center justify-center shrink-0">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent-500">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  ¿Te agregaron a un negocio?
+                </h2>
+                <p className="text-xs text-[var(--color-text-secondary)] mt-1 leading-relaxed">
+                  Cuando el dueño te agregue con tu email, vas a poder entrar con tu cuenta y ver la agenda.
+                </p>
+                {pendingEmail && (
+                  <p className="text-xs text-[var(--color-text-secondary)] mt-2">
+                    Tu email:{' '}
+                    <span className="font-medium text-[var(--color-text-primary)]">{pendingEmail}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              disabled={isRefreshing}
+              onClick={() => void handleRefreshMembership()}
+            >
+              {isRefreshing ? <LoadingSpinner size="sm" /> : 'Ya me agregaron — Entrar'}
+            </Button>
+
+            {notYetMessage && (
+              <p className="text-xs text-[var(--color-text-secondary)] bg-[var(--color-bg-surface-hover)] border border-[var(--color-border-primary)] rounded-lg px-3 py-2.5 leading-relaxed">
+                Todavía no aparecés en ningún negocio. Pedile al dueño que te agregue con este email y volvé a intentar.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Business creation card */}
         <div className="bg-[var(--color-bg-surface)] border border-[var(--color-border-primary)] rounded-xl shadow-sm p-6 sm:p-8 space-y-5">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">
+              {isWaiting ? '¿O preferís crear tu propio negocio?' : 'Nombre del negocio'}
+            </h2>
+            <p className="text-xs text-[var(--color-text-secondary)] mt-1 leading-relaxed">
+              {isWaiting
+                ? 'Creá tu negocio y administrá tus turnos vos mismo.'
+                : 'Podés administrar varios negocios y alternar entre ellos desde el panel.'}
+            </p>
+          </div>
+
           {error && (
             <div className="flex items-center gap-2 text-sm text-red-500 bg-[var(--color-danger-50)] border border-[var(--color-danger-100)] rounded-lg px-4 py-3">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 mt-0.5">
@@ -129,69 +183,28 @@ export function OnboardingPage() {
             </Button>
           </form>
 
-          {/* Back to home */}
+          {/* Back link */}
           <div className="text-center mt-4">
-            <Link to="/" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] inline-flex items-center gap-1.5">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M19 12H5" strokeLinecap="round" />
-                <path d="M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Volver al inicio
-            </Link>
+            {user ? (
+              <Link to="/dashboard" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] inline-flex items-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M19 12H5" strokeLinecap="round" />
+                  <path d="M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Volver al panel
+              </Link>
+            ) : (
+              <Link to="/" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] inline-flex items-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M19 12H5" strokeLinecap="round" />
+                  <path d="M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Volver al inicio
+              </Link>
+            )}
           </div>
         </div>
       </div>
-
-      {/* Account Created Success Popup — shown when user just registered */}
-      {showSuccess && (
-        <Modal
-          shellClassName="fixed inset-0 z-50 flex items-center justify-center px-4"
-          backdropClassName="absolute inset-0 bg-black/50 backdrop-blur-sm"
-          panelClassName={`relative w-full max-w-sm rounded-2xl border shadow-2xl flex flex-col items-center text-center p-8 ${isDark ? 'border-zinc-500/20 bg-zinc-950/95' : 'border-zinc-200 bg-white/95'} backdrop-blur-xl`}
-          panelStyle={{ animation: 'modalIn 0.4s cubic-bezier(0.22, 1, 0.36, 1)' }}
-        >
-            {/* Checkmark circle */}
-            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-accent-500/10">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent-500">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                <polyline points="22 4 12 14.01 9 11.01" />
-              </svg>
-            </div>
-
-            <h3 className={`text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-              ¡Cuenta creada exitosamente!
-            </h3>
-            <p className={`text-sm leading-relaxed mb-1 ${isDark ? 'text-zinc-300' : 'text-zinc-600'}`}>
-              Tu cuenta de Neudi fue creada correctamente.
-            </p>
-            <p className={`text-xs leading-relaxed mb-6 ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-              Se envió un mail de verificación a tu email.
-              <br />
-              Redirigiendo al dashboard...
-            </p>
-
-            {/* Progress bar */}
-            <div className={`w-full h-1 rounded-full overflow-hidden ${isDark ? 'bg-zinc-800' : 'bg-zinc-200'}`}>
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-accent-500 to-accent-600"
-                style={{
-                  animation: 'progressBar 2.5s linear forwards',
-                }}
-              />
-            </div>
-
-            <style>{`
-              @keyframes modalIn {
-                from { opacity: 0; transform: scale(0.95) translateY(10px); }
-                to { opacity: 1; transform: scale(1) translateY(0); }
-              }
-              @keyframes progressBar {
-                from { width: 0%; }
-                to { width: 100%; }
-              }
-            `}</style>
-        </Modal>
-      )}
     </div>
   );
 }

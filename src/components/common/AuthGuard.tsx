@@ -153,16 +153,12 @@ export function OnboardingGuard({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     if (!isLoading) {
-      // Allow users who just registered to reach onboarding
-      const justRegistered =
-        typeof window !== 'undefined' &&
-        sessionStorage.getItem('register_success');
-      if (justRegistered) return;
-
-      if (user) {
-        navigate('/dashboard', { replace: true });
-      } else if (!onboardingRequired) {
-        navigate('/dashboard', { replace: true });
+      // Solo redirige si no hay sesión Y no se está esperando onboarding.
+      // Un usuario logueado (con o sin negocio) puede estar acá:
+      // - Sin negocio: crea el suyo o espera que lo agreguen a uno.
+      // - Con negocio (llega desde "Crear mi negocio"): crea un segundo negocio.
+      if (!user && !onboardingRequired) {
+        navigate('/login', { replace: true });
       }
     }
   }, [user, isLoading, onboardingRequired, navigate]);
@@ -175,13 +171,7 @@ export function OnboardingGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Allow users who just registered to reach onboarding
-  const justRegistered =
-    typeof window !== 'undefined' &&
-    sessionStorage.getItem('register_success');
-  if (justRegistered) return <>{children}</>;
-
-  if (user || !onboardingRequired) return null;
+  if (!user && !onboardingRequired) return null;
 
   return <>{children}</>;
 }

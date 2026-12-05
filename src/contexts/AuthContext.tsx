@@ -23,6 +23,8 @@ interface AuthState {
   user: User | null;
   isLoading: boolean;
   onboardingRequired?: boolean;
+  /** Email de la sesión sin negocio asociado (para la landing de espera). */
+  pendingEmail?: string;
 }
 
 interface AuthContextValue extends AuthState {
@@ -30,6 +32,10 @@ interface AuthContextValue extends AuthState {
   hasProAccess: boolean;
   businessId: string;
   businesses: UserBusiness[];
+  /** Rol del usuario en el negocio activo. */
+  role?: 'OWNER' | 'ADMIN' | 'STAFF';
+  /** Recarga el estado de sesión desde la BD (p. ej. tras recibir una invitación). */
+  reloadAuth: () => Promise<AuthState>;
   login: (email: string, password: string) => Promise<{ error?: string }>;
   register: (
     name: string,
@@ -88,9 +94,15 @@ async function loadUserFromSession(): Promise<AuthState> {
       return { user: null, isLoading: false, onboardingRequired: false };
     }
 
-    // User has no businesses → show onboarding
+    // User has no businesses → show onboarding (puede crear el suyo o
+    // esperar a que lo agreguen a uno). Guardamos el email para la landing.
     if (!businessesData || businessesData.length === 0) {
-      return { user: null, isLoading: false, onboardingRequired: true };
+      return {
+        user: null,
+        isLoading: false,
+        onboardingRequired: true,
+        pendingEmail: session.user.email ?? undefined,
+      };
     }
 
     // Convertir al formato UserBusiness
@@ -365,12 +377,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState({ user: null, isLoading: false });
   };
 
+  const reloadAuth = async (): Promise<AuthState> => {
+    const loaded = await loadUserFromSession();
+    setState(loaded);
+    return loaded;
+  };
+
+  const currentBusiness = state.user?.businesses.find(
+    (b) => b.businessId === state.user?.businessId
+  );
+
   const ctxValue: AuthContextValue = {
     ...state,
     businessSlug: state.user?.businessSlug ?? '',
     hasProAccess: state.user?.hasProAccess ?? false,
     businessId: state.user?.businessId ?? '',
     businesses: state.user?.businesses ?? [],
+    role: currentBusiness?.role,
+    reloadAuth,
     login,
     register,
     createBusiness,
