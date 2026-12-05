@@ -257,7 +257,7 @@ function KpiMini({ label, value, accent }: { label: string; value: number; accen
     <div
       className="ap-kpi ap-kpi--row"
       style={{
-        ...(accent ? { borderColor: 'color-mix(in srgb, var(--color-accent-500) 45%, var(--ap-hairline))', background: 'var(--ap-accent-tint)' } : {}),
+        ...(accent ? { borderColor: 'color-mix(in srgb, var(--color-accent-fill) 45%, var(--ap-hairline))', background: 'var(--ap-accent-tint)' } : {}),
       }}
     >
       <span className="ap-kicker">{label}</span>

@@ -87,7 +87,7 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
                     className="w-full text-left px-4 py-3 text-sm flex items-center justify-between transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{
                       background: isActive ? 'var(--ed-accent-tint)' : 'transparent',
-                      color: isActive ? 'var(--color-accent-700)' : 'var(--ed-ink-soft)',
+                      color: isActive ? 'var(--color-accent-ink)' : 'var(--ed-ink-soft)',
                     }}
                     role="menuitem"
                   >
@@ -95,7 +95,7 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
                       <div
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{
-                          background: isActive ? 'var(--color-accent-500)' : 'var(--ed-hairline)',
+                          background: isActive ? 'var(--color-accent-fill)' : 'var(--ed-hairline)',
                           boxShadow: isActive ? '0 0 0 3px var(--ed-accent-tint)' : 'none',
                         }}
                       />

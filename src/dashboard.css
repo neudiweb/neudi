@@ -37,7 +37,7 @@
   --ed-muted: #A3988A;
   --ed-hairline: #332B23;
   --ed-hairline-soft: #28221C;
-  --ed-accent-tint: color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+  --ed-accent-tint: color-mix(in srgb, var(--color-accent-fill) 32%, transparent);
   --ed-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
   --ed-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -14px rgba(0, 0, 0, 0.5);
   --ed-shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.35), 0 20px 48px -18px rgba(0, 0, 0, 0.6);
@@ -166,8 +166,8 @@ button.ed-card { cursor: pointer; }
 }
 .ed-card:focus-visible { outline: 2px solid var(--color-accent-500); outline-offset: 2px; }
 .ed-card[data-selected='true'] {
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 1px var(--color-accent-500), var(--ed-shadow-md);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 1px var(--color-accent-fill), var(--ed-shadow-md);
 }
 
 /* ---------------- Day cell / week strip (calendar) ---------------- */
@@ -183,8 +183,8 @@ button.ed-card { cursor: pointer; }
 }
 .ed-daycell:hover { background: var(--ed-surface-hover); transform: translateY(-1px); }
 .ed-daycell[data-selected='true'] {
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 1px var(--color-accent-500), var(--ed-shadow-sm);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 1px var(--color-accent-fill), var(--ed-shadow-sm);
   background: var(--ed-surface-hover);
 }
 .ed-daycell[data-today='true']:not([data-selected='true']) {
@@ -391,8 +391,8 @@ button.ed-card { cursor: pointer; }
 .ed-input::placeholder { color: var(--ed-muted); }
 .ed-input:focus {
   outline: none;
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-fill) 25%, transparent);
 }
 .ed-search {
   width: 100%;
@@ -406,8 +406,8 @@ button.ed-card { cursor: pointer; }
 }
 .ed-search:focus {
   outline: none;
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-fill) 25%, transparent);
 }
 .ed-search::placeholder { color: var(--ed-muted); }
 .ed-dateinput {
@@ -424,8 +424,8 @@ button.ed-card { cursor: pointer; }
 }
 .ed-dateinput:focus {
   outline: none;
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-fill) 25%, transparent);
 }
 
 /* ---------------- Badges ---------------- */
@@ -439,9 +439,9 @@ button.ed-card { cursor: pointer; }
   border: 1px solid transparent;
 }
 .ed-badge--success {
-  background: color-mix(in srgb, var(--color-accent-500) 13%, transparent);
+  background: color-mix(in srgb, var(--color-accent-fill) 13%, transparent);
   color: var(--color-accent-700);
-  border-color: color-mix(in srgb, var(--color-accent-500) 32%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent-fill) 32%, transparent);
 }
 [data-theme='pastel-oscuro'] .ed-badge--success,
 [data-theme='armonioso-oscuro'] .ed-badge--success { color: var(--color-accent-300); }
@@ -504,7 +504,7 @@ button.ed-card { cursor: pointer; }
   flex-shrink: 0;
   padding: 0;
 }
-.ed-switch[data-on='true'] { background: var(--color-accent-500); border-color: var(--color-accent-500); }
+.ed-switch[data-on='true'] { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
 .ed-switch::after {
   content: '';
   position: absolute;
@@ -647,9 +647,10 @@ button.ed-card { cursor: pointer; }
 }
 .ed-nav-item:hover .ed-nav-icon { background: var(--ed-surface-hover); color: var(--ed-ink); }
 .ed-nav-item[data-active='true'] .ed-nav-icon {
-  background: color-mix(in srgb, var(--color-accent-500) 25%, transparent);
+  /* Mismo color que el logo (.ed-wordmark) para coherencia de marca. */
+  background: linear-gradient(140deg, var(--color-accent-600), var(--color-accent-700));
   border-color: transparent;
-  color: var(--ed-paper);
+  color: #fff;
 }
 .ed-sidebar-divider { height: 1px; background: var(--ed-hairline); }
 .ed-avatar {
@@ -690,8 +691,8 @@ button.ed-card { cursor: pointer; }
   transform: translateY(-1px);
 }
 .ed-appt-row[data-selected='true'] {
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 1px var(--color-accent-500), var(--ed-shadow-sm);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 1px var(--color-accent-fill), var(--ed-shadow-sm);
 }
 
 /* ---------------- Wordmark / status dot ---------------- */

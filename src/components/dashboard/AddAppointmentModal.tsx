@@ -276,13 +276,13 @@ export function AddAppointmentModal({
                       onClick={() => toggleService(s.id)}
                       className={`w-full text-left p-3 rounded-xl border transition-all duration-200 flex items-center justify-between ${
                         isSelected
-                          ? 'border-[var(--color-accent-500)] bg-[var(--ed-accent-tint)] shadow-sm'
+                          ? 'border-[var(--color-accent-fill)] bg-[var(--ed-accent-tint)] shadow-sm'
                           : 'border-[var(--ed-hairline)] hover:border-[var(--ed-ink-soft)] hover:bg-[var(--ed-surface-hover)]'
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
-                          isSelected ? 'bg-[var(--color-accent-500)] border-[var(--color-accent-500)]' : 'border-[var(--ed-hairline)]'
+                          isSelected ? 'bg-[var(--color-accent-fill)] border-[var(--color-accent-fill)]' : 'border-[var(--ed-hairline)]'
                         }`}>
                           {isSelected && (
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
@@ -366,7 +366,7 @@ export function AddAppointmentModal({
               onChange={(e) => setFormNotes(e.target.value)}
               placeholder="Observaciones..."
               rows={3}
-              className="w-full border border-[var(--ed-hairline)] rounded-xl px-4 py-3 text-sm bg-[var(--ed-surface)] text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] focus:border-transparent transition-all resize-none"
+              className="w-full border border-[var(--ed-hairline)] rounded-xl px-4 py-3 text-sm bg-[var(--ed-surface)] text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-fill)] focus:border-transparent transition-all resize-none"
             />
           </div>
         </div>

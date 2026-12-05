@@ -57,7 +57,14 @@ export function AgendaPage() {
   const { businessSlug } = useAuth();
   const { businessId, timezone: bizTimezone } = useBusiness(businessSlug);
 
-  const [variant, setVariantState] = React.useState<Variant>(getStoredVariant);
+  const [variant, setVariantState] = React.useState<Variant>(() => {
+    const v = getStoredVariant();
+    // Tablero is desktop-only (its toggle button is hidden on phones).
+    // If a view hidden on mobile was stored, fall back to Timeline so the
+    // user isn't stuck in a view they can't switch away from.
+    if (v === 'c' && window.matchMedia('(max-width: 639px)').matches) return 'a';
+    return v;
+  });
   const [selectedDate, setSelectedDate] = React.useState(() =>
     getTodayInTimezone(BUSINESS_TIMEZONE)
   );

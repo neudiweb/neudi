@@ -525,7 +525,7 @@ export function DashboardHours() {
                                 <div
                                   className="w-5 h-5 rounded flex items-center justify-center transition-all duration-200"
                                   style={{
-                                    background: range.isActive ? 'var(--color-accent-500)' : 'var(--ed-hairline)',
+                                    background: range.isActive ? 'var(--color-accent-fill)' : 'var(--ed-hairline)',
                                     color: '#fff',
                                   }}
                                 >
@@ -614,7 +614,7 @@ export function DashboardHours() {
                               color: 'var(--ed-ink-soft)',
                               background: 'transparent',
                             }}
-                            onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-accent-500)'; e.currentTarget.style.color = 'var(--color-accent-600)'; e.currentTarget.style.background = 'var(--ed-accent-tint)'; }}
+                            onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-accent-fill)'; e.currentTarget.style.color = 'var(--color-accent-ink)'; e.currentTarget.style.background = 'var(--ed-accent-tint)'; }}
                             onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--ed-hairline)'; e.currentTarget.style.color = 'var(--ed-ink-soft)'; e.currentTarget.style.background = 'transparent'; }}
                           >
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

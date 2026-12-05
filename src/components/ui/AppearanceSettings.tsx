@@ -55,7 +55,7 @@ export default function AppearanceSettings() {
                 title={THEME_LABELS[t]}
                 className={`flex items-center justify-center rounded-xl border p-2.5 transition-all ${
                   active
-                    ? 'border-[var(--color-accent-500)] bg-[color-mix(in_srgb,var(--color-accent-500)_12%,transparent)] shadow-sm'
+                    ? 'border-[var(--color-accent-fill)] bg-[color-mix(in_srgb,var(--color-accent-fill)_12%,transparent)] shadow-sm'
                     : 'border-[var(--color-border-primary)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)]'
                 }`}
               >
@@ -76,7 +76,7 @@ export default function AppearanceSettings() {
         <div
           className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-all ${
             isAuto
-              ? 'border-[var(--color-accent-500)] bg-[color-mix(in_srgb,var(--color-accent-500)_12%,transparent)]'
+              ? 'border-[var(--color-accent-fill)] bg-[color-mix(in_srgb,var(--color-accent-fill)_12%,transparent)]'
               : 'border-[var(--color-border-primary)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)]'
           }`}
         >
@@ -94,7 +94,7 @@ export default function AppearanceSettings() {
               setMode(isAuto ? 'claro' : 'auto');
             }}
             className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors ${
-              isAuto ? 'bg-[var(--color-accent-500)]' : 'bg-[var(--ed-hairline)]'
+              isAuto ? 'bg-[var(--color-accent-fill)]' : 'bg-[var(--ed-hairline)]'
             }`}
           >
             <span
@@ -122,7 +122,7 @@ export default function AppearanceSettings() {
                 title={FAMILY_LABELS[f]}
                 className={`flex items-center justify-center rounded-xl border px-3 py-3 transition-all ${
                   family === f
-                    ? 'border-[var(--color-accent-500)] bg-[color-mix(in_srgb,var(--color-accent-500)_12%,transparent)]'
+                    ? 'border-[var(--color-accent-fill)] bg-[color-mix(in_srgb,var(--color-accent-fill)_12%,transparent)]'
                     : 'border-[var(--color-border-primary)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-surface-hover)]'
                 }`}
               >

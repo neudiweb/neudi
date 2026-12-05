@@ -416,11 +416,11 @@ export function HorizontalWeekGrid({
                   height: `${height}px`,
                   backgroundColor:
                     isSelected && isToday
-                      ? 'color-mix(in srgb, var(--color-accent-500) 16%, transparent)'
+                      ? 'color-mix(in srgb, var(--color-accent-fill) 16%, transparent)'
                       : isSelected
-                        ? 'color-mix(in srgb, var(--color-accent-500) 12%, transparent)'
+                        ? 'color-mix(in srgb, var(--color-accent-fill) 12%, transparent)'
                         : isToday
-                          ? 'color-mix(in srgb, var(--color-accent-500) 10%, transparent)'
+                          ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)'
                           : 'transparent',
                 }}
               >

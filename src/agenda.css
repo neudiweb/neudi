@@ -37,7 +37,7 @@
   --ap-muted: #A3988A;
   --ap-hairline: #332B23;
   --ap-hairline-soft: #28221C;
-  --ap-accent-tint: color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+  --ap-accent-tint: color-mix(in srgb, var(--color-accent-fill) 32%, transparent);
   --ap-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
   --ap-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -14px rgba(0, 0, 0, 0.5);
   --ap-shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.35), 0 20px 48px -18px rgba(0, 0, 0, 0.6);
@@ -161,8 +161,8 @@ button.ap-card {
   outline-offset: 2px;
 }
 .ap-card[data-selected='true'] {
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 1px var(--color-accent-500), var(--ap-shadow-md);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 1px var(--color-accent-fill), var(--ap-shadow-md);
 }
 
 /* ---------------- Month grid cell ---------------- */
@@ -175,8 +175,8 @@ button.ap-card {
 }
 .ap-daycell:hover { background: var(--ap-surface-hover); transform: translateY(-1px); }
 .ap-daycell[data-selected='true'] {
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 1px var(--color-accent-500), var(--ap-shadow-sm);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 1px var(--color-accent-fill), var(--ap-shadow-sm);
   background: var(--ap-surface-hover);
 }
 .ap-daycell[data-today='true']:not([data-selected='true']) {
@@ -195,8 +195,8 @@ button.ap-card {
 }
 .ap-weekday:hover { background: var(--ap-surface-hover); transform: translateY(-1px); }
 .ap-weekday[data-selected='true'] {
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 1px var(--color-accent-500);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 1px var(--color-accent-fill);
   background: var(--ap-accent-tint);
 }
 
@@ -300,8 +300,8 @@ button.ap-card {
 }
 .ap-dateinput:focus {
   outline: none;
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-fill) 25%, transparent);
 }
 
 /* ------------------ Icon nav button ------------------ */
@@ -384,9 +384,7 @@ button.ap-card {
   color: var(--ap-muted);
   white-space: nowrap;
 }
-.ap-weekday[data-selected="true"] .ap-weekday-count { color: var(--color-accent-600); }
-[data-theme="pastel-oscuro"] .ap-weekday[data-selected="true"] .ap-weekday-count,
-[data-theme="armonioso-oscuro"] .ap-weekday[data-selected="true"] .ap-weekday-count { color: var(--color-accent-400); }
+.ap-weekday[data-selected="true"] .ap-weekday-count { color: var(--color-accent-ink); }
 
 /* ------------------ Empty state ------------------ */
 .ap-empty {
@@ -410,8 +408,8 @@ button.ap-card {
 }
 .ap-search:focus {
   outline: none;
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-fill) 25%, transparent);
 }
 .ap-search::placeholder { color: var(--ap-muted); }
 
@@ -486,9 +484,9 @@ button.ap-card {
   border: 1px solid transparent;
 }
 .ap-badge--success {
-  background: color-mix(in srgb, var(--color-accent-500) 13%, transparent);
+  background: color-mix(in srgb, var(--color-accent-fill) 13%, transparent);
   color: var(--color-accent-700);
-  border-color: color-mix(in srgb, var(--color-accent-500) 32%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent-fill) 32%, transparent);
 }
 [data-theme="pastel-oscuro"] .ap-badge--success,
 [data-theme="armonioso-oscuro"] .ap-badge--success {
@@ -569,7 +567,7 @@ button.ap-card {
   transition: background 0.18s ease;
   flex-shrink: 0;
 }
-.ap-switch[data-on="true"] { background: var(--color-accent-500); border-color: var(--color-accent-500); }
+.ap-switch[data-on="true"] { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
 .ap-switch::after {
   content: '';
   position: absolute;
@@ -739,12 +737,12 @@ button.ap-card {
 .ap-week-day:last-child { border-right: none; }
 .ap-week-day:hover { background: var(--ap-surface-hover); }
 .ap-week-day:focus-visible { outline: 2px solid var(--color-accent-500); outline-offset: -2px; z-index: 1; }
-.ap-week-day[data-today="true"] { background: color-mix(in srgb, var(--color-accent-500) 13%, transparent); }
+.ap-week-day[data-today="true"] { background: color-mix(in srgb, var(--color-accent-fill) 13%, transparent); }
 .ap-week-day[data-selected="true"] {
-  box-shadow: inset 0 -2px 0 var(--color-accent-500);
-  background: color-mix(in srgb, var(--color-accent-500) 18%, transparent);
+  box-shadow: inset 0 -2px 0 var(--color-accent-fill);
+  background: color-mix(in srgb, var(--color-accent-fill) 18%, transparent);
 }
-.ap-week-day[data-today="true"][data-selected="true"] { background: color-mix(in srgb, var(--color-accent-500) 24%, transparent); box-shadow: inset 0 -2px 0 var(--color-accent-500); }
+.ap-week-day[data-today="true"][data-selected="true"] { background: color-mix(in srgb, var(--color-accent-fill) 24%, transparent); box-shadow: inset 0 -2px 0 var(--color-accent-fill); }
 .ap-week-day-name {
   font-size: 9.5px;
   font-weight: 700;
@@ -752,8 +750,8 @@ button.ap-card {
   letter-spacing: 0.12em;
   color: var(--ap-muted);
 }
-.ap-week-day[data-today="true"] .ap-week-day-name { color: var(--color-accent-600); }
-.ap-week-day[data-selected="true"] .ap-week-day-name { color: var(--color-accent-600); }
+.ap-week-day[data-today="true"] .ap-week-day-name { color: var(--color-accent-ink); }
+.ap-week-day[data-selected="true"] .ap-week-day-name { color: var(--color-accent-ink); }
 .ap-week-day-num {
   font-size: 19px;
   font-weight: 700;
@@ -762,7 +760,7 @@ button.ap-card {
   font-family: var(--ap-font-display);
   font-variant-numeric: tabular-nums;
 }
-.ap-week-day[data-selected="true"] .ap-week-day-num { color: var(--color-accent-600); }
+.ap-week-day[data-selected="true"] .ap-week-day-num { color: var(--color-accent-ink); }
 .ap-week-day-badges { display: flex; align-items: center; gap: 4px; margin-top: 2px; min-height: 16px; }
 .ap-week-day-count {
   font-size: 9.5px;
@@ -819,9 +817,9 @@ button.ap-card {
   background: transparent;
   transition: background 0.15s ease;
 }
-.ap-week-cell[data-today="true"] { background: color-mix(in srgb, var(--color-accent-500) 7%, transparent); }
-.ap-week-cell[data-selected="true"] { background: color-mix(in srgb, var(--color-accent-500) 11%, transparent); }
-.ap-week-cell[data-today="true"][data-selected="true"] { background: color-mix(in srgb, var(--color-accent-500) 14%, transparent); }
+.ap-week-cell[data-today="true"] { background: color-mix(in srgb, var(--color-accent-fill) 7%, transparent); }
+.ap-week-cell[data-selected="true"] { background: color-mix(in srgb, var(--color-accent-fill) 11%, transparent); }
+.ap-week-cell[data-today="true"][data-selected="true"] { background: color-mix(in srgb, var(--color-accent-fill) 14%, transparent); }
 .ap-week-cell:last-of-type { border-right: none; }
 
 .ap-week-overlay {
@@ -892,7 +890,7 @@ button.ap-card {
   color: var(--ap-ink-soft);
   box-shadow: inset 0 0 0 1px var(--ap-hairline);
 }
-.ap-appt-selected { outline: 2px solid var(--color-accent-500); outline-offset: 1px; z-index: 7; }
+.ap-appt-selected { outline: 2px solid var(--color-accent-fill); outline-offset: 1px; z-index: 7; }
 .ap-appt-time {
   font-family: var(--ap-font-mono);
   font-size: 9.5px;
@@ -1088,15 +1086,15 @@ button.ap-card {
 .ap-hweek-daylabel:focus-visible { outline: 2px solid var(--color-accent-500); outline-offset: -2px; }
 .ap-hweek-daylabel[data-today="true"] { background: var(--ap-accent-tint); }
 .ap-hweek-daylabel[data-selected="true"] {
-  box-shadow: inset -2px 0 0 var(--color-accent-500);
-  background: color-mix(in srgb, var(--color-accent-500) 18%, var(--ap-surface));
+  box-shadow: inset -2px 0 0 var(--color-accent-fill);
+  background: color-mix(in srgb, var(--color-accent-fill) 18%, var(--ap-surface));
 }
 .ap-hweek-daylabel[data-today="true"][data-selected="true"] {
-  background: color-mix(in srgb, var(--color-accent-500) 26%, var(--ap-surface));
-  box-shadow: inset -2px 0 0 var(--color-accent-500);
+  background: color-mix(in srgb, var(--color-accent-fill) 26%, var(--ap-surface));
+  box-shadow: inset -2px 0 0 var(--color-accent-fill);
 }
 .ap-hweek-daylabel[data-selected="true"] .ap-hweek-daylabel-num,
-.ap-hweek-daylabel[data-selected="true"] .ap-hweek-daylabel-name { color: var(--color-accent-600); }
+.ap-hweek-daylabel[data-selected="true"] .ap-hweek-daylabel-name { color: var(--color-accent-ink); }
 .ap-hweek-daylabel-name {
   font-size: 9px;
   font-weight: 700;
@@ -1104,7 +1102,7 @@ button.ap-card {
   letter-spacing: 0.12em;
   color: var(--ap-muted);
 }
-.ap-hweek-daylabel[data-today="true"] .ap-hweek-daylabel-name { color: var(--color-accent-600); }
+.ap-hweek-daylabel[data-today="true"] .ap-hweek-daylabel-name { color: var(--color-accent-ink); }
 .ap-hweek-daylabel-num {
   font-family: var(--ap-font-display);
   font-size: 17px;
@@ -1235,7 +1233,7 @@ button.ap-card {
   font-family: var(--ap-font-mono);
   font-size: 10.5px;
   font-weight: 600;
-  color: var(--color-accent-600);
+  color: var(--color-accent-ink);
   font-variant-numeric: tabular-nums;
 }
 .ap-holidays-name {
@@ -1377,8 +1375,8 @@ button.ap-card {
 .ap-filter-dd-btn:hover { background: var(--ap-surface-hover); }
 .ap-filter-dd-btn:focus-visible {
   outline: none;
-  border-color: var(--color-accent-500);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
+  border-color: var(--color-accent-fill);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-fill) 25%, transparent);
 }
 .ap-filter-dd-btn-text {
   overflow: hidden;
@@ -1428,8 +1426,8 @@ button.ap-card {
   color: var(--ap-ink);
 }
 .ap-filter-dd-item[aria-selected='true'] {
-  background: color-mix(in srgb, var(--color-accent-500) 14%, transparent);
-  color: var(--color-accent-600);
+  background: color-mix(in srgb, var(--color-accent-fill) 14%, transparent);
+  color: var(--color-accent-ink);
 }
 .ap-filter-dd-check {
   opacity: 0;

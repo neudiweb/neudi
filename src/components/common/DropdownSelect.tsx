@@ -124,8 +124,8 @@ export function DropdownSelect({ value, options, onChange, disabled, ariaLabel, 
                 onClick={() => { onChange(o.value); setOpen(false); }}
                 className="w-full flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-[var(--ed-surface-hover)]"
                 style={{
-                  color: isSelected ? 'var(--color-accent-600)' : 'var(--ed-ink-soft)',
-                  background: isSelected ? 'color-mix(in srgb, var(--color-accent-500) 10%, transparent)' : undefined,
+                  color: isSelected ? 'var(--color-accent-ink)' : 'var(--ed-ink-soft)',
+                  background: isSelected ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)' : undefined,
                 }}
               >
                 <span className="tabular-nums">{o.label}</span>

@@ -35,9 +35,9 @@ export function DashboardSettings() {
             <div
               className="flex items-center gap-2 text-sm font-semibold rounded-xl px-4 py-3 mb-6"
               style={{
-                color: 'var(--color-accent-600)',
+                color: 'var(--color-accent-ink)',
                 background: 'var(--ed-accent-tint)',
-                border: '1px solid color-mix(in srgb, var(--color-accent-500) 28%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--color-accent-fill) 28%, transparent)',
               }}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="shrink-0 mt-0.5">

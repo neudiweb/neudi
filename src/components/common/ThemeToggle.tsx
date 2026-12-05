@@ -99,7 +99,7 @@ export function ThemeToggle({
               onClick={() => { setTheme(t); setOpen(false); }}
               className={`group flex items-center justify-center rounded-xl border p-2 transition-all duration-150 ${
                 active
-                  ? 'border-[var(--color-accent-500)] bg-[color-mix(in_srgb,var(--color-accent-500)_12%,transparent)]'
+                  ? 'border-[var(--color-accent-fill)] bg-[color-mix(in_srgb,var(--color-accent-fill)_12%,transparent)]'
                   : 'border-transparent hover:bg-[var(--color-bg-surface-hover)]'
               }`}
             >
@@ -120,7 +120,7 @@ export function ThemeToggle({
         onClick={() => { setMode('auto'); setOpen(false); }}
         className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 transition-colors duration-150 ${
           isAuto
-            ? 'bg-[color-mix(in_srgb,var(--color-accent-500)_12%,transparent)]'
+            ? 'bg-[color-mix(in_srgb,var(--color-accent-fill)_12%,transparent)]'
             : 'hover:bg-[var(--color-bg-surface-hover)]'
         }`}
       >

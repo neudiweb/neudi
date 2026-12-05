@@ -20,7 +20,7 @@ export function HolidaysNotice() {
       className="mb-6 px-5 py-4"
       style={{
         borderRadius: '1.25rem',
-        border: '1px solid color-mix(in srgb, var(--color-accent-500) 28%, transparent)',
+        border: '1px solid color-mix(in srgb, var(--color-accent-fill) 28%, transparent)',
         background: 'var(--ed-accent-tint)',
         boxShadow: 'var(--ed-shadow-sm)',
       }}
@@ -49,7 +49,7 @@ export function HolidaysNotice() {
                 <p className="text-xs font-semibold leading-tight" style={{ color: 'var(--ed-ink)' }}>
                   {dayName} {day} de {month}
                 </p>
-                <p className="text-[11px] leading-tight mt-0.5" style={{ color: 'var(--color-accent-600)' }}>
+                <p className="text-[11px] leading-tight mt-0.5" style={{ color: 'var(--color-accent-ink)' }}>
                   {holiday.name}
                 </p>
               </div>

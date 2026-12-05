@@ -655,7 +655,7 @@ export function DashboardServices() {
           <Modal
             backdropClassName="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
             onBackdropClick={() => { setShowForm(false); resetForm(); }}
-            panelClassName="fixed inset-x-4 bottom-8 z-[60] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-lg"
+            panelClassName="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[60] sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg"
           >
             <div className="ed-modal-panel rounded-3xl overflow-hidden max-h-[85vh] sm:max-h-none overflow-y-auto">
               {/* Form header */}

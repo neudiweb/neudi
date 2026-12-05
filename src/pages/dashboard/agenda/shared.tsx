@@ -206,7 +206,11 @@ export function VariantToggle({ variant, onChange }: { variant: Variant; onChang
             aria-controls={`variant-panel-${v.id}`}
             data-active={active}
             onClick={() => onChange(v.id)}
-            className="ap-segmented-btn"
+            // Tablero is desktop-only: the segmented control is cramped on
+            // phones, so the option is hidden below the sm breakpoint.
+            // (Trailing `!` — .ap-segmented-btn's unlayered display:inline-flex
+            // would otherwise beat Tailwind's layered utilities.)
+            className={`ap-segmented-btn${v.id === 'c' ? ' max-sm:hidden!' : ''}`}
             aria-label={v.label}
           >
             <span className="inline-flex sm:hidden" aria-hidden="true">{v.icon}</span>
@@ -229,7 +233,7 @@ export function KpiTile({ label, value, hint, accent, index }: {
   index?: number;
 }) {
   const accentStyle: React.CSSProperties | undefined = accent === 'accent'
-    ? { borderColor: 'color-mix(in srgb, var(--color-accent-500) 45%, var(--ap-hairline))', background: 'var(--ap-accent-tint)' }
+    ? { borderColor: 'color-mix(in srgb, var(--color-accent-fill) 45%, var(--ap-hairline))', background: 'var(--ap-accent-tint)' }
     : undefined;
   return (
     <div className={`ap-kpi ap-kpi--lg ap-fade-in-${(index ?? 0) + 1}`} style={{ ...accentStyle }}>
@@ -445,7 +449,10 @@ export function AppointmentCard({ apt, selected, onOpen, dense, bizTimezone }: {
             title="Enviar WhatsApp"
           />
           <span className="ap-mono" style={{ fontSize: 11, color: 'var(--ap-muted)' }}>
-            {apt.time} – {apt.endTime} · {apt.totalDuration} min
+            {/* Start time bolded like the price — it's the first thing
+                you scan for when looking for a client's slot. */}
+            <span style={{ fontWeight: 600, color: 'var(--ap-ink)' }}>{apt.time}</span>
+            {' – '}{apt.endTime} · {apt.totalDuration} min
           </span>
           <span style={{ flex: 1 }} />
           <span className="ap-mono" style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-ink)' }}>
