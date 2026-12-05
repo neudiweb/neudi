@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { LoadingSpinner } from '@/components/common/States';
+import { roleLabel } from '@/services/teamService';
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isLoading, onboardingRequired } = useAuth();
@@ -50,10 +51,22 @@ export function PlanGuard({ children }: { children: React.ReactNode }) {
 }
 
 function FreeAccessScreen() {
-  const { logout } = useAuth();
+  const { logout, user, switchBusiness, isLoading } = useAuth();
+  const [switchingTo, setSwitchingTo] = React.useState<string | null>(null);
+
+  const businesses = user?.businesses ?? [];
+  const canSwitch = businesses.length > 1;
+
+  const handleSwitch = async (businessId: string) => {
+    setSwitchingTo(businessId);
+    await switchBusiness(businessId);
+    // switchBusiness guarda la preferencia y recarga la página;
+    // si el negocio destino es PRO el usuario entra directo al dashboard.
+    setSwitchingTo(null);
+  };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[var(--color-bg-primary)] via-[var(--color-bg-surface)] to-accent-50/30 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[var(--color-bg-primary)] via-[var(--color-bg-surface)] to-accent-50/30 px-4 py-8">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link to="/" className="inline-block">
@@ -75,13 +88,78 @@ function FreeAccessScreen() {
                 Tu cuenta todavía no está activada
               </h2>
               <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
-                Tu cuenta fue creada correctamente, pero todavía no tiene acceso a Neudi.
+                {canSwitch
+                  ? 'El negocio que estás usando todavía no tiene acceso a Neudi.'
+                  : 'Tu cuenta fue creada correctamente, pero todavía no tiene acceso a Neudi.'}
               </p>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                Contactá al equipo de Neudi para activar tu acceso.
-              </p>
+              {!canSwitch && (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+                  Contactá al equipo de Neudi para activar tu acceso.
+                </p>
+              )}
             </div>
           </div>
+
+          {canSwitch && (
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  Cambiar de negocio
+                </h3>
+                <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  Tenés más de un negocio. Si uno ya está activo (Plan PRO), cambiá a él para seguir usando Neudi.
+                </p>
+              </div>
+
+              <ul className="space-y-2" role="list">
+                {businesses.map((biz) => {
+                  const isCurrent = biz.businessId === user?.businessId;
+                  const isSwitchingHere = switchingTo === biz.businessId;
+                  const initial = (biz.name?.[0] ?? '?').toUpperCase();
+                  return (
+                    <li key={biz.businessId}>
+                      <button
+                        type="button"
+                        onClick={() => handleSwitch(biz.businessId)}
+                        disabled={isCurrent || isSwitchingHere || isLoading}
+                        aria-current={isCurrent ? 'true' : undefined}
+                        className={`w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors disabled:cursor-default ${
+                          isCurrent
+                            ? 'border-[var(--color-border-primary)] bg-accent-500/10'
+                            : 'border-[var(--color-border-primary)] hover:border-[var(--color-accent-500)] hover:bg-accent-500/5 disabled:opacity-50'
+                        }`}
+                      >
+                        <span className="w-9 h-9 shrink-0 rounded-full bg-accent-500/10 text-[var(--color-accent-600)] flex items-center justify-center text-sm font-semibold">
+                          {initial}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-[var(--color-text-primary)] truncate">
+                            {biz.name}
+                          </span>
+                          <span className="block text-xs text-[var(--color-text-secondary)]">
+                            {roleLabel(biz.role)} · Plan {biz.plan === 'PRO' ? 'PRO' : 'Free'}
+                          </span>
+                        </span>
+                        {isCurrent ? (
+                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-widest text-[var(--color-accent-600)]">
+                            Actual
+                          </span>
+                        ) : isSwitchingHere ? (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 animate-spin text-[var(--color-text-secondary)]">
+                            <path d="M21 12a9 9 0 11-6.219-8.56" strokeLinecap="round" />
+                          </svg>
+                        ) : (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-[var(--color-text-secondary)]">
+                            <polyline points="9 18 15 12 9 6" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           <div className="pt-2">
             <button

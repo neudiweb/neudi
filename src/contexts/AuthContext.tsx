@@ -114,11 +114,17 @@ async function loadUserFromSession(): Promise<AuthState> {
       role: b.role,
     }));
 
-    // Check if there's a saved business preference
+    // Preferencia de negocio activo:
+    // 1. La guardada en sessionStorage (si el negocio todavía existe).
+    // 2. Si no, un negocio con plan PRO — así un usuario que ya tiene un
+    //    negocio PRO no queda trabado en la pantalla "cuenta no activada"
+    //    solo porque creó (o quedó enganchado a) un negocio FREE más nuevo.
+    // 3. Si no hay ninguno PRO, el más reciente.
     const savedBusinessId = typeof window !== 'undefined' ? sessionStorage.getItem('selectedBusinessId') : null;
-    const primaryBiz = savedBusinessId 
-      ? (userBusinesses.find(b => b.businessId === savedBusinessId) || userBusinesses[0])
-      : userBusinesses[0];
+    const savedBiz = savedBusinessId
+      ? userBusinesses.find(b => b.businessId === savedBusinessId)
+      : undefined;
+    const primaryBiz = savedBiz ?? userBusinesses.find(b => b.plan === 'PRO') ?? userBusinesses[0];
     
     const user = mapProfileToUser(
       profile.full_name,
