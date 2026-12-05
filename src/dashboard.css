@@ -663,7 +663,9 @@ button.ed-card { cursor: pointer; }
   box-shadow: var(--ed-shadow-sm);
 }
 .ed-topbar {
-  height: 56px; flex-shrink: 0;
+  /* 64px = misma altura que .ed-sidebar-top (header del sidebar),
+     así las dos líneas divisorias quedan alineadas al píxel en desktop. */
+  height: 64px; flex-shrink: 0;
   border-bottom: 1px solid var(--ed-hairline);
   background: var(--ed-paper);
   align-items: center; justify-content: space-between;
