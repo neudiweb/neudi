@@ -11,6 +11,7 @@ interface Client {
   phone: string;
   email?: string;
   totalVisits: number;
+  completedVisits: number;
   lastVisit: string;
 }
 
@@ -30,11 +31,13 @@ function getAvatarGradient(name: string): string {
   return avatarGradients[idx];
 }
 
-function getVisitBadge(totalVisits: number) {
-  if (totalVisits >= 10) return { label: '★ VIP', variant: 'warning' };
-  if (totalVisits >= 5) return { label: 'Frecuente', variant: 'success' };
-  if (totalVisits >= 2) return { label: `${totalVisits} visitas`, variant: 'default' };
-  return { label: '1 visita', variant: 'default' };
+/** Badges reflect REAL attended visits (COMPLETED only), not booked turns. */
+function getVisitBadge(completedVisits: number) {
+  if (completedVisits >= 10) return { label: '★ VIP', variant: 'warning' };
+  if (completedVisits >= 5) return { label: 'Frecuente', variant: 'success' };
+  if (completedVisits >= 2) return { label: `${completedVisits} visitas`, variant: 'default' };
+  if (completedVisits === 1) return { label: '1 visita', variant: 'default' };
+  return { label: 'Sin visitas', variant: 'default' };
 }
 
 export function DashboardClients() {
@@ -57,12 +60,13 @@ export function DashboardClients() {
 
       if (apptsError) throw apptsError;
 
-      const statsMap = new Map<string, { totalVisits: number; lastVisit: string; name: string }>();
+      const statsMap = new Map<string, { totalVisits: number; completedVisits: number; lastVisit: string; name: string }>();
 
       for (const apt of (apptData || [])) {
         if (!apt.customer_id) continue;
-        const existing = statsMap.get(apt.customer_id!) || { totalVisits: 0, lastVisit: '', name: apt.customer_name || '' };
+        const existing = statsMap.get(apt.customer_id!) || { totalVisits: 0, completedVisits: 0, lastVisit: '', name: apt.customer_name || '' };
         existing.totalVisits += 1;
+        if (apt.status === 'COMPLETED') existing.completedVisits += 1;
         if (!existing.lastVisit || (apt.start_at && apt.start_at > existing.lastVisit)) {
           existing.lastVisit = apt.start_at.split('T')[0];
         }
@@ -81,7 +85,7 @@ export function DashboardClients() {
       if (customersError) throw customersError;
 
       const mapped: Client[] = (customersData || []).map((row: Customer) => {
-        const stats = statsMap.get(row.id) || { totalVisits: 0, lastVisit: '', name: '' };
+        const stats = statsMap.get(row.id) || { totalVisits: 0, completedVisits: 0, lastVisit: '', name: '' };
 
         return {
           id: row.id,
@@ -89,6 +93,7 @@ export function DashboardClients() {
           phone: row.phone,
           email: row.email ?? undefined,
           totalVisits: stats.totalVisits,
+          completedVisits: stats.completedVisits,
           lastVisit: stats.lastVisit,
         };
       });
@@ -101,6 +106,7 @@ export function DashboardClients() {
             phone: '',
             email: undefined,
             totalVisits: stats.totalVisits,
+            completedVisits: stats.completedVisits,
             lastVisit: stats.lastVisit,
           });
         }
@@ -125,6 +131,8 @@ export function DashboardClients() {
   });
 
   const totalVisits = clients.reduce((sum, c) => sum + c.totalVisits, 0);
+  // Promedio only counts clients that actually have visits (no zero-visit rows).
+  const clientsWithVisits = clients.filter((c) => c.totalVisits > 0).length;
 
   return (
     <DashboardLayout currentTab="clients">
@@ -180,7 +188,7 @@ export function DashboardClients() {
                 </svg>
                 Promedio
               </div>
-              <p className="ed-kpi-num mt-2">{clients.length > 0 ? (totalVisits / clients.length).toFixed(1) : '0'}</p>
+              <p className="ed-kpi-num mt-2">{clientsWithVisits > 0 ? (totalVisits / clientsWithVisits).toFixed(1) : '0'}</p>
             </div>
           </div>
 
@@ -242,7 +250,7 @@ export function DashboardClients() {
           ) : (
             <div className="space-y-3">
               {filtered.map((client) => {
-                const badge = getVisitBadge(client.totalVisits);
+                const badge = getVisitBadge(client.completedVisits);
                 const gradient = getAvatarGradient(client.name);
                 return (
                   <div

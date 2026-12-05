@@ -1,11 +1,10 @@
 import * as React from 'react';
 import { Modal } from '@/components/ui/Modal';
-import { STATUS_LABELS } from '@/utils/status';
 import { formatDate } from '@/utils/dateTime';
 import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index';
-import { ApStatusBadge, statusBarColor } from './shared';
+import { ApStatusBadge } from './shared';
 
-interface DrawerProps {
+interface AppointmentModalProps {
   appointment: SelectedAppointment;
   bizTimezone: string;
   onClose: () => void;
@@ -14,52 +13,127 @@ interface DrawerProps {
 }
 
 /**
-   Appointment detail drawer (Agenda) — misma lógica que el drawer original,
-   nueva paleta "Papel & Tinta".
-*/
-export function AppointmentDrawer({
+ * Appointment detail modal (Agenda) — bottom-anchored sheet on mobile
+ * (drag the handle down to dismiss), centered dialog on desktop. Styled
+ * exclusively with the --ap-* / --color-accent-* tokens, so it adapts to
+ * every app theme (pastel/armonioso × claro/oscuro).
+ */
+export function AppointmentModal({
   appointment,
   bizTimezone,
   onClose,
   onReschedule,
   onUpdateStatus,
-}: DrawerProps) {
+}: AppointmentModalProps) {
+  const closeBtnRef = React.useRef<HTMLButtonElement>(null);
+  const topRef = React.useRef<HTMLDivElement>(null);
+
+  // Swipe-down-to-dismiss (bottom sheet on mobile): drag the handle/top
+  // bar downward while the panel is scrolled to its very top; release past
+  // the threshold closes, otherwise it snaps back.
+  React.useEffect(() => {
+    const top = topRef.current;
+    const panel = top?.closest<HTMLElement>('.ap-modal-panel');
+    if (!top || !panel) return;
+
+    let startY = 0;
+    let delta = 0;
+    let dragging = false;
+
+    const onTouchStart = (e: TouchEvent) => {
+      // Don't fight the panel's own scroll: only arm at the very top.
+      if (panel.scrollTop > 0) return;
+      dragging = true;
+      delta = 0;
+      startY = e.touches[0].clientY;
+      panel.style.transition = 'none';
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!dragging) return;
+      // Block the panel's scroll while dragging the sheet itself.
+      if (e.cancelable) e.preventDefault();
+      delta = Math.max(0, e.touches[0].clientY - startY);
+      panel.style.transform = `translateY(${delta}px)`;
+    };
+    const onTouchEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      panel.style.transition = 'transform 0.22s cubic-bezier(0.21, 0.9, 0.27, 1)';
+      if (delta > 96) onClose();
+      else panel.style.transform = '';
+    };
+
+    top.addEventListener('touchstart', onTouchStart, { passive: true });
+    top.addEventListener('touchmove', onTouchMove, { passive: false });
+    top.addEventListener('touchend', onTouchEnd);
+    top.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      top.removeEventListener('touchstart', onTouchStart);
+      top.removeEventListener('touchmove', onTouchMove);
+      top.removeEventListener('touchend', onTouchEnd);
+      top.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [onClose]);
+
+  // Close on ESC (only while this is the topmost dialog), lock the page
+  // scroll behind the modal, and move focus in — and back out — of it.
+  React.useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    closeBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Another dialog is stacked on top (e.g. RescheduleModal): let it win.
+      if (document.querySelectorAll('[role="dialog"]').length > 1) return;
+      onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      previouslyFocused?.focus();
+    };
+  }, [onClose]);
+
   const phone = (appointment.clientPhone || '').replace(/[^0-9+]/g, '');
   const whatsappMessage = `Hola ${appointment.clientName}, recordá que el día ${formatDate(appointment.date, bizTimezone)} a las ${appointment.time} tenés turno para: ${appointment.serviceNames}. ¡Te esperamos!`;
   const whatsappHref = `https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage)}`;
 
   return (
     <Modal
-      shellClassName="fixed inset-0 z-50 flex justify-end"
-      backdropClassName="absolute inset-0"
-      backdropStyle={{ background: 'rgba(24, 16, 10, 0.42)', backdropFilter: 'blur(3px)' }}
-      panelClassName="relative w-full max-w-md overflow-y-auto border-l"
-      panelStyle={{ background: 'var(--ap-paper)', borderColor: 'var(--ap-hairline)', boxShadow: 'var(--ap-shadow-lg)' }}
-      onBackdropClick={() => onClose()}
+      shellClassName="ap-modal-shell"
+      backdropClassName="ap-modal-backdrop"
+      panelClassName="ap-modal-panel"
+      onBackdropClick={onClose}
       role="dialog"
+      ariaModal
+      ariaLabelledby="ap-modal-title"
+      testId="appointment-modal"
     >
-      {/* Header */}
-      <div
-        className="sticky top-0 flex items-center justify-between px-6 py-4 z-10"
-        style={{ background: 'color-mix(in srgb, var(--ap-paper) 88%, transparent)', backdropFilter: 'blur(8px)', borderBottom: '1px solid var(--ap-hairline)' }}
-      >
-        <div>
-          <p className="ap-kicker" style={{ fontSize: 9 }}>Detalle</p>
-          <h2 className="ap-display" style={{ fontSize: 20, color: 'var(--ap-ink)' }}>Turno</h2>
+      {/* Sticky top: grab handle (mobile drag-to-dismiss) + title + close */}
+      <div className="ap-modal-top" ref={topRef}>
+        <div className="ap-modal-handle" aria-hidden="true" />
+        <div className="ap-modal-head">
+          <div>
+            <p className="ap-kicker" style={{ fontSize: 9 }}>Detalle</p>
+            <h2 id="ap-modal-title" className="ap-display" style={{ fontSize: 20, color: 'var(--ap-ink)' }}>Turno</h2>
+          </div>
+          <button
+            ref={closeBtnRef}
+            onClick={() => onClose()}
+            aria-label="Cerrar detalle"
+            className="ap-navbtn"
+            style={{ width: 38, height: 38 }}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
-        <button
-          onClick={() => onClose()}
-          aria-label="Cerrar detalle"
-          className="ap-navbtn"
-          style={{ width: 38, height: 38 }}
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
-          </svg>
-        </button>
       </div>
 
-      <div style={{ padding: '20px 24px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="ap-modal-body">
         {/* Client info */}
         <div className="ap-card" style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: 14 }}>
           <div
@@ -97,33 +171,6 @@ export function AppointmentDrawer({
           </div>
         </div>
 
-        {/* Service info */}
-        <div className="ap-card" style={{ padding: '16px' }}>
-          <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 8 }}>Servicios</p>
-          {appointment.serviceDetails?.map((svc) => (
-            <div key={svc.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '6px 0', fontSize: 14 }}>
-              <span style={{ color: 'var(--ap-ink)' }}>{svc.name}</span>
-              <span className="ap-mono" style={{ fontWeight: 600, color: 'var(--ap-ink)' }}>${svc.price.toLocaleString('es-AR')}</span>
-            </div>
-          ))}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--ap-hairline-soft)', fontSize: 14 }}>
-            <span style={{ fontWeight: 700, color: 'var(--ap-ink)' }}>Total</span>
-            <span className="ap-mono" style={{ fontWeight: 700, fontSize: 18, color: 'var(--ap-ink)' }}>
-              ${appointment.totalPrice.toLocaleString('es-AR')}
-            </span>
-          </div>
-          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--ap-muted)' }}>
-            {appointment.totalDuration} min
-            {appointment.totalDuration >= 60 && ` (${Math.floor(appointment.totalDuration / 60)}h${appointment.totalDuration % 60 > 0 ? ` ${appointment.totalDuration % 60}m` : ''})`}
-          </div>
-        </div>
-
-        {/* Metadata */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px', fontSize: 10, color: 'var(--ap-muted)', fontFamily: 'var(--ap-font-mono)' }}>
-          <span>Creado: {appointment.createdAt ? new Date(appointment.createdAt).toLocaleDateString('es-AR') : '—'}</span>
-          <span>Modif.: {appointment.updatedAt ? new Date(appointment.updatedAt).toLocaleDateString('es-AR') : '—'}</span>
-        </div>
-
         {/* Time */}
         <div className="ap-card" style={{ padding: '16px' }}>
           <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 10 }}>Horario</p>
@@ -144,6 +191,27 @@ export function AppointmentDrawer({
           <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--ap-muted)', marginTop: 12, textTransform: 'capitalize' }}>
             {new Date(appointment.date + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
+        </div>
+
+        {/* Service info */}
+        <div className="ap-card" style={{ padding: '16px' }}>
+          <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 8 }}>Servicios</p>
+          {appointment.serviceDetails?.map((svc) => (
+            <div key={svc.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '6px 0', fontSize: 14 }}>
+              <span style={{ color: 'var(--ap-ink)' }}>{svc.name}</span>
+              <span className="ap-mono" style={{ fontWeight: 600, color: 'var(--ap-ink)' }}>${svc.price.toLocaleString('es-AR')}</span>
+            </div>
+          ))}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--ap-hairline-soft)', fontSize: 14 }}>
+            <span style={{ fontWeight: 700, color: 'var(--ap-ink)' }}>Total</span>
+            <span className="ap-mono" style={{ fontWeight: 700, fontSize: 18, color: 'var(--ap-ink)' }}>
+              ${appointment.totalPrice.toLocaleString('es-AR')}
+            </span>
+          </div>
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--ap-muted)' }}>
+            {appointment.totalDuration} min
+            {appointment.totalDuration >= 60 && ` (${Math.floor(appointment.totalDuration / 60)}h${appointment.totalDuration % 60 > 0 ? ` ${appointment.totalDuration % 60}m` : ''})`}
+          </div>
         </div>
 
         {/* Status */}
@@ -204,6 +272,12 @@ export function AppointmentDrawer({
               </button>
             </>
           )}
+        </div>
+
+        {/* Metadata */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px', fontSize: 10, color: 'var(--ap-muted)', fontFamily: 'var(--ap-font-mono)' }}>
+          <span>Creado: {appointment.createdAt ? new Date(appointment.createdAt).toLocaleDateString('es-AR') : '—'}</span>
+          <span>Modif.: {appointment.updatedAt ? new Date(appointment.updatedAt).toLocaleDateString('es-AR') : '—'}</span>
         </div>
       </div>
     </Modal>

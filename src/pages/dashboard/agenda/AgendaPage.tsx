@@ -15,7 +15,7 @@ import {
   BUSINESS_TIMEZONE,
   addDaysToDate,
 } from '@/utils/dateTime';
-import { AppointmentDrawer } from './AppointmentDrawer';
+import { AppointmentModal } from './AppointmentModal';
 import { RescheduleModal } from '@/components/dashboard/RescheduleModal';
 import { AddAppointmentModal } from '@/components/dashboard/AddAppointmentModal';
 import {
@@ -300,9 +300,9 @@ export function AgendaPage() {
         </div>
       </div>
 
-      {/* Appointment detail drawer */}
+      {/* Appointment detail modal */}
       {selectedAppointment && (
-        <AppointmentDrawer
+        <AppointmentModal
           appointment={selectedAppointment}
           bizTimezone={bizTimezone}
           onClose={() => setSelectedAppointment(null)}

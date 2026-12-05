@@ -24,6 +24,10 @@ export interface ModalProps {
   backdropTestId?: string;
   /** role attribute on the outer shell (optional) */
   role?: string;
+  /** aria-modal attribute on the outer shell (optional) */
+  ariaModal?: boolean;
+  /** id of the element that labels the dialog (optional) */
+  ariaLabelledby?: string;
 }
 
 export function Modal({
@@ -37,6 +41,8 @@ export function Modal({
   testId,
   backdropTestId,
   role,
+  ariaModal,
+  ariaLabelledby,
 }: ModalProps) {
   const backdrop = backdropClassName ? (
     <div
@@ -53,7 +59,7 @@ export function Modal({
   );
   if (shellClassName) {
     return (
-      <div className={shellClassName} data-testid={testId} role={role}>
+      <div className={shellClassName} data-testid={testId} role={role} aria-modal={ariaModal} aria-labelledby={ariaLabelledby}>
         {backdrop}
         {panel}
       </div>
