@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { supabase, type Service } from '@/lib/supabase';
 import { getAvailableSlots } from '@/services/appointmentService';
 import { buildTimestampISO, parseLocalDate } from '@/utils/dateTime';
@@ -24,6 +25,9 @@ export function AddAppointmentModal({
   onSaved,
   onError,
 }: AddAppointmentModalProps) {
+  // System back gesture closes the modal instead of leaving the app.
+  useModalBackGesture(true, onClose);
+
   const [savingAppointment, setSavingAppointment] = React.useState(false);
   const [services, setServices] = React.useState<Service[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = React.useState<string[]>([]);

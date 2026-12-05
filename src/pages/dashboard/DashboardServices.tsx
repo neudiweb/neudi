@@ -6,6 +6,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
 import { ErrorModal } from '@/components/ErrorModal';
 import { Modal } from '@/components/ui/Modal';
+import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { Toast } from '@/components/ui/Toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatPrice } from '@/utils/dateTime';
@@ -119,6 +120,14 @@ export function DashboardServices() {
     setFormDuration('30');
     setFormPrice(0);
   };
+
+  // System back gesture closes the service form instead of navigating
+  // away (it stacks over nothing, but ErrorModal/ConfirmDialog can sit
+  // on top — the hook handles the ordering).
+  useModalBackGesture(showForm, () => {
+    setShowForm(false);
+    resetForm();
+  });
 
   const openEdit = (service: ServiceItem) => {
     setEditingId(service.id);

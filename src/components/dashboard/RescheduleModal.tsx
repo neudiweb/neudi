@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { supabase } from '@/lib/supabase';
 import { rescheduleAppointment, getAvailableSlots } from '@/services/appointmentService';
 import { getTodayInTimezone } from '@/utils/dateTime';
@@ -27,6 +28,9 @@ export function RescheduleModal({
   onSaved,
   onError,
 }: RescheduleModalProps) {
+  // System back gesture closes this dialog (it stacks over AppointmentModal).
+  useModalBackGesture(true, onClose);
+
   const [rescheduleDate, setRescheduleDate] = React.useState(initialDate);
   const [rescheduleTime, setRescheduleTime] = React.useState(initialTime);
   const [rescheduleSlots, setRescheduleSlots] = React.useState<Array<{ time: string; available: boolean }>>([]);

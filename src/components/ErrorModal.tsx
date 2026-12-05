@@ -1,4 +1,5 @@
 import { Modal } from '@/components/ui/Modal';
+import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 
 interface ErrorModalProps {
   message: string;
@@ -6,6 +7,9 @@ interface ErrorModalProps {
 }
 
 export function ErrorModal({ message, onClose }: ErrorModalProps) {
+  // System back gesture closes the modal instead of leaving the app.
+  useModalBackGesture(true, onClose);
+
   return (
     <Modal
       shellClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"

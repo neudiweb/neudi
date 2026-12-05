@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 
 export interface ConfirmDialogProps {
   title: string;
@@ -27,6 +28,9 @@ const TrashIcon = (
  * Reproduce exactamente el markup del delete-confirm de DashboardServices.
  */
 export function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Cancelar', onConfirm, onCancel, icon }: ConfirmDialogProps) {
+  // System back gesture closes the dialog instead of leaving the app.
+  useModalBackGesture(true, onCancel);
+
   const resolvedIcon = icon === undefined ? TrashIcon : icon;
   return (
     <>
