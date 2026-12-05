@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { BusinessSwitcher } from '@/components/dashboard/BusinessSwitcher';
 import { guardedNavigate } from '@/lib/navGuard';
+import { syncPushIfEnabled } from '@/lib/push';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -98,6 +99,14 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Si el dispositivo ya tenía activados los avisos, re-apuntar la
+  // suscripción push al negocio activo (cambio de negocio, endpoint expirado…).
+  // Es un no-op cuando nunca se activaron.
+  const businessId = user?.businessId ?? null;
+  React.useEffect(() => {
+    if (businessId) void syncPushIfEnabled(businessId);
+  }, [businessId]);
+
   const currentBusiness = user?.businesses?.find((b) => b.businessId === user.businessId);
   const brandLetter = (currentBusiness?.name ?? '').trim().charAt(0).toUpperCase() || 'N';
 

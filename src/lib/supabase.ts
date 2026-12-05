@@ -47,6 +47,8 @@ export interface Database {
           logo_url: string | null;
           is_active: boolean;
           plan: 'FREE' | 'PRO';
+          notify_new_appointments: boolean;
+          notify_upcoming_appointments: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -63,6 +65,8 @@ export interface Database {
           logo_url: string | null;
           is_active: boolean;
           plan?: 'FREE' | 'PRO';
+          notify_new_appointments?: boolean;
+          notify_upcoming_appointments?: boolean;
         };
         Update: Partial<{
           name: string;
@@ -77,6 +81,8 @@ export interface Database {
           logo_url: string | null;
           is_active: boolean;
           plan: 'FREE' | 'PRO';
+          notify_new_appointments: boolean;
+          notify_upcoming_appointments: boolean;
         }>;
       };
       business_members: {
@@ -275,6 +281,32 @@ export interface Database {
           duration_minutes: number;
         }>;
       };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          business_id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at: string;
+          last_error_at: string | null;
+        };
+        Insert: {
+          business_id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          last_error_at?: string | null;
+        };
+        Update: Partial<{
+          business_id: string;
+          p256dh: string;
+          auth: string;
+          last_error_at: string | null;
+        }>;
+      };
     };
     Functions: {
       get_available_slots: {
@@ -316,6 +348,14 @@ export interface Database {
           p_currency: string;
         };
         Returns: { business_id: string }[];
+      };
+      set_business_notification_prefs: {
+        Args: {
+          p_business_id: string;
+          p_new_appointments: boolean;
+          p_upcoming_appointments: boolean;
+        };
+        Returns: undefined;
       };
       get_user_businesses: {
         Args: Record<string, never>;
