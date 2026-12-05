@@ -76,7 +76,7 @@ export function AgendaPage() {
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [showSuccess, setShowSuccess] = React.useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = React.useState(false);
-  const [showPast, setShowPast] = React.useState(false);
+  const [showPast, setShowPast] = React.useState(true);
 
   const setVariant = React.useCallback((v: Variant) => {
     setVariantState(v);

@@ -6,6 +6,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
 import { FloatingActionButtons } from '@/components/common/FloatingActionButtons';
 import { FloatingSearchBar } from '@/components/common/FloatingSearchBar';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 
 interface Client {
@@ -50,6 +51,8 @@ export function DashboardClients() {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
+  const [clientToDelete, setClientToDelete] = React.useState<Client | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   const fetchClients = React.useCallback(async (bizId: string) => {
     if (!bizId) return;
@@ -82,13 +85,20 @@ export function DashboardClients() {
 
       const { data: customersData, error: customersError } = await supabase
         .from('customers')
-        .select('id, name, phone, email, business_id, created_at')
+        .select('id, name, phone, email, business_id, created_at, archived_at')
         .eq('business_id', bizId)
         .order('name', { ascending: true }) as { data: Customer[] | null; error: string | null };
 
       if (customersError) throw customersError;
 
-      const mapped: Client[] = (customersData || []).map((row: Customer) => {
+      // Clientes archivados no se listan (ni aparecen por el fallback de turnos).
+      const archivedIds = new Set(
+        (customersData || []).filter((r) => r.archived_at).map((r) => r.id),
+      );
+
+      const mapped: Client[] = (customersData || [])
+        .filter((row: Customer) => !row.archived_at)
+        .map((row: Customer) => {
         const stats = statsMap.get(row.id) || { totalVisits: 0, completedVisits: 0, lastVisit: '', name: '' };
 
         return {
@@ -103,6 +113,7 @@ export function DashboardClients() {
       });
 
       for (const [custId, stats] of statsMap.entries()) {
+        if (archivedIds.has(custId)) continue;
         if (!mapped.find(c => c.id === custId)) {
           mapped.push({
             id: custId,
@@ -130,6 +141,24 @@ export function DashboardClients() {
 
   // System back gesture closes the floating search bar.
   useModalBackGesture(searchOpen, () => setSearchOpen(false));
+
+  // Archiva al cliente (soft delete). Si vuelve a agendar, la BD lo reactiva solo.
+  const handleDeleteClient = async () => {
+    if (!clientToDelete || !businessId) return;
+    const { error } = await ((supabase as any)
+      .from('customers')
+      .update({ archived_at: new Date().toISOString() })
+      .eq('id', clientToDelete.id)
+      .eq('business_id', businessId)) as { error: string | null };
+    if (error) {
+      console.error('Error archivando cliente:', error);
+      setDeleteError('No se pudo borrar el cliente. Intentá de nuevo.');
+      return;
+    }
+    setClients((prev) => prev.filter((c) => c.id !== clientToDelete.id));
+    setClientToDelete(null);
+    setDeleteError(null);
+  };
 
   const filtered = clients.filter((c) => {
     if (!searchQuery) return true;
@@ -265,6 +294,19 @@ export function DashboardClients() {
                       </div>
                     </div>
 
+                    {/* Borrar (archivar) cliente */}
+                    <button
+                      type="button"
+                      onClick={() => { setDeleteError(null); setClientToDelete(client); }}
+                      className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 text-[var(--ed-muted)] hover:text-red-600"
+                      aria-label={`Borrar cliente ${client.name}`}
+                      title="Borrar cliente"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
+                      </svg>
+                    </button>
+
                     {/* Stats & Last visit - Desktop */}
                     <div className="hidden md:flex items-center gap-5">
                       <div className="text-right">
@@ -293,6 +335,29 @@ export function DashboardClients() {
             </div>
           )}
         </div>
+
+        {/* Confirmación de borrado */}
+        {clientToDelete && (
+          <ConfirmDialog
+            title={`¿Borrar a ${clientToDelete.name}?`}
+            message={
+              <>
+                Dejará de aparecer en tu lista de clientes. Sus turnos se conservan en la agenda.
+                <span style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
+                  Si el cliente vuelve a agendar un turno, reaparece automáticamente.
+                </span>
+                {deleteError && (
+                  <span style={{ display: 'block', marginTop: 8, color: 'var(--ed-danger, #e11d48)' }}>
+                    {deleteError}
+                  </span>
+                )}
+              </>
+            }
+            confirmLabel="Sí, borrar"
+            onConfirm={handleDeleteClient}
+            onCancel={() => { setClientToDelete(null); setDeleteError(null); }}
+          />
+        )}
 
         {/* Floating search bar — only the input floats; the client list
             behind it filters live (same query as the toolbar input). */}

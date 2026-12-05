@@ -219,6 +219,7 @@ export interface Database {
           email: string | null;
           created_at: string;
           updated_at: string;
+          archived_at: string | null;
         };
         Insert: {
           business_id: string;
@@ -231,6 +232,7 @@ export interface Database {
           name: string;
           phone: string;
           email: string | null;
+          archived_at: string | null;
         }>;
       };
       business_exceptions: {

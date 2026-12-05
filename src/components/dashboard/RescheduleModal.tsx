@@ -5,6 +5,7 @@ import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { supabase } from '@/lib/supabase';
 import { rescheduleAppointment, getAvailableSlots } from '@/services/appointmentService';
 import { getTodayInTimezone } from '@/utils/dateTime';
+import { useHolidayBlock } from '@/hooks/useHolidayBlock';
 import type { SelectedAppointment } from '@/types/index';
 
 interface RescheduleModalProps {
@@ -37,6 +38,10 @@ export function RescheduleModal({
   const [rescheduleLoadingSlots, setRescheduleLoadingSlots] = React.useState(false);
   const [rescheduling, setRescheduling] = React.useState(false);
 
+  // Feriados: si el negocio los tiene bloqueados, no se puede reagendar a ese día.
+  const { blockHolidays, isHoliday } = useHolidayBlock(businessSlug);
+  const isHolidayBlocked = Boolean(rescheduleDate) && blockHolidays && isHoliday(rescheduleDate);
+
   const fetchRescheduleSlots = React.useCallback(async (date: string, serviceIds: string[], excludeId?: string, totalDuration?: number) => {
     if (!businessSlug || serviceIds.length === 0 || !date) return;
     setRescheduleLoadingSlots(true);
@@ -53,6 +58,10 @@ export function RescheduleModal({
 
   const handleReschedule = async () => {
     if (!appointment || !rescheduleDate || !rescheduleTime || !businessSlug) return;
+    if (blockHolidays && isHoliday(rescheduleDate)) {
+      onError('Este día es feriado y está bloqueado para turnos. Podés desactivarlo en Configuración → Agenda.');
+      return;
+    }
 
     setRescheduling(true);
     try {
@@ -101,6 +110,23 @@ export function RescheduleModal({
       })();
     }
   }, [rescheduleDate, appointment?.id, fetchRescheduleSlots]);
+
+  // Los horarios de hoy que ya empezaron no se muestran (la BD también los rechaza).
+  const isToday = rescheduleDate === getTodayInTimezone(bizTimezone);
+  let nowHM = '00:00';
+  if (isToday) {
+    try {
+      nowHM = new Intl.DateTimeFormat('en-GB', {
+        timeZone: bizTimezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date());
+    } catch {
+      nowHM = '00:00';
+    }
+  }
+  const visibleSlots = isToday ? rescheduleSlots.filter((s) => s.time > nowHM) : rescheduleSlots;
 
   return (
         <Modal
@@ -152,13 +178,23 @@ export function RescheduleModal({
           {/* New time */}
           <div>
             <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Nuevo horario *</label>
-            {rescheduleLoadingSlots ? (
+            {isHolidayBlocked ? (
+              <p
+                className="text-xs font-semibold py-2.5 px-3 rounded-xl"
+                style={{
+                  color: 'var(--ed-danger, #e11d48)',
+                  background: 'color-mix(in srgb, #e11d48 8%, transparent)',
+                }}
+              >
+                Este día es feriado y está bloqueado para turnos. Podés desactivarlo en Configuración → Agenda.
+              </p>
+            ) : rescheduleLoadingSlots ? (
               <p className="text-xs text-[var(--ed-muted)] py-2">Cargando horarios...</p>
-            ) : rescheduleSlots.length === 0 ? (
+            ) : visibleSlots.length === 0 ? (
               <p className="text-xs text-[var(--ed-muted)] py-2">No hay horarios disponibles para esta fecha.</p>
             ) : (
               <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto">
-                {rescheduleSlots.map((slot) => (
+                {visibleSlots.map((slot) => (
                   <button
                     key={slot.time}
                     onClick={() => setRescheduleTime(slot.time)}
@@ -189,7 +225,7 @@ export function RescheduleModal({
           </button>
           <button
             onClick={handleReschedule}
-            disabled={!rescheduleDate || !rescheduleTime || rescheduling}
+            disabled={!rescheduleDate || !rescheduleTime || rescheduling || isHolidayBlocked}
             className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--ed-ink)] text-[var(--ed-paper)] shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-md"
           >
             {rescheduling ? 'Reagendando...' : 'Confirmar reagendamiento'}

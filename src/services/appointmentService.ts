@@ -391,6 +391,8 @@ export async function rescheduleAppointment(
             return { success: false, error: 'El rango horario seleccionado no es válido.' };
           case 'STATUS_NOT_RESCHEDULABLE':
             return { success: false, error: 'Este turno ya no puede ser reagendado.' };
+          case 'PAST_DATE':
+            return { success: false, error: 'No se pueden reagendar a fechas u horarios pasados.' };
           case 'APPOINTMENT_NOT_FOUND':
             return { success: false, error: 'El turno ya no existe o fue modificado.' };
           default:
