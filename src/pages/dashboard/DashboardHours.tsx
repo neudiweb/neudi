@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { setLeaveGuard } from '@/lib/navGuard';
 import { TimePicker } from '@/components/TimePicker';
 import { HolidaysNotice } from '@/components/dashboard/HolidaysNotice';
+import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
 
 const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
@@ -89,6 +90,7 @@ export function DashboardHours() {
   // Local edits not persisted yet — drives the "leave without saving?" prompt.
   const [dirty, setDirty] = React.useState(false);
   const [pendingNav, setPendingNav] = React.useState<(() => void) | null>(null);
+  const [helpOpen, setHelpOpen] = React.useState(false);
 
   // While there are unsaved edits, sidebar navigation is intercepted (and
   // a refresh/close asks the browser's native confirmation).
@@ -422,7 +424,10 @@ export function DashboardHours() {
               </div>
               <div>
                 <p className="ed-kicker">Horario</p>
-                <h1 className="ed-display mt-1" style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', color: 'var(--ed-ink)' }}>Horarios de atención</h1>
+                <div className="flex items-center gap-2 mt-1">
+                  <h1 className="ed-display" style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', color: 'var(--ed-ink)' }}>Horarios de atención</h1>
+                  <HelpButton label="Cómo funcionan los horarios" onClick={() => setHelpOpen(true)} />
+                </div>
                 <p className="text-sm mt-0.5" style={{ color: 'var(--ed-muted)' }}>Definí qué días y horarios tu negocio atiende. Los días cerrados no mostrarán turnos disponibles.</p>
               </div>
             </div>
@@ -735,6 +740,53 @@ export function DashboardHours() {
             }}
             onCancel={() => setPendingNav(null)}
           />
+        )}
+
+        {/* Ayuda: qué hace cada control de la página */}
+        {helpOpen && (
+          <HelpModal title="Cómo funcionan los horarios" onClose={() => setHelpOpen(false)} wide>
+            <ul className="space-y-3">
+              <HelpItem term="Interruptor del día">
+                Abre o cierra ese día. Si está cerrado, no se ofrecen turnos
+                en ese día de la semana.
+              </HelpItem>
+              <HelpItem term="Franja horaria">
+                Un bloque de horas en el que el negocio atiende (Inicio → Fin).
+                Cada día admite hasta 4 franjas, por ejemplo una de mañana y
+                otra de tarde.
+              </HelpItem>
+              <HelpItem term="Palomita de la franja">
+                Activa o desactiva la franja sin borrarla. Una franja desactivada
+                se queda guardada pero no ofrece turnos.
+              </HelpItem>
+              <HelpItem term="Turnos máx.">
+                La cantidad de turnos que se pueden reservar al mismo tiempo
+                dentro de esa franja — la capacidad del negocio. Ejemplo: 4
+                significa que entran 4 clientes simultáneos (como 4 peluqueros
+                trabajando a la vez).
+              </HelpItem>
+              <HelpItem term="Inicio / Fin">
+                El horario de la franja. Al confirmar la hora en el selector,
+                se guarda sola.
+              </HelpItem>
+              <HelpItem term="× de la franja">
+                Borra esa franja del día (mientras quede al menos una).
+              </HelpItem>
+              <HelpItem term="Agregar otra franja horaria">
+                Suma una franja nueva al día abierto.
+              </HelpItem>
+              <HelpItem term="Guardar cambios">
+                Aplica los cambios pendientes (interruptores, capacidad, días
+                abiertos o cerrados). Los horarios elegidos en Inicio/Fin ya se
+                guardan automáticamente.
+              </HelpItem>
+            </ul>
+            <HelpShot
+              src="horarios-franja.jpg"
+              alt="Tarjeta del día Lunes con dos franjas horarias: palomita activada, selector de turnos máximos y horarios de inicio y fin"
+              caption="Ejemplo: el día Lunes con dos franjas. La palomita activa cada una y «Turnos máx.» define cuántos clientes entran a la vez."
+            />
+          </HelpModal>
         )}
       </div>
     </DashboardLayout>

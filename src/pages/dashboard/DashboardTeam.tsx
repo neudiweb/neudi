@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import {
   type TeamMember,
@@ -114,6 +115,7 @@ export function DashboardTeam() {
 
   const [memberToRemove, setMemberToRemove] = React.useState<TeamMember | null>(null);
   const [removing, setRemoving] = React.useState(false);
+  const [helpOpen, setHelpOpen] = React.useState(false);
 
   const fetchMembers = React.useCallback(async () => {
     if (!businessId) return;
@@ -185,7 +187,10 @@ export function DashboardTeam() {
         {/* Header */}
         <div className="flex items-start justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold" style={{ color: 'var(--ed-ink)' }}>Equipo</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold" style={{ color: 'var(--ed-ink)' }}>Equipo</h1>
+              <HelpButton label="Roles del equipo" onClick={() => setHelpOpen(true)} />
+            </div>
             <p className="text-sm mt-1" style={{ color: 'var(--ed-muted)' }}>
               Personas que forman parte de tu negocio.
             </p>
@@ -401,6 +406,32 @@ export function DashboardTeam() {
           onConfirm={() => void handleRemoveMember()}
           onCancel={() => setMemberToRemove(null)}
         />
+      )}
+
+      {/* Ayuda: qué puede hacer cada rol */}
+      {helpOpen && (
+        <HelpModal title="¿Qué puede hacer cada rol?" onClose={() => setHelpOpen(false)} wide>
+          <ul className="space-y-3">
+            <HelpItem term="Propietario (vos)">
+              Acceso total: administra el equipo (agrega, quita y cambia roles), ve
+              Economía y puede editar todo — servicios, horarios y clientes
+              (incluida la eliminación).
+            </HelpItem>
+            <HelpItem term="Administrador">
+              Gestiona la agenda, los servicios y los horarios, ve y borra
+              clientes, y ve Economía. No administra el equipo.
+            </HelpItem>
+            <HelpItem term="Empleado">
+              Gestiona la agenda y los turnos. Servicios y horarios son de solo
+              lectura; clientes se buscan pero no se borran. No ve Economía.
+            </HelpItem>
+          </ul>
+          <HelpShot
+            src="equipo-roles.jpg"
+            alt="Modal para agregar un miembro, con el selector de rol: Empleado o Administrador"
+            caption="Al agregar a alguien, acá se elige su rol. El propietario no se asigna: es quien creó el negocio."
+          />
+        </HelpModal>
       )}
     </DashboardLayout>
   );
