@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { BusinessSwitcher } from '@/components/dashboard/BusinessSwitcher';
+import { guardedNavigate } from '@/lib/navGuard';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -69,9 +70,21 @@ const settingsTab = {
 
 export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const asideRef = React.useRef<HTMLElement>(null);
+
+  // Sidebar links go through the nav guard so pages with unsaved changes
+  // can intercept and confirm. Modifier-clicks keep their default behavior.
+  const handleNavClick = (e: React.MouseEvent, to: string) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    guardedNavigate(() => {
+      setMobileMenuOpen(false);
+      navigate(to);
+    });
+  };
 
   // Expose the real sidebar width as --ed-sb-w so viewport-fixed elements
   // (e.g. the agenda's floating bar) can center over the content column
@@ -124,7 +137,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
               )}
             </svg>
           </button>
-          <Link to="/" className="flex items-center gap-3 min-w-0 flex-1">
+          <Link to="/" onClick={(e) => handleNavClick(e, '/')} className="flex items-center gap-3 min-w-0 flex-1">
             <div className="ed-wordmark"><span>{brandLetter}</span></div>
             <div className="ed-collapse-hide ed-brand-text" style={{ fontSize: 18 }}>
               <span className="ed-biz-name">{currentBusiness?.name ?? 'Negocio'}</span>
@@ -149,7 +162,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
               <Link
                 key={tab.id}
                 to={`/dashboard/${tab.id}`}
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={(e) => handleNavClick(e, `/dashboard/${tab.id}`)}
                 data-active={isActive}
                 className="ed-nav-item"
                 title={!sidebarOpen ? tab.label : undefined}
@@ -165,6 +178,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
         <div className="ed-collapse-hide border-t px-3 py-3" style={{ borderColor: 'var(--ed-hairline)' }}>
           <Link
             to="/dashboard/settings"
+            onClick={(e) => handleNavClick(e, '/dashboard/settings')}
             data-active={currentTab === 'settings'}
             className="ed-nav-item"
           >
@@ -219,7 +233,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
                 <path d="M3 12h18M3 6h18M3 18h18" strokeLinecap="round" />
               </svg>
             </button>
-            <Link to="/" className="flex items-center gap-2 min-w-0">
+            <Link to="/" onClick={(e) => handleNavClick(e, '/')} className="flex items-center gap-2 min-w-0">
               <div className="ed-wordmark" style={{ width: 28, height: 28, borderRadius: 9 }}>
                 <span style={{ fontSize: 12 }}>{brandLetter}</span>
               </div>

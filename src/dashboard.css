@@ -305,6 +305,12 @@ button.ed-card { cursor: pointer; }
 @media (min-width: 1024px) {
   .ed-fabs { left: calc(50% + var(--ed-sb-w, 288px) / 2); }
 }
+/* Horarios save button: same centering scheme (centered over the
+   content column, so it sits right of the raw viewport center). */
+.ed-hours-save { left: 50%; transform: translateX(-50%); }
+@media (min-width: 1024px) {
+  .ed-hours-save { left: calc(50% + var(--ed-sb-w, 288px) / 2); }
+}
 /* Room so the floating FABs never cover the last card at max scroll;
    gap content↔FAB equals the FAB's bottom offset (14px). */
 .ed-page-with-fabs { padding-bottom: 84px; }

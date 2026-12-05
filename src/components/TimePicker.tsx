@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { DropdownSelect } from '@/components/common/DropdownSelect';
 
 interface TimePickerProps {
   startTime: string;
@@ -119,6 +120,22 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
           aria-label="Editar horarios de franja"
         >
           <div className="relative w-full max-w-sm mx-4 bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-2xl shadow-2xl overflow-hidden">
+            {/* Close button — obvious red X (not everyone knows the
+                backdrop is clickable) */}
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              aria-label="Cerrar"
+              className="absolute top-2.5 right-2.5 z-10 w-8 h-8 flex items-center justify-center rounded-lg transition-colors"
+              style={{ color: '#BE123C' }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(190,18,60,0.10)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+
             {/* Top accent bar */}
             <div className="h-1 bg-gradient-to-r from-[var(--color-accent-600)] via-[var(--color-accent-500)] to-[var(--color-accent-400)]" />
 
@@ -157,30 +174,26 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
                     <label className="block text-[10px] font-bold uppercase tracking-widest text-[var(--ed-muted)] mb-1 text-center">
                       Hora
                     </label>
-                    <select
+                    <DropdownSelect
                       value={String(tempStartHour).padStart(2, '0')}
-                      onChange={(e) => setTempStartHour(parseInt(e.target.value))}
-                      className="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] appearance-none cursor-pointer"
-                    >
-                      {hours.map((h) => (
-                        <option key={h} value={h}>{h}</option>
-                      ))}
-                    </select>
+                      options={hours.map((h) => ({ value: h, label: h }))}
+                      onChange={(v) => setTempStartHour(parseInt(v))}
+                      ariaLabel="Hora de inicio"
+                      triggerClassName="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] flex items-center justify-between gap-1 cursor-pointer"
+                    />
                   </div>
                   <div className="w-px bg-[var(--ed-hairline)] self-stretch mt-3" />
                   <div className="flex-1">
                     <label className="block text-[10px] font-bold uppercase tracking-widest text-[var(--ed-muted)] mb-1 text-center">
                       Minuto
                     </label>
-                    <select
+                    <DropdownSelect
                       value={String(tempStartMinute).padStart(2, '0')}
-                      onChange={(e) => setTempStartMinute(parseInt(e.target.value))}
-                      className="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] appearance-none cursor-pointer"
-                    >
-                      {minutes.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
+                      options={minutes.map((m) => ({ value: m, label: m }))}
+                      onChange={(v) => setTempStartMinute(parseInt(v))}
+                      ariaLabel="Minuto de inicio"
+                      triggerClassName="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] flex items-center justify-between gap-1 cursor-pointer"
+                    />
                   </div>
                 </div>
               </div>
@@ -197,30 +210,26 @@ export function TimePicker({ startTime, endTime, onStartChange, onEndChange, onS
                     <label className="block text-[10px] font-bold uppercase tracking-widest text-[var(--ed-muted)] mb-1 text-center">
                       Hora
                     </label>
-                    <select
+                    <DropdownSelect
                       value={String(tempEndHour).padStart(2, '0')}
-                      onChange={(e) => setTempEndHour(parseInt(e.target.value))}
-                      className="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] appearance-none cursor-pointer"
-                    >
-                      {hours.map((h) => (
-                        <option key={h} value={h}>{h}</option>
-                      ))}
-                    </select>
+                      options={hours.map((h) => ({ value: h, label: h }))}
+                      onChange={(v) => setTempEndHour(parseInt(v))}
+                      ariaLabel="Hora de fin"
+                      triggerClassName="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] flex items-center justify-between gap-1 cursor-pointer"
+                    />
                   </div>
                   <div className="w-px bg-[var(--ed-hairline)] self-stretch mt-3" />
                   <div className="flex-1">
                     <label className="block text-[10px] font-bold uppercase tracking-widest text-[var(--ed-muted)] mb-1 text-center">
                       Minuto
                     </label>
-                    <select
+                    <DropdownSelect
                       value={String(tempEndMinute).padStart(2, '0')}
-                      onChange={(e) => setTempEndMinute(parseInt(e.target.value))}
-                      className="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-500)] appearance-none cursor-pointer"
-                    >
-                      {minutes.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
+                      options={minutes.map((m) => ({ value: m, label: m }))}
+                      onChange={(v) => setTempEndMinute(parseInt(v))}
+                      ariaLabel="Minuto de fin"
+                      triggerClassName="w-full h-11 px-3 text-sm font-semibold bg-[var(--ed-surface)] border border-[var(--ed-hairline)] rounded-xl text-[var(--ed-ink)] flex items-center justify-between gap-1 cursor-pointer"
+                    />
                   </div>
                 </div>
               </div>

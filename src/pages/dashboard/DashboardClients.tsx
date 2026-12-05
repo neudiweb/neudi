@@ -138,8 +138,6 @@ export function DashboardClients() {
   });
 
   const totalVisits = clients.reduce((sum, c) => sum + c.totalVisits, 0);
-  // Promedio only counts clients that actually have visits (no zero-visit rows).
-  const clientsWithVisits = clients.filter((c) => c.totalVisits > 0).length;
 
   return (
     <DashboardLayout currentTab="clients">
@@ -157,45 +155,9 @@ export function DashboardClients() {
                 </svg>
               </div>
               <div>
-                <p className="ed-kicker">CRM</p>
-                <h1 className="ed-display mt-1" style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', color: 'var(--ed-ink)' }}>Clientes</h1>
+                <h1 className="ed-display" style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', color: 'var(--ed-ink)' }}>Clientes</h1>
                 <p className="text-sm mt-0.5" style={{ color: 'var(--ed-muted)' }}>{clients.length} registrados · {totalVisits} visitas totales</p>
               </div>
-            </div>
-          </div>
-
-          {/* Stats row */}
-          <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-8 ed-fade-in-1">
-            <div className="ed-kpi">
-              <div className="ed-kpi-label">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-                Clientes
-              </div>
-              <p className="ed-kpi-num mt-2">{clients.length}</p>
-            </div>
-            <div className="ed-kpi">
-              <div className="ed-kpi-label">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-                </svg>
-                Visitas
-              </div>
-              <p className="ed-kpi-num mt-2">{totalVisits}</p>
-            </div>
-            <div className="ed-kpi">
-              <div className="ed-kpi-label">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M12 6v6l4 2" strokeLinecap="round" />
-                </svg>
-                Promedio
-              </div>
-              <p className="ed-kpi-num mt-2">{clientsWithVisits > 0 ? (totalVisits / clientsWithVisits).toFixed(1) : '0'}</p>
             </div>
           </div>
 
