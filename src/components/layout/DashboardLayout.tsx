@@ -136,6 +136,28 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
   const visibleTabs = tabs.filter(
     (tab) => tab.id !== 'economy' || role === 'OWNER' || role === 'ADMIN'
   );
+  // Equipo y Economía quedan al final de la lista (arriba de Configuración),
+  // separados del menú principal por una línea fina.
+  const MAIN_TAB_IDS = ['agenda', 'services', 'clients', 'hours'];
+  const mainTabs = visibleTabs.filter((tab) => MAIN_TAB_IDS.includes(tab.id));
+  const secondaryTabs = visibleTabs.filter((tab) => !MAIN_TAB_IDS.includes(tab.id));
+
+  const renderTab = (tab: (typeof tabs)[number]) => {
+    const isActive = currentTab === tab.id;
+    return (
+      <Link
+        key={tab.id}
+        to={`/dashboard/${tab.id}`}
+        onClick={(e) => handleNavClick(e, `/dashboard/${tab.id}`)}
+        data-active={isActive}
+        className="ed-nav-item"
+        title={!sidebarOpen ? tab.label : undefined}
+      >
+        <span className="ed-nav-icon">{tab.icon}</span>
+        <span className="ed-collapse-hide flex-1 truncate">{tab.label}</span>
+      </Link>
+    );
+  };
 
   return (
     <div className="min-h-screen flex" style={{ background: 'var(--ed-paper)' }}>
@@ -182,8 +204,10 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
           </Link>
         </div>
 
-        {/* Business switcher (own row, keeps the brand block uncrowded) */}
-        <div className="ed-collapse-hide px-3 pb-3 shrink-0" style={{ borderBottom: '1px solid var(--ed-hairline)' }}>
+        {/* Business switcher — solo en móvil (drawer del hamburguesa).
+            En desktop el switcher vive en la top bar, así el sidebar
+            queda despejado y sin duplicados. */}
+        <div className="ed-collapse-hide lg:hidden px-3 pt-4 pb-4 shrink-0" style={{ borderBottom: '1px solid var(--ed-hairline)' }}>
           <BusinessSwitcher fullWidth />
         </div>
 
@@ -192,22 +216,12 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
           <div className="ed-collapse-hide mb-2 px-3">
             <div className="ed-nav-label">Menú principal</div>
           </div>
-          {visibleTabs.map((tab) => {
-            const isActive = currentTab === tab.id;
-            return (
-              <Link
-                key={tab.id}
-                to={`/dashboard/${tab.id}`}
-                onClick={(e) => handleNavClick(e, `/dashboard/${tab.id}`)}
-                data-active={isActive}
-                className="ed-nav-item"
-                title={!sidebarOpen ? tab.label : undefined}
-              >
-                <span className="ed-nav-icon">{tab.icon}</span>
-                <span className="ed-collapse-hide flex-1 truncate">{tab.label}</span>
-              </Link>
-            );
-          })}
+          {mainTabs.map(renderTab)}
+          {secondaryTabs.length > 0 && (
+            <div className="pt-3 mt-3" style={{ borderTop: '1px solid var(--ed-hairline)' }}>
+              {secondaryTabs.map(renderTab)}
+            </div>
+          )}
         </nav>
 
         {/* Settings */}
@@ -233,22 +247,6 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
               <p className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>{user?.businessName}</p>
               <p className="text-xs truncate" style={{ color: 'var(--ed-muted)' }}>{user?.email}</p>
             </div>
-            <Link
-              to="/onboarding"
-              onClick={(e) => handleNavClick(e, '/onboarding')}
-              className="ed-collapse-hide flex items-center justify-center w-8 h-8 rounded-lg transition-colors shrink-0"
-              style={{ background: 'var(--ed-surface)', color: 'var(--ed-muted)', border: '1px solid var(--ed-hairline)' }}
-              aria-label="Crear mi negocio"
-              title="Crear mi negocio"
-              onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-accent-ink, var(--ed-ink))'; e.currentTarget.style.background = 'var(--ed-accent-tint, var(--ed-surface-hover))'; e.currentTarget.style.borderColor = 'var(--color-accent-fill, var(--ed-hairline))'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ed-muted)'; e.currentTarget.style.background = 'var(--ed-surface)'; e.currentTarget.style.borderColor = 'var(--ed-hairline)'; }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 9l1.5-5h15L21 9" />
-                <path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9" />
-                <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
-              </svg>
-            </Link>
             <button
               onClick={async () => { await logout(); }}
               className="ed-collapse-hide flex items-center justify-center w-8 h-8 rounded-lg transition-colors shrink-0"

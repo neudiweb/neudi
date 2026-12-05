@@ -47,6 +47,56 @@ function RoleBadge({ role }: { role: BusinessRole }) {
   );
 }
 
+/**
+ * Controles de gestión de miembro (cambio de rol + quitar), solo para el
+ * OWNER. Se renderiza dos veces: a la derecha de la fila desde `sm`, y en
+ * una fila propia abajo en móvil, para no apretar nada a 360px.
+ */
+function MemberActions({
+  member,
+  onRoleChange,
+  onRemove,
+  className,
+}: {
+  member: TeamMember;
+  onRoleChange: (member: TeamMember, newRole: 'ADMIN' | 'STAFF') => void;
+  onRemove: (member: TeamMember) => void;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <select
+        value={member.role === 'OWNER' ? 'ADMIN' : member.role}
+        onChange={(e) => onRoleChange(member, e.target.value as 'ADMIN' | 'STAFF')}
+        className="flex-1 sm:flex-none min-w-0 text-xs font-medium rounded-xl px-2.5 py-2 cursor-pointer transition-colors"
+        style={{
+          background: 'var(--ed-surface-hover)',
+          border: '1px solid var(--ed-hairline)',
+          color: 'var(--ed-ink-soft)',
+        }}
+        aria-label={`Cambiar rol de ${member.full_name}`}
+      >
+        <option value="ADMIN">Administrador</option>
+        <option value="STAFF">Empleado</option>
+      </select>
+      <button
+        type="button"
+        onClick={() => onRemove(member)}
+        className="flex items-center justify-center w-9 h-9 rounded-xl transition-colors shrink-0"
+        style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-muted)' }}
+        aria-label={`Quitar a ${member.full_name} del negocio`}
+        title="Quitar del negocio"
+        onMouseEnter={(e) => { e.currentTarget.style.color = '#BE123C'; e.currentTarget.style.background = 'rgba(244,63,94,0.10)'; e.currentTarget.style.borderColor = 'rgba(244,63,94,0.32)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ed-muted)'; e.currentTarget.style.background = 'var(--ed-surface-hover)'; e.currentTarget.style.borderColor = 'var(--ed-hairline)'; }}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export function DashboardTeam() {
   const { user, businessId, role } = useAuth();
   const isOwner = role === 'OWNER';
@@ -189,59 +239,50 @@ export function DashboardTeam() {
               return (
                 <div
                   key={member.user_id}
-                  className="flex items-center gap-4 px-4 sm:px-5 py-4"
+                  className="px-4 sm:px-5 py-4"
                   style={{ borderTop: idx === 0 ? 'none' : '1px solid var(--ed-hairline)' }}
                 >
-                  <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${getAvatarGradient(member.full_name)} flex items-center justify-center text-white text-sm font-bold shrink-0`}>
-                    {initials}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>
-                        {member.full_name}
-                        {isSelf && (
-                          <span className="ml-1.5 text-[11px] font-medium" style={{ color: 'var(--ed-muted)' }}>(vos)</span>
-                        )}
-                      </p>
-                      <RoleBadge role={member.role} />
+                  <div className="flex items-center gap-3 sm:gap-4">
+                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br ${getAvatarGradient(member.full_name)} flex items-center justify-center text-white text-sm font-bold shrink-0`}>
+                      {initials}
                     </div>
-                    <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ed-muted)' }}>
-                      {member.email} · Miembro desde {formatDate(member.created_at)}
-                    </p>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>
+                          {member.full_name}
+                          {isSelf && (
+                            <span className="ml-1.5 text-[11px] font-medium" style={{ color: 'var(--ed-muted)' }}>(vos)</span>
+                          )}
+                        </p>
+                        <RoleBadge role={member.role} />
+                      </div>
+                      <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ed-muted)' }}>
+                        {member.email}
+                      </p>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--ed-muted)' }}>
+                        Miembro desde {formatDate(member.created_at)}
+                      </p>
+                    </div>
+
+                    {/* Owner-only actions — a la derecha desde `sm` en adelante */}
+                    {isOwner && !isSelf && (
+                      <MemberActions
+                        member={member}
+                        onRoleChange={handleRoleChange}
+                        onRemove={setMemberToRemove}
+                        className="hidden sm:flex items-center gap-2 shrink-0"
+                      />
+                    )}
                   </div>
 
-                  {/* Owner-only actions */}
+                  {/* En móvil los controles van en su propia fila para no apretar */}
                   {isOwner && !isSelf && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <select
-                        value={member.role === 'OWNER' ? 'ADMIN' : member.role}
-                        onChange={(e) => void handleRoleChange(member, e.target.value as 'ADMIN' | 'STAFF')}
-                        className="text-xs font-medium rounded-xl px-2.5 py-2 cursor-pointer transition-colors"
-                        style={{
-                          background: 'var(--ed-surface-hover)',
-                          border: '1px solid var(--ed-hairline)',
-                          color: 'var(--ed-ink-soft)',
-                        }}
-                        aria-label={`Cambiar rol de ${member.full_name}`}
-                      >
-                        <option value="ADMIN">Administrador</option>
-                        <option value="STAFF">Empleado</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => setMemberToRemove(member)}
-                        className="flex items-center justify-center w-9 h-9 rounded-xl transition-colors"
-                        style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-muted)' }}
-                        aria-label={`Quitar a ${member.full_name} del negocio`}
-                        title="Quitar del negocio"
-                        onMouseEnter={(e) => { e.currentTarget.style.color = '#BE123C'; e.currentTarget.style.background = 'rgba(244,63,94,0.10)'; e.currentTarget.style.borderColor = 'rgba(244,63,94,0.32)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ed-muted)'; e.currentTarget.style.background = 'var(--ed-surface-hover)'; e.currentTarget.style.borderColor = 'var(--ed-hairline)'; }}
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                          <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" />
-                        </svg>
-                      </button>
-                    </div>
+                    <MemberActions
+                      member={member}
+                      onRoleChange={handleRoleChange}
+                      onRemove={setMemberToRemove}
+                      className="flex sm:hidden items-center gap-2 mt-3"
+                    />
                   )}
                 </div>
               );

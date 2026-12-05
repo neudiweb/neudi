@@ -75,7 +75,9 @@ const DEFAULT_RANGE: TimeRangeState = {
 };
 
 export function DashboardHours() {
-  const { businessSlug } = useAuth();
+  const { businessSlug, role } = useAuth();
+  // Los empleados (STAFF) pueden ver los horarios pero no modificarlos.
+  const canEdit = role === 'OWNER' || role === 'ADMIN';
   const { businessId } = useBusiness(businessSlug);
   const [dayHours, setDayHours] = React.useState<Map<number, DayHoursState>>(new Map());
   const dayHoursRef = React.useRef<Map<number, DayHoursState>>(new Map());
@@ -151,6 +153,7 @@ export function DashboardHours() {
   }, [businessId, fetchHours]);
 
   const toggleDay = (jsDay: number) => {
+    if (!canEdit) return;
     setDirty(true);
     setDayHours((prev) => {
       const next = new Map(prev);
@@ -174,6 +177,7 @@ export function DashboardHours() {
   const isDayOpen = (jsDay: number) => dayHours.has(jsDay);
 
   const addRange = (jsDay: number) => {
+    if (!canEdit) return;
     setDirty(true);
     setDayHours((prev) => {
       const next = new Map(prev);
@@ -194,6 +198,7 @@ export function DashboardHours() {
   };
 
   const removeRange = (jsDay: number, rangeIndex: number) => {
+    if (!canEdit) return;
     setDirty(true);
     setDayHours((prev) => {
       const next = new Map(prev);
@@ -212,6 +217,7 @@ export function DashboardHours() {
   };
 
   const updateRange = (jsDay: number, rangeIndex: number, field: 'startTime' | 'endTime', value: string) => {
+    if (!canEdit) return;
     setDirty(true);
     const normalizedValue = normalizeTime(value);
 
@@ -239,6 +245,7 @@ export function DashboardHours() {
   };
 
   const toggleRange = (jsDay: number, rangeIndex: number) => {
+    if (!canEdit) return;
     setDirty(true);
     setDayHours((prev) => {
       const next = new Map(prev);
@@ -337,7 +344,7 @@ export function DashboardHours() {
   }, []);
 
   const handleSave = async () => {
-    if (!businessId) return;
+    if (!businessId || !canEdit) return;
 
     setSaving(true);
     setSaveError(null);
@@ -357,7 +364,7 @@ export function DashboardHours() {
   };
 
   const handleAutoSave = React.useCallback(async (newStartTime: string, newEndTime: string, editJsDay: number, editRangeIndex: number) => {
-    if (!businessId || saving) return;
+    if (!businessId || saving || !canEdit) return;
 
     setSaving(true);
     setSaveError(null);
@@ -422,6 +429,19 @@ export function DashboardHours() {
           </div>
 
           <HolidaysNotice />
+
+          {!canEdit && (
+            <div
+              className="flex items-center gap-2.5 rounded-2xl px-4 py-3 mb-6 text-sm"
+              style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-ink-soft)' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              Estás en modo solo lectura: solo el propietario o un administrador pueden modificar los horarios.
+            </div>
+          )}
 
           {/* Days grid */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -491,8 +511,10 @@ export function DashboardHours() {
                       {/* Day toggle */}
                       <button
                         onClick={() => toggleDay(jsDay)}
+                        disabled={!canEdit}
                         data-on={isOpen}
                         className="ed-switch"
+                        style={canEdit ? undefined : { opacity: 0.45, cursor: 'not-allowed' }}
                         aria-label={isOpen ? 'Cerrar día' : 'Abrir día'}
                         role="switch"
                         aria-checked={isOpen}
@@ -517,8 +539,9 @@ export function DashboardHours() {
                             <div className="flex items-center justify-between px-2.5 pt-2 pb-0.5">
                               <button
                                 onClick={() => toggleRange(jsDay, rangeIndex)}
+                                disabled={!canEdit}
                                 className="flex items-center gap-2 px-2 py-1 rounded-lg transition-all duration-200"
-                                style={{ color: range.isActive ? 'var(--ed-ink)' : 'var(--ed-muted)' }}
+                                style={{ color: range.isActive ? 'var(--ed-ink)' : 'var(--ed-muted)', opacity: canEdit ? 1 : 0.45, cursor: canEdit ? 'pointer' : 'not-allowed' }}
                                 aria-label={range.isActive ? 'Desactivar franja' : 'Activar franja'}
                                 title={range.isActive ? 'Franja activa' : 'Franja desactivada'}
                               >
@@ -536,7 +559,7 @@ export function DashboardHours() {
                                   )}
                                 </div>
                               </button>
-                              {dayData.ranges.length > 1 && (
+                              {canEdit && dayData.ranges.length > 1 && (
                                 <button
                                   onClick={() => removeRange(jsDay, rangeIndex)}
                                   className="w-6 h-6 rounded-lg flex items-center justify-center transition-all duration-200"
@@ -560,7 +583,7 @@ export function DashboardHours() {
                               </label>
                               <CapacitySelect
                                 value={range.maxAppointments}
-                                disabled={!range.isActive}
+                                disabled={!canEdit || !range.isActive}
                                 onChange={(n) => {
                                   setDirty(true);
                                   setDayHours((prev) => {
@@ -598,14 +621,14 @@ export function DashboardHours() {
                                 onSave={handleAutoSave}
                                 jsDay={jsDay}
                                 rangeIndex={rangeIndex}
-                                disabled={!range.isActive}
+                                disabled={!canEdit || !range.isActive}
                               />
                             </div>
                           </div>
                         ))}
 
-                        {/* Add range button */}
-                        {dayData.ranges.length < 4 ? (
+                        {/* Add range button (solo lectura: oculto) */}
+                        {canEdit && (dayData.ranges.length < 4 ? (
                           <button
                             onClick={() => addRange(jsDay)}
                             className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200"
@@ -629,7 +652,7 @@ export function DashboardHours() {
                             </svg>
                             Máximo 4 franjas alcanzado
                           </div>
-                        )}
+                        ))}
 
                         {/* Validation errors */}
                         {hasErrors && (
@@ -675,7 +698,9 @@ export function DashboardHours() {
           </div>
         )}
 
-        {/* Save button - floating, centered over the content column */}
+        {/* Save button - floating, centered over the content column
+            (oculto para empleados: la vista es de solo lectura) */}
+        {canEdit && (
         <div className="ed-hours-save fixed bottom-6 z-40">
           <button
             onClick={handleSave}
@@ -689,6 +714,7 @@ export function DashboardHours() {
             {saving ? 'Guardando...' : 'Guardar cambios'}
           </button>
         </div>
+        )}
 
         {saveError && <ErrorModal message={saveError} onClose={() => setSaveError(null)} />}
 
