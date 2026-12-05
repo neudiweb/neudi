@@ -5,6 +5,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { BusinessSwitcher } from '@/components/dashboard/BusinessSwitcher';
 import { guardedNavigate } from '@/lib/navGuard';
 import { syncPushIfEnabled } from '@/lib/push';
+import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -98,6 +99,43 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const asideRef = React.useRef<HTMLElement>(null);
 
+  // Con el drawer abierto, el gesto de "back" del sistema (botón Android /
+  // swipe desde el borde en iOS) lo cierra en vez de navegar a otra URL.
+  useModalBackGesture(mobileMenuOpen, () => setMobileMenuOpen(false));
+
+  // Swipe horizontal hacia la izquierda sobre el drawer para cerrarlo.
+  const [drawerDx, setDrawerDx] = React.useState(0);
+  const [drawerDragging, setDrawerDragging] = React.useState(false);
+  const drawerTouchX = React.useRef<number | null>(null);
+  const drawerTouchY = React.useRef<number | null>(null);
+
+  const onDrawerTouchStart = (e: React.TouchEvent) => {
+    if (!mobileMenuOpen) return;
+    drawerTouchX.current = e.touches[0].clientX;
+    drawerTouchY.current = e.touches[0].clientY;
+  };
+
+  const onDrawerTouchMove = (e: React.TouchEvent) => {
+    if (drawerTouchX.current === null || drawerTouchY.current === null || !mobileMenuOpen) return;
+    const dx = e.touches[0].clientX - drawerTouchX.current;
+    const dy = e.touches[0].clientY - drawerTouchY.current;
+    // Solo swipes horizontales hacia la izquierda (cerrar el drawer).
+    if (dx < -8 && Math.abs(dx) > Math.abs(dy)) {
+      setDrawerDragging(true);
+      setDrawerDx(Math.max(dx, -288));
+    }
+  };
+
+  const onDrawerTouchEnd = () => {
+    if (drawerTouchX.current === null) return;
+    const closed = drawerDx < -70;
+    drawerTouchX.current = null;
+    drawerTouchY.current = null;
+    setDrawerDragging(false);
+    setDrawerDx(0);
+    if (closed) setMobileMenuOpen(false);
+  };
+
   // Sidebar links go through the nav guard so pages with unsaved changes
   // can intercept and confirm. Modifier-clicks keep their default behavior.
   const handleNavClick = (e: React.MouseEvent, to: string) => {
@@ -173,6 +211,15 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
       <aside
         ref={asideRef}
         data-collapsed={sidebarOpen ? undefined : 'true'}
+        onTouchStart={onDrawerTouchStart}
+        onTouchMove={onDrawerTouchMove}
+        onTouchEnd={onDrawerTouchEnd}
+        onTouchCancel={onDrawerTouchEnd}
+        style={
+          mobileMenuOpen && drawerDragging
+            ? { transform: `translateX(${drawerDx}px)`, transition: 'none' }
+            : undefined
+        }
         className={`fixed lg:sticky top-0 left-0 h-screen z-50 flex flex-col ed-sidebar transition-all duration-300 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
