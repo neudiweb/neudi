@@ -27,7 +27,9 @@ const serviceIcon = (
 );
 
 export function DashboardServices() {
-  const { businessSlug } = useAuth();
+  const { businessSlug, role } = useAuth();
+  // Los empleados (STAFF) pueden ver los servicios pero no modificarlos.
+  const canEdit = role === 'OWNER' || role === 'ADMIN';
   const { businessId } = useBusiness(businessSlug);
   const [services, setServices] = React.useState<ServiceItem[]>([]);
   const [showForm, setShowForm] = React.useState(false);
@@ -103,7 +105,7 @@ export function DashboardServices() {
   };
 
   const toggleService = async (id: string, currentActive: boolean) => {
-    if (!businessId) return;
+    if (!businessId || !canEdit) return;
     try {
       const { error } = await ((supabase as any).from('services').update({ is_active: !currentActive }).eq('id', id));
       if (error) {
@@ -135,6 +137,7 @@ export function DashboardServices() {
   useModalBackGesture(searchOpen, () => setSearchOpen(false));
 
   const openEdit = (service: ServiceItem) => {
+    if (!canEdit) return;
     setEditingId(service.id);
     setFormName(service.name);
     setFormDescription(service.description);
@@ -144,6 +147,7 @@ export function DashboardServices() {
   };
 
   const openNew = () => {
+    if (!canEdit) return;
     resetForm();
     setShowForm(true);
   };
@@ -151,7 +155,7 @@ export function DashboardServices() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!businessId || !formName.trim()) return;
+    if (!businessId || !canEdit || !formName.trim()) return;
 
     const duration = formDuration.trim() === '' ? NaN : Number(formDuration);
     if (!Number.isFinite(duration) || !Number.isInteger(duration) || duration < 1) {
@@ -201,11 +205,12 @@ export function DashboardServices() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!canEdit) return;
     setDeleteConfirmId(id);
   };
 
   const confirmDelete = async () => {
-    if (!deleteConfirmId) return;
+    if (!deleteConfirmId || !canEdit) return;
     try {
       const { error: deleteError } = await ((supabase as any).from('services').update({ is_deleted: true }).eq('id', deleteConfirmId));
       if (deleteError) {
@@ -320,7 +325,7 @@ export function DashboardServices() {
               )}
             </div>
           </div>
-          <Toggle service={service} />
+          {canEdit && <Toggle service={service} />}
         </div>
 
         {service.description && (
@@ -348,6 +353,7 @@ export function DashboardServices() {
           </div>
         </div>
 
+        {canEdit && (
         <div
           className="flex items-center gap-2 pt-4"
           style={{ borderTop: '1px solid var(--ed-hairline)' }}
@@ -375,6 +381,7 @@ export function DashboardServices() {
             className="inline-flex items-center justify-center w-11 h-11 rounded-xl transition-transform active:scale-95"
           />
         </div>
+        )}
       </div>
     </div>
   );
@@ -428,6 +435,7 @@ export function DashboardServices() {
               </div>
             </div>
 
+            {canEdit && (
             <div className="flex items-center gap-2">
               <Toggle service={service} />
               <div className="flex items-center gap-1">
@@ -435,6 +443,7 @@ export function DashboardServices() {
                 <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
               </div>
             </div>
+            )}
           </div>
         </div>
 
@@ -482,12 +491,14 @@ export function DashboardServices() {
             </div>
           </div>
 
-          <Toggle service={service} />
+          {canEdit && <Toggle service={service} />}
 
+          {canEdit && (
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
             <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
           </div>
+          )}
         </div>
       </div>
     </div>
@@ -517,18 +528,34 @@ export function DashboardServices() {
                 <p className="text-sm mt-0.5" style={{ color: 'var(--ed-muted)' }}>Organizá y gestioná todos los servicios de tu negocio</p>
               </div>
             </div>
-            <button onClick={openNew} className="ed-cta">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-              </svg>
-              Nuevo servicio
-            </button>
+            {canEdit && (
+              <button onClick={openNew} className="ed-cta">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+                </svg>
+                Nuevo servicio
+              </button>
+            )}
           </div>
 
-          {/* Toolbar: Search + View Toggle */}
+          {!canEdit && (
+            <div
+              className="flex items-center gap-2.5 rounded-2xl px-4 py-3 mb-6 text-sm ed-fade-in"
+              style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-ink-soft)' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              Estás en modo solo lectura: solo el propietario o un administrador pueden modificar los servicios.
+            </div>
+          )}
+
+          {/* Toolbar: Search + View Toggle — una sola fila también en móvil
+              (buscador a la izquierda, selector a la derecha, sin "Vista:") */}
           {services.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
-              <div className="relative flex-1">
+            <div className="flex items-center gap-2 sm:gap-3 mb-5">
+              <div className="relative flex-1 min-w-0">
                 <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{ color: 'var(--ed-muted)' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <circle cx="11" cy="11" r="8" />
                   <path d="M21 21l-4.35-4.35" />
@@ -555,7 +582,7 @@ export function DashboardServices() {
                 )}
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
-                <span className="text-xs font-semibold" style={{ color: 'var(--ed-muted)' }}>Vista:</span>
+                <span className="hidden sm:inline text-xs font-semibold" style={{ color: 'var(--ed-muted)' }}>Vista:</span>
                 <div className="flex items-center rounded-xl p-1" style={{ border: '1px solid var(--ed-hairline)', background: 'var(--ed-surface)' }}>
                   <button
                     onClick={() => setViewMode('grid')}
@@ -595,7 +622,7 @@ export function DashboardServices() {
 
           {/* Floating actions — appear once the header/toolbar scroll out of view */}
           <FloatingActionButtons
-            onAdd={openNew}
+            onAdd={canEdit ? openNew : undefined}
             onSearch={() => setSearchOpen(true)}
             showSearch={services.length > 0}
             addLabel="Agregar nuevo servicio"
@@ -619,12 +646,14 @@ export function DashboardServices() {
               </div>
               <p className="ed-display text-xl" style={{ color: 'var(--ed-ink)' }}>Sin servicios</p>
               <p className="text-sm max-w-sm leading-relaxed" style={{ color: 'var(--ed-muted)' }}>Agregá tu primer servicio para empezar a recibir turnos y organizar tu agenda.</p>
-              <button onClick={openNew} className="ed-cta mt-2">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-                </svg>
-                Agregar servicio
-              </button>
+              {canEdit && (
+                <button onClick={openNew} className="ed-cta mt-2">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+                  </svg>
+                  Agregar servicio
+                </button>
+              )}
             </div>
           ) : filteredServices.length === 0 ? (
             <div className="ed-empty" style={{ borderRadius: '1rem', border: '1px solid var(--ed-hairline)' }}>

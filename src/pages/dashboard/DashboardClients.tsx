@@ -45,7 +45,9 @@ function getVisitBadge(completedVisits: number) {
 }
 
 export function DashboardClients() {
-  const { businessSlug } = useAuth();
+  const { businessSlug, role } = useAuth();
+  // Los empleados (STAFF) solo pueden buscar clientes, no borrarlos.
+  const canDelete = role === 'OWNER' || role === 'ADMIN';
   const { businessId } = useBusiness(businessSlug);
   const [clients, setClients] = React.useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -144,7 +146,7 @@ export function DashboardClients() {
 
   // Archiva al cliente (soft delete). Si vuelve a agendar, la BD lo reactiva solo.
   const handleDeleteClient = async () => {
-    if (!clientToDelete || !businessId) return;
+    if (!clientToDelete || !businessId || !canDelete) return;
     const { error } = await ((supabase as any)
       .from('customers')
       .update({ archived_at: new Date().toISOString() })
@@ -165,6 +167,20 @@ export function DashboardClients() {
     const q = searchQuery.toLowerCase();
     return c.name.toLowerCase().includes(q) || c.phone.includes(q) || (c.email && c.email.toLowerCase().includes(q));
   });
+
+  // Lista móvil agrupada por inicial (estilo agenda de contactos):
+  // cada grupo lleva su propia letra de encabezado en vez del avatar.
+  const letterGroups = React.useMemo(() => {
+    const sorted = [...filtered].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const groups = new Map<string, Client[]>();
+    for (const c of sorted) {
+      const letter = (c.name.trim().charAt(0) || '#').toUpperCase();
+      const arr = groups.get(letter);
+      if (arr) arr.push(c);
+      else groups.set(letter, [c]);
+    }
+    return Array.from(groups.entries());
+  }, [filtered]);
 
   const totalVisits = clients.reduce((sum, c) => sum + c.totalVisits, 0);
 
@@ -219,6 +235,19 @@ export function DashboardClients() {
             )}
           </div>
 
+          {!canDelete && (
+            <div
+              className="flex items-center gap-2.5 rounded-2xl px-4 py-3 mb-6 text-sm ed-fade-in-2"
+              style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-ink-soft)' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              Podés buscar clientes, pero solo el propietario o un administrador pueden borrarlos.
+            </div>
+          )}
+
           {/* Floating search — appears once the header/stats/toolbar scroll out of view */}
           <FloatingActionButtons
             onSearch={() => setSearchOpen(true)}
@@ -252,7 +281,7 @@ export function DashboardClients() {
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="hidden sm:block space-y-3">
               {filtered.map((client) => {
                 const badge = getVisitBadge(client.completedVisits);
                 const gradient = getAvatarGradient(client.name);
@@ -294,18 +323,20 @@ export function DashboardClients() {
                       </div>
                     </div>
 
-                    {/* Borrar (archivar) cliente */}
-                    <button
-                      type="button"
-                      onClick={() => { setDeleteError(null); setClientToDelete(client); }}
-                      className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 text-[var(--ed-muted)] hover:text-red-600"
-                      aria-label={`Borrar cliente ${client.name}`}
-                      title="Borrar cliente"
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
-                      </svg>
-                    </button>
+                    {/* Borrar (archivar) cliente — solo OWNER y ADMIN */}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => { setDeleteError(null); setClientToDelete(client); }}
+                        className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 text-[var(--ed-muted)] hover:text-red-600"
+                        aria-label={`Borrar cliente ${client.name}`}
+                        title="Borrar cliente"
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    )}
 
                     {/* Stats & Last visit - Desktop */}
                     <div className="hidden md:flex items-center gap-5">
@@ -332,6 +363,83 @@ export function DashboardClients() {
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Móvil: lista compacta agrupada por inicial (estilo contactos) —
+              letra de encabezado por grupo, teléfono completo y basura
+              "en cascada" abajo. El desktop conserva su lista original. */}
+          {!loading && filtered.length > 0 && (
+            <div className="sm:hidden flex flex-col gap-3">
+              {letterGroups.map(([letter, group]) => (
+                <section key={letter}>
+                  {/* Encabezado de letra */}
+                  <div className="flex items-center gap-2.5 pt-1 pb-1.5">
+                    <span className="text-sm font-bold leading-none" style={{ color: 'var(--color-accent-600, var(--ed-ink))', fontFamily: 'var(--ed-font-display)' }}>
+                      {letter}
+                    </span>
+                    <div className="flex-1 h-px" style={{ background: 'var(--ed-hairline)' }} />
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    {group.map((client) => {
+                      const badge = getVisitBadge(client.completedVisits);
+                      return (
+                        <div
+                          key={client.id}
+                          className="rounded-2xl overflow-hidden"
+                          style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', boxShadow: 'var(--ed-shadow-sm)' }}
+                        >
+                          <div className="px-4 pt-2.5 pb-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="text-sm font-semibold tracking-tight truncate" style={{ color: 'var(--ed-ink)' }}>
+                                {client.name}
+                              </h3>
+                              <span className={`ed-badge ed-badge--${badge.variant} shrink-0`}>
+                                {badge.label}
+                              </span>
+                            </div>
+                            {client.phone && (
+                              <p className="text-sm mt-0.5 leading-snug" style={{ color: 'var(--ed-muted)', wordBreak: 'break-word' }}>
+                                {client.phone}
+                              </p>
+                            )}
+                            {client.email && (
+                              <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--ed-muted)' }}>
+                                {client.email}
+                              </p>
+                            )}
+                            {!client.phone && !client.email && (
+                              <p className="text-xs mt-0.5" style={{ color: 'var(--ed-muted)' }}>Sin contacto</p>
+                            )}
+                          </div>
+
+                          {/* Basura en cascada abajo (solo OWNER y ADMIN) */}
+                          {canDelete && (
+                            <div
+                              className="flex justify-end px-2 py-1"
+                              style={{ borderTop: '1px solid var(--ed-hairline-soft)' }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => { setDeleteError(null); setClientToDelete(client); }}
+                                className="w-11 h-11 flex items-center justify-center rounded-xl transition-colors hover:bg-red-50 dark:hover:bg-red-950/40"
+                                style={{ color: 'var(--ed-muted)' }}
+                                aria-label={`Borrar cliente ${client.name}`}
+                                title="Borrar cliente"
+                              >
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
+                                </svg>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
         </div>
