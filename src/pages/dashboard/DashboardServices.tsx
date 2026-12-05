@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { Toast } from '@/components/ui/Toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
 import { formatPrice } from '@/utils/dateTime';
 
 interface ServiceItem {
@@ -42,6 +43,7 @@ export function DashboardServices() {
   const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [searchOpen, setSearchOpen] = React.useState(false);
+  const [helpOpen, setHelpOpen] = React.useState(false);
 
   const [formName, setFormName] = React.useState('');
   const [formDescription, setFormDescription] = React.useState('');
@@ -524,7 +526,10 @@ export function DashboardServices() {
               </div>
               <div>
                 <p className="ed-kicker">Catálogo</p>
-                <h1 className="ed-display mt-1" style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', color: 'var(--ed-ink)' }}>Servicios</h1>
+                <div className="flex items-center gap-2 mt-1">
+                  <h1 className="ed-display" style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', color: 'var(--ed-ink)' }}>Servicios</h1>
+                  <HelpButton label="Cómo funcionan los servicios" onClick={() => setHelpOpen(true)} />
+                </div>
                 <p className="text-sm mt-0.5" style={{ color: 'var(--ed-muted)' }}>Organizá y gestioná todos los servicios de tu negocio</p>
               </div>
             </div>
@@ -821,6 +826,52 @@ export function DashboardServices() {
             onConfirm={confirmDelete}
             onCancel={() => setDeleteConfirmId(null)}
           />
+        )}
+
+        {/* Ayuda: qué hace cada campo y control de la página */}
+        {helpOpen && (
+          <HelpModal title="Cómo funcionan los servicios" onClose={() => setHelpOpen(false)} wide>
+            <ul className="space-y-3">
+              <HelpItem term="Nombre">
+                Cómo se llama el servicio cuando tus clientes lo reservan
+                online (por ejemplo, «Corte de cabello clásico»).
+              </HelpItem>
+              <HelpItem term="Descripción">
+                Detalle opcional que se muestra en la tarjeta del servicio.
+              </HelpItem>
+              <HelpItem term="Duración">
+                Cuántos minutos dura la atención. Es lo que define los
+                bloques de tiempo que la agenda ofrece a los clientes.
+              </HelpItem>
+              <HelpItem term="Precio">
+                Lo que se cobra por el servicio, en pesos.
+              </HelpItem>
+              <HelpItem term="Interruptor">
+                Activa o desactiva el servicio. Si está desactivado no se
+                ofrece para nuevos turnos, pero los turnos ya agendados se
+                conservan.
+              </HelpItem>
+              <HelpItem term="Editar / Eliminar">
+                Editar cambia los datos del servicio. Eliminar lo saca del
+                catálogo para nuevos turnos; los turnos existentes conservan
+                el nombre y precio con los que fueron agendados.
+              </HelpItem>
+              <HelpItem term="Buscar y vista">
+                El buscador filtra por nombre o descripción, y los botones de
+                la derecha cambian entre vista cuadrícula y lista.
+              </HelpItem>
+              <HelpItem term="Empleados">
+                Los empleados ven los servicios en modo solo lectura: solo el
+                propietario o un administrador pueden crear, editar o
+                eliminar.
+              </HelpItem>
+            </ul>
+            <HelpShot
+              src="servicios-formulario.jpg"
+              alt="Formulario de nuevo servicio con campos de nombre, descripción, duración y precio"
+              caption="Así se carga un servicio: nombre, descripción opcional, duración en minutos y precio."
+            />
+          </HelpModal>
         )}
       </div>
     </DashboardLayout>

@@ -19,6 +19,7 @@ import { AppointmentModal } from './AppointmentModal';
 import { FloatingActionBar } from './FloatingActionBar';
 import { RescheduleModal } from '@/components/dashboard/RescheduleModal';
 import { AddAppointmentModal } from '@/components/dashboard/AddAppointmentModal';
+import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
 import {
   VariantToggle,
   DayWeekSelector,
@@ -77,6 +78,7 @@ export function AgendaPage() {
   const [showSuccess, setShowSuccess] = React.useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = React.useState(false);
   const [showPast, setShowPast] = React.useState(true);
+  const [helpOpen, setHelpOpen] = React.useState(false);
 
   const setVariant = React.useCallback((v: Variant) => {
     setVariantState(v);
@@ -257,12 +259,15 @@ export function AgendaPage() {
           {/* Page header: Agenda left, holidays right, controls right */}
           <div className="ap-pageheader">
             <div className="ap-pageheader-top">
-              <h1
-                className="ap-display"
-                style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', color: 'var(--ap-ink)' }}
-              >
-                Agenda
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1
+                  className="ap-display"
+                  style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', color: 'var(--ap-ink)' }}
+                >
+                  Agenda
+                </h1>
+                <HelpButton label="Cómo usar la agenda" onClick={() => setHelpOpen(true)} />
+              </div>
               <HolidaysStrip />
             </div>
 
@@ -372,6 +377,47 @@ export function AgendaPage() {
             setAddSlotError(null);
           }}
         />
+      )}
+
+      {/* Ayuda: qué hace cada vista y control de la agenda */}
+      {helpOpen && (
+        <HelpModal title="Cómo usar la agenda" onClose={() => setHelpOpen(false)} wide>
+          <ul className="space-y-3">
+            <HelpItem term="Vistas">
+              Timeline muestra el día en forma de lista; Calendario, el mes
+              con la cantidad de turnos por día; Tablero (solo escritorio),
+              los turnos en columnas por estado; y Semanal, una grilla con
+              toda la semana.
+            </HelpItem>
+            <HelpItem term="Día / semana">
+              Las flechas mueven el día seleccionado y tocando una fecha del
+              selector o del calendario saltás directo a ese día.
+            </HelpItem>
+            <HelpItem term="Agregar turno">
+              Crea un turno a mano: elegís cliente, servicio, día y horario.
+              Sirve para reservas que llegan por WhatsApp o teléfono.
+            </HelpItem>
+            <HelpItem term="Tocar un turno">
+              Abre el detalle con las acciones: confirmar, reprogramar,
+              cancelar, marcar como completado o como no asistió, y enviar un
+              WhatsApp al cliente.
+            </HelpItem>
+            <HelpItem term="Filtros y búsqueda">
+              Filtrá los turnos por estado, buscá por nombre de cliente o de
+              servicio, y ocultá los turnos pasados para enfocarte en los
+              próximos.
+            </HelpItem>
+            <HelpItem term="Quién puede usarla">
+              Toda la agenda es para todo el equipo: propietarios,
+              administradores y empleados pueden crear y gestionar turnos.
+            </HelpItem>
+          </ul>
+          <HelpShot
+            src="agenda-vistas.jpg"
+            alt="Encabezado de la agenda con el selector de vistas Timeline, Calendario, Tablero y Semanal, y el botón Agregar turno"
+            caption="Acá se elige la vista (Timeline, Calendario, Tablero o Semanal) y desde «Agregar turno» se crean reservas manuales."
+          />
+        </HelpModal>
       )}
     </DashboardLayout>
   );

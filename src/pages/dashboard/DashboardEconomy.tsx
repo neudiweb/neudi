@@ -498,7 +498,7 @@ export function DashboardEconomy() {
           ariaModal
         >
           <div
-            className="rounded-3xl p-6"
+            className="help-scroll rounded-3xl p-6 max-h-[85vh] overflow-y-auto"
             style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline)' }}
           >
             <div className="flex items-start justify-between gap-3 mb-3">

@@ -72,6 +72,31 @@
   background: var(--color-zinc-500, #71717a);
 }
 
+/* === Scrollbar fino y redondeado para modales de ayuda ===
+   La barra global tiene track sólido y esquinas cuadradas: dentro de un
+   panel redondeado (rounded-3xl) se nota que "sobresale" de las esquinas.
+   Acá el track es transparente y el thumb fino redondeado, así la barra
+   siempre vive dentro del panel redondeado (mismo patrón que
+   .ap-modal-panel en agenda.css). */
+.help-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ed-hairline) transparent;
+  overscroll-behavior: contain;
+}
+.help-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.help-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.help-scroll::-webkit-scrollbar-thumb {
+  background: var(--ed-hairline);
+  border-radius: 999px;
+}
+.help-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--color-zinc-500, #71717a);
+}
+
 /* === Tokens de tema ===
  * 4 temas: 2 familias (Pastel / Armonioso) x 2 modos (Claro / Oscuro).
  * Cada bloque define TODOS los tokens del tema (accent, success/warning/danger,

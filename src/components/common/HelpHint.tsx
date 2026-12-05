@@ -49,7 +49,7 @@ export function HelpModal({
       ariaModal
     >
       <div
-        className="rounded-3xl p-5 sm:p-6 max-h-[85vh] overflow-y-auto"
+        className="help-scroll rounded-3xl p-5 sm:p-6 max-h-[85vh] overflow-y-auto"
         style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline)' }}
       >
         <div className="flex items-start justify-between gap-3 mb-4">
