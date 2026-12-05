@@ -281,103 +281,124 @@ export function DashboardClients() {
               </div>
             </div>
           ) : (
-            <div className="hidden sm:block space-y-3">
-              {filtered.map((client) => {
-                const badge = getVisitBadge(client.completedVisits);
-                const gradient = getAvatarGradient(client.name);
-                return (
-                  <div
-                    key={client.id}
-                    className="group flex items-center gap-4 p-4 sm:p-5 rounded-2xl transition-all duration-200"
-                    style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', boxShadow: 'var(--ed-shadow-sm)' }}
-                  >
-                    {/* Avatar */}
-                    <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${gradient} flex items-center justify-center text-white font-semibold text-lg shrink-0 shadow-lg`}>
-                      {client.name.charAt(0).toUpperCase()}
+            <div className="hidden sm:block space-y-6">
+              {letterGroups.map(([letter, group]) => (
+                <section key={letter}>
+                  {/* Separador de letra: el ícono-avatar de siempre, un poco más chico */}
+                  <div className="flex items-center gap-3 mb-3">
+                    <div
+                      className={`w-9 h-9 rounded-xl bg-gradient-to-br ${getAvatarGradient(group[0].name)} flex items-center justify-center text-white text-sm font-bold shrink-0`}
+                      aria-hidden="true"
+                    >
+                      {letter}
                     </div>
-
-                    {/* Info */}
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-base font-semibold tracking-tight truncate" style={{ color: 'var(--ed-ink)' }}>{client.name}</h3>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
-                        {client.phone && (
-                          <span className="inline-flex items-center gap-1.5 text-sm" style={{ color: 'var(--ed-muted)' }}>
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                            </svg>
-                            {client.phone}
-                          </span>
-                        )}
-                        {client.email && (
-                          <span className="inline-flex items-center gap-1.5 text-sm" style={{ color: 'var(--ed-muted)' }}>
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <rect x="2" y="4" width="20" height="16" rx="2" />
-                              <path d="M22 7l-10 6L2 7" />
-                            </svg>
-                            {client.email}
-                          </span>
-                        )}
-                        {!client.phone && !client.email && (
-                          <span className="text-sm" style={{ color: 'var(--ed-muted)' }}>Sin contacto</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Borrar (archivar) cliente — solo OWNER y ADMIN */}
-                    {canDelete && (
-                      <button
-                        type="button"
-                        onClick={() => { setDeleteError(null); setClientToDelete(client); }}
-                        className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 text-[var(--ed-muted)] hover:text-red-600"
-                        aria-label={`Borrar cliente ${client.name}`}
-                        title="Borrar cliente"
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
-                        </svg>
-                      </button>
-                    )}
-
-                    {/* Stats & Last visit - Desktop */}
-                    <div className="hidden md:flex items-center gap-5">
-                      <div className="text-right">
-                        <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--ed-muted)', fontFamily: 'var(--ed-font-mono)' }}>Última visita</p>
-                        <p className="text-sm font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>
-                          {client.lastVisit
-                            ? new Date(client.lastVisit + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
-                            : '-'}
-                        </p>
-                      </div>
-                      <div className="w-px h-10" style={{ background: 'var(--ed-hairline)' }} />
-                      <span className={`ed-badge ed-badge--${badge.variant}`}>
-                        {badge.label}
-                      </span>
-                    </div>
-
-                    {/* Mobile visit badge */}
-                    <div className="md:hidden flex items-center">
-                      <span className={`ed-badge ed-badge--${badge.variant}`}>
-                        {badge.label}
-                      </span>
-                    </div>
+                    <div className="flex-1 h-px" style={{ background: 'var(--ed-hairline)' }} />
                   </div>
-                );
-              })}
+
+                  <div className="space-y-3">
+                    {group.map((client) => {
+                      const badge = getVisitBadge(client.completedVisits);
+                      return (
+                        <div
+                          key={client.id}
+                          className="group flex items-center gap-4 p-4 sm:p-5 rounded-2xl transition-all duration-200"
+                          style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', boxShadow: 'var(--ed-shadow-sm)' }}
+                        >
+                          {/* Info */}
+                          <div className="flex-1 min-w-0">
+                            <h3 className="text-base font-semibold tracking-tight truncate" style={{ color: 'var(--ed-ink)' }}>{client.name}</h3>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
+                              {client.phone && (
+                                <span className="inline-flex items-center gap-1.5 text-sm" style={{ color: 'var(--ed-muted)' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                                  </svg>
+                                  {client.phone}
+                                </span>
+                              )}
+                              {client.email && (
+                                <span className="inline-flex items-center gap-1.5 text-sm" style={{ color: 'var(--ed-muted)' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                                    <path d="M22 7l-10 6L2 7" />
+                                  </svg>
+                                  {client.email}
+                                </span>
+                              )}
+                              {!client.phone && !client.email && (
+                                <span className="text-sm" style={{ color: 'var(--ed-muted)' }}>Sin contacto</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Stats & Last visit - Desktop */}
+                          <div className="hidden md:flex items-center gap-5 shrink-0">
+                            <div className="text-right">
+                              <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--ed-muted)', fontFamily: 'var(--ed-font-mono)' }}>Última visita</p>
+                              <p className="text-sm font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>
+                                {client.lastVisit
+                                  ? new Date(client.lastVisit + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
+                                  : '-'}
+                              </p>
+                            </div>
+                            <div className="w-px h-10" style={{ background: 'var(--ed-hairline)' }} />
+                            {/* Badge de ancho fijo: todas las filas miden igual */}
+                            <span
+                              className={`ed-badge ed-badge--${badge.variant}`}
+                              style={{ minWidth: '6.5rem', justifyContent: 'center' }}
+                            >
+                              {badge.label}
+                            </span>
+                          </div>
+
+                          {/* Mobile visit badge */}
+                          <div className="md:hidden flex items-center">
+                            <span className={`ed-badge ed-badge--${badge.variant}`}>
+                              {badge.label}
+                            </span>
+                          </div>
+
+                          {/* Borrar (archivar) — al lado del badge, en una posición
+                              fija para que la fila nunca "salte". Solo OWNER y ADMIN. */}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => { setDeleteError(null); setClientToDelete(client); }}
+                              className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 text-[var(--ed-muted)] hover:text-red-600"
+                              aria-label={`Borrar cliente ${client.name}`}
+                              title="Borrar cliente"
+                            >
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
 
           {/* Móvil: lista compacta agrupada por inicial (estilo contactos) —
-              letra de encabezado por grupo, teléfono completo y basura
-              "en cascada" abajo. El desktop conserva su lista original. */}
+              ícono de letra chiquito por grupo, teléfono/email con su ícono
+              y basura al pie a la derecha. El desktop agrupa igual, con
+              tarjetas completas (última visita + badge de ancho fijo). */}
           {!loading && filtered.length > 0 && (
             <div className="sm:hidden flex flex-col gap-3">
               {letterGroups.map(([letter, group]) => (
                 <section key={letter}>
-                  {/* Encabezado de letra */}
-                  <div className="flex items-center gap-2.5 pt-1 pb-1.5">
-                    <span className="text-sm font-bold leading-none" style={{ color: 'var(--color-accent-600, var(--ed-ink))', fontFamily: 'var(--ed-font-display)' }}>
+                  {/* Encabezado de letra: el ícono-avatar, mucho más chiquito */}
+                  <div className="flex items-center gap-2 pt-1 pb-1.5">
+                    <div
+                      className={`w-6 h-6 rounded-lg bg-gradient-to-br ${getAvatarGradient(group[0].name)} flex items-center justify-center text-white font-bold shrink-0`}
+                      style={{ fontSize: 10 }}
+                      aria-hidden="true"
+                    >
                       {letter}
-                    </span>
+                    </div>
                     <div className="flex-1 h-px" style={{ background: 'var(--ed-hairline)' }} />
                   </div>
 
@@ -387,7 +408,7 @@ export function DashboardClients() {
                       return (
                         <div
                           key={client.id}
-                          className="rounded-2xl overflow-hidden"
+                          className="rounded-2xl"
                           style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', boxShadow: 'var(--ed-shadow-sm)' }}
                         >
                           <div className="px-4 pt-2.5 pb-2">
@@ -399,41 +420,49 @@ export function DashboardClients() {
                                 {badge.label}
                               </span>
                             </div>
-                            {client.phone && (
-                              <p className="text-sm mt-0.5 leading-snug" style={{ color: 'var(--ed-muted)', wordBreak: 'break-word' }}>
-                                {client.phone}
-                              </p>
-                            )}
-                            {client.email && (
-                              <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--ed-muted)' }}>
-                                {client.email}
-                              </p>
-                            )}
-                            {!client.phone && !client.email && (
-                              <p className="text-xs mt-0.5" style={{ color: 'var(--ed-muted)' }}>Sin contacto</p>
-                            )}
-                          </div>
 
-                          {/* Basura en cascada abajo (solo OWNER y ADMIN) */}
-                          {canDelete && (
-                            <div
-                              className="flex justify-end px-2 py-1"
-                              style={{ borderTop: '1px solid var(--ed-hairline-soft)' }}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => { setDeleteError(null); setClientToDelete(client); }}
-                                className="w-11 h-11 flex items-center justify-center rounded-xl transition-colors hover:bg-red-50 dark:hover:bg-red-950/40"
-                                style={{ color: 'var(--ed-muted)' }}
-                                aria-label={`Borrar cliente ${client.name}`}
-                                title="Borrar cliente"
-                              >
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
-                                </svg>
-                              </button>
+                            {/* Contacto + basura abajo a la derecha (sin franja extra) */}
+                            <div className="flex items-end justify-between gap-2 mt-1">
+                              <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                                {client.phone && (
+                                  <span className="flex items-center gap-1.5 text-sm" style={{ color: 'var(--ed-muted)' }}>
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                                    </svg>
+                                    <span className="leading-snug" style={{ wordBreak: 'break-word' }}>{client.phone}</span>
+                                  </span>
+                                )}
+                                {client.email && (
+                                  <span className="flex items-center gap-1.5 text-xs min-w-0" style={{ color: 'var(--ed-muted)' }}>
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+                                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                                      <path d="M22 7l-10 6L2 7" />
+                                    </svg>
+                                    <span className="truncate">{client.email}</span>
+                                  </span>
+                                )}
+                                {!client.phone && !client.email && (
+                                  <span className="text-xs" style={{ color: 'var(--ed-muted)' }}>Sin contacto</span>
+                                )}
+                              </div>
+
+                              {/* Basura (solo OWNER y ADMIN) al pie, a la derecha del contacto */}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => { setDeleteError(null); setClientToDelete(client); }}
+                                  className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40"
+                                  style={{ color: 'var(--ed-muted)' }}
+                                  aria-label={`Borrar cliente ${client.name}`}
+                                  title="Borrar cliente"
+                                >
+                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
+                                  </svg>
+                                </button>
+                              )}
                             </div>
-                          )}
+                          </div>
                         </div>
                       );
                     })}
