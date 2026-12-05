@@ -243,11 +243,13 @@ export function KpiTile({ label, value, hint, accent, index }: {
 /* ----------------------------------------------------------------
    Hero day display
 ---------------------------------------------------------------- */
-export function HeroDay({ selectedDate, count, todayStr, tomorrowStr }: {
+export function HeroDay({ selectedDate, count, todayStr, tomorrowStr, showPast, onTogglePast }: {
   selectedDate: string;
   count: number;
   todayStr: string;
   tomorrowStr: string;
+  showPast: boolean;
+  onTogglePast: () => void;
 }) {
   const isToday = selectedDate === todayStr;
   const isTomorrow = selectedDate === tomorrowStr;
@@ -256,7 +258,7 @@ export function HeroDay({ selectedDate, count, todayStr, tomorrowStr }: {
   const dateLabel = d.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
   return (
     <div className="ap-hero">
-      <div>
+      <div className="min-w-0">
         <p className="ap-kicker mb-2">Turno de la agenda</p>
         <div className="flex items-baseline gap-3 flex-wrap">
           <h2 className="ap-hero-title capitalize" style={{ fontSize: 'clamp(2rem, 4.5vw, 3.1rem)' }}>
@@ -269,6 +271,11 @@ export function HeroDay({ selectedDate, count, todayStr, tomorrowStr }: {
             {count} {count === 1 ? 'turno' : 'turnos'}
           </span>
         </p>
+      </div>
+      {/* Mobile only: the "Solo futuros" switch sits beside the day header
+          to save a whole vertical row (desktop keeps it in the FilterBar). */}
+      <div className="sm:hidden" style={{ paddingBottom: 3 }}>
+        <PastToggle showPast={showPast} onToggle={onTogglePast} />
       </div>
     </div>
   );
@@ -548,14 +555,13 @@ export interface PageCtx {
 /* ----------------------------------------------------------------
    Shared filter bar (search + status chips + past toggle)
 ---------------------------------------------------------------- */
-export function FilterBar({ searchQuery, onSearchQueryChange, filterStatus, onFilterStatusChange, showPast, onTogglePast, showMobilePastToggle = true }: {
+export function FilterBar({ searchQuery, onSearchQueryChange, filterStatus, onFilterStatusChange, showPast, onTogglePast }: {
   searchQuery: string;
   onSearchQueryChange: (q: string) => void;
   filterStatus: string;
   onFilterStatusChange: (s: string) => void;
   showPast: boolean;
   onTogglePast: () => void;
-  showMobilePastToggle?: boolean;
 }) {
   const statuses = ['all', 'pending', 'confirmed', 'completed', 'no_show', 'cancelled', 'expired', 'rejected'];
   const statusLabel = (status: string) => status === 'all' ? 'Todos' : STATUS_LABELS[status as keyof typeof STATUS_LABELS] ?? status;
@@ -660,13 +666,6 @@ export function FilterBar({ searchQuery, onSearchQueryChange, filterStatus, onFi
         </div>
         {searchBox}
       </div>
-
-      {/* Mobile: past toggle (hidden when moved next to the view-mode buttons) */}
-      {showMobilePastToggle && (
-        <div className="sm:hidden flex justify-center">
-          <PastToggle showPast={showPast} onToggle={onTogglePast} />
-        </div>
-      )}
 
       {/* Desktop: status chips */}
       <div className="hidden sm:flex gap-2 overflow-x-auto ap-no-scrollbar pb-0.5 sm:flex-wrap" role="group" aria-label="Filtrar por estado">

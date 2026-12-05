@@ -155,7 +155,6 @@ export function VariantD({ ctx }: VariantDProps) {
         onFilterStatusChange={onFilterStatusChange}
         showPast={showPast}
         onTogglePast={onTogglePast}
-        showMobilePastToggle={false}
       />
 
       {/* Grid */}

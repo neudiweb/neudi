@@ -118,6 +118,8 @@ export function VariantB({ ctx, dayAppointments }: VariantBProps) {
         count={dayAppointments.length}
         todayStr={todayStr}
         tomorrowStr={tomorrowStr}
+        showPast={showPast}
+        onTogglePast={onTogglePast}
       />
 
       {/* Compact KPI strip */}

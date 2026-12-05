@@ -45,6 +45,8 @@ export function VariantA({ ctx, dayAppointments }: VariantAProps) {
         count={dayAppointments.length}
         todayStr={todayStr}
         tomorrowStr={tomorrowStr}
+        showPast={showPast}
+        onTogglePast={onTogglePast}
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">

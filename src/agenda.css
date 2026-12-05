@@ -1248,6 +1248,32 @@ button.ap-card {
   .ap-holidays-chip { padding: 2px 8px; gap: 5px; }
 }
 
+/* Mobile: the holidays strip sits to the right of the "Agenda" title,
+   capped at 50% of the screen. The label stays on top and the holidays
+   stack one above another; long names truncate with an ellipsis so the
+   block never grows into extra full-width rows. */
+@media (max-width: 639.98px) {
+  .ap-pageheader-top { flex-wrap: nowrap; }
+  .ap-pageheader-top .ap-holidays {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 50%;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-wrap: nowrap;
+    gap: 5px;
+    overflow: hidden;
+  }
+  .ap-holidays-chip { min-width: 0; max-width: 100%; }
+  .ap-holidays-date { flex-shrink: 0; }
+  .ap-holidays-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 /* ---------------- Reduced motion ---------------- */
 @media (prefers-reduced-motion: reduce) {
   .ap-appt, .ap-hweek-appt, .ap-d-toggle-btn, .ap-card, .ap-kpi,
@@ -1485,6 +1511,9 @@ button.ap-card {
   .ap-pageheader-right {
     order: -1;
     margin-left: 0;
+    /* Spread the row: view-mode selector to the left, CTA to the right */
+    width: 100%;
+    justify-content: space-between;
   }
   .ap-pageheader-left {
     width: 100%;
