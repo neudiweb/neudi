@@ -140,6 +140,7 @@ export function DashboardServices() {
     setFormDepositMode('none');
     setFormDepositPercent('');
     setFormDepositChargeFee(true);
+    setSaveError(null);
   };
 
   // System back gesture closes the service form instead of navigating
@@ -177,6 +178,7 @@ export function DashboardServices() {
     e.preventDefault();
 
     if (!businessId || !canEdit || !formName.trim()) return;
+    setSaveError(null);
 
     const duration = formDuration.trim() === '' ? NaN : Number(formDuration);
     if (!Number.isFinite(duration) || !Number.isInteger(duration) || duration < 1) {
@@ -187,9 +189,10 @@ export function DashboardServices() {
     // Seña: el porcentaje es obligatorio si el servicio pide seña.
     let depositPercent: number | null = null;
     if (formDepositMode !== 'none') {
-      const pct = Number(formDepositPercent);
-      if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
-        setSaveError('Ingresá un porcentaje de seña válido (entre 1 y 100).');
+      const trimmed = formDepositPercent.trim().replace(',', '.');
+      const pct = Number(trimmed);
+      if (trimmed === '' || Number.isNaN(pct) || pct < 1 || pct > 100) {
+        setSaveError('El porcentaje de la seña debe ser un número entre 1 y 100.');
         return;
       }
       depositPercent = Math.round(pct * 100) / 100;
@@ -846,7 +849,16 @@ export function DashboardServices() {
                             inputMode="decimal"
                             value={formDepositPercent}
                             onChange={(e) => {
-                              const v = e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.');
+                              // Solo dígitos y UN separador decimal (coma o punto).
+                              // El regex anterior descartaba caracteres uno a uno y podía
+                              // dejar el estado vacío (ej: "1," → se limpiaba todo), lo que
+                              // hacía que "1" a veces disparara el error de validación.
+                              const raw = e.target.value.replace(',', '.');
+                              let v = raw.replace(/[^0-9.]/g, '');
+                              const firstDot = v.indexOf('.');
+                              if (firstDot !== -1) {
+                                v = v.slice(0, firstDot + 1) + v.slice(firstDot + 1).replace(/\./g, '');
+                              }
                               setFormDepositPercent(v);
                             }}
                             placeholder="Ej: 30"
