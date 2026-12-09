@@ -49,6 +49,14 @@ export interface Database {
           plan: 'FREE' | 'PRO';
           notify_new_appointments: boolean;
           notify_upcoming_appointments: boolean;
+          // Pagos (migración 024 — fase A1)
+          mp_enabled: boolean;
+          mp_fee_percent: number;
+          deposit_transfer_enabled: boolean;
+          deposit_transfer_discount_enabled: boolean;
+          deposit_transfer_discount_percent: number;
+          payment_alias: string | null;
+          payment_cbu: string | null;
           created_at: string;
           updated_at: string;
         };

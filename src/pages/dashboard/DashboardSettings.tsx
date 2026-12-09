@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import AppearanceSettings from '@/components/ui/AppearanceSettings';
+import { PaymentsSettings } from '@/components/dashboard/PaymentsSettings';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/hooks/useBusiness';
 import { supabase } from '@/lib/supabase';
@@ -15,7 +16,7 @@ type DeviceState = 'checking' | 'enabled' | 'off' | 'denied' | 'unsupported';
 
 export function DashboardSettings() {
   const [saved, setSaved] = React.useState(false);
-  const { businessSlug } = useAuth();
+  const { businessSlug, role } = useAuth();
   const { business, businessId } = useBusiness(businessSlug);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -238,6 +239,11 @@ export function DashboardSettings() {
               </div>
             </div>
           </div>
+
+          {/* Pagos (Mercado Pago + señas por transferencia) */}
+          {business && businessId && (
+            <PaymentsSettings business={business} businessId={businessId} role={role} />
+          )}
 
           {/* Success message */}
           {saved && (
