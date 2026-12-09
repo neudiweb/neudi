@@ -12,9 +12,12 @@ import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import {
   getTodayInTimezone,
   getTomorrowInTimezone,
+  getLocalDateInTimezone,
+  formatTimeInTimezone,
   BUSINESS_TIMEZONE,
   addDaysToDate,
 } from '@/utils/dateTime';
+import { mapDbStatus } from '@/utils/status';
 import { AppointmentModal } from './AppointmentModal';
 import { FloatingActionBar } from './FloatingActionBar';
 import { RescheduleModal } from '@/components/dashboard/RescheduleModal';
@@ -56,7 +59,7 @@ function getStoredVariant(): Variant {
 
 export function AgendaPage() {
   const { businessSlug } = useAuth();
-  const { businessId, timezone: bizTimezone } = useBusiness(businessSlug);
+  const { business, businessId, timezone: bizTimezone } = useBusiness(businessSlug);
 
   const [variant, setVariantState] = React.useState<Variant>(() => {
     const v = getStoredVariant();
@@ -200,20 +203,74 @@ export function AgendaPage() {
     setShowAddModal(false);
   };
 
-  const handleAddSaved = (depositInfo?: { required: boolean; amount: number | null }) => {
+  const handleAddSaved = (info: { required: boolean; amount: number | null; appointmentId: string | null }) => {
     refetchAgenda();
     setShowSuccess(true);
-    if (depositInfo?.required) {
-      const n = Number(depositInfo.amount);
-      const monto = Number.isFinite(n) && n > 0 ? ` ($${n.toLocaleString('es-AR')})` : '';
+    const n = Number(info.amount);
+    const monto = Number.isFinite(n) && n > 0 ? ` ($${n.toLocaleString('es-AR')})` : '';
+    if (info.required) {
       setSuccessTitle(`Turno creado — el cliente debe pagar la seña${monto}. Enviá el link desde el turno.`);
+    } else if (n > 0) {
+      setSuccessTitle(`Turno creado — seña opcional ${monto} lista para cobrar desde el turno.`);
     } else {
       setSuccessTitle('Turno creado con éxito');
     }
-    setTimeout(() => {
-      setShowSuccess(false);
-      setShowAddModal(false);
-    }, depositInfo?.required ? 4500 : 1500);
+    // El modal de alta se cierra y en su lugar queda abierto el detalle del
+    // turno recién creado, para poder cobrar la seña o confirmarlo al instante.
+    setShowAddModal(false);
+    if (info.appointmentId) void openCreatedAppointment(info.appointmentId);
+    setTimeout(() => setShowSuccess(false), 3500);
+  };
+
+  // Abre el detalle (AppointmentModal) de un turno recién creado: trae la
+  // fila con sus servicios y la mapea a la forma que espera el modal.
+  const openCreatedAppointment = async (id: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(
+          `id, customer_name, customer_phone, start_at, end_at, status,
+           deposit_amount, deposit_channel, payment_status, hold_expires_at, created_at, updated_at,
+           appointment_services:appointment_services(service_id, service_name, price, duration_minutes)`
+        )
+        .eq('id', id)
+        .single();
+      if (error || !data) return;
+      const apt = data as any;
+      const serviceNames: string[] = [];
+      let totalDuration = 0;
+      let totalPrice = 0;
+      for (const aps of apt.appointment_services || []) {
+        const svcName = aps.service_name || 'Servicio eliminado';
+        serviceNames.push(svcName);
+        totalDuration += aps.duration_minutes || 0;
+        totalPrice += Number(aps.price) || 0;
+      }
+      const names = serviceNames.length > 0 ? serviceNames.join(' + ') : 'Servicio eliminado';
+      setSelectedAppointment({
+        id: apt.id,
+        clientName: apt.customer_name,
+        clientPhone: apt.customer_phone,
+        service: names,
+        services: serviceNames,
+        serviceNames: names,
+        date: getLocalDateInTimezone(apt.start_at, bizTimezone),
+        time: formatTimeInTimezone(apt.start_at, bizTimezone),
+        endTime: formatTimeInTimezone(apt.end_at, bizTimezone),
+        totalDuration,
+        totalPrice,
+        status: mapDbStatus(apt.status),
+        requiresDeposit: apt.status === 'REQUIRES_DEPOSIT' || apt.status === 'DEPOSIT_EXPIRED',
+        depositAmount: apt.deposit_amount != null ? Number(apt.deposit_amount) : null,
+        depositChannel: apt.deposit_channel ?? null,
+        paymentStatus: apt.payment_status ?? 'none',
+        holdExpiresAt: apt.hold_expires_at ?? null,
+        createdAt: apt.created_at,
+        updatedAt: apt.updated_at,
+      });
+    } catch (e) {
+      console.error('Error opening created appointment:', e);
+    }
   };
 
   const updateStatus = async (id: string, status: AppointmentStatusLower) => {
@@ -338,6 +395,8 @@ export function AgendaPage() {
         <AppointmentModal
           appointment={selectedAppointment}
           bizTimezone={bizTimezone}
+          businessId={businessId}
+          mpEnabled={business?.mp_enabled ?? false}
           onClose={() => setSelectedAppointment(null)}
           onReschedule={openRescheduleModal}
           onUpdateStatus={updateStatus}

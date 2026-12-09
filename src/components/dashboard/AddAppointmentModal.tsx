@@ -13,7 +13,7 @@ interface AddAppointmentModalProps {
   businessId: string | null;
   bizTimezone: string;
   onClose: () => void;
-  onSaved: (depositInfo?: { required: boolean; amount: number | null }) => void;
+  onSaved: (info: { required: boolean; amount: number | null; appointmentId: string | null }) => void;
   onError: (message: string | null) => void;
 }
 
@@ -42,6 +42,7 @@ export function AddAppointmentModal({
   const [formNotes, setFormNotes] = React.useState('');
   const [addSlots, setAddSlots] = React.useState<Array<{ time: string; available: boolean }>>([]);
   const [addLoadingSlots, setAddLoadingSlots] = React.useState(false);
+  const [serviceSearch, setServiceSearch] = React.useState('');
 
   const fetchServices = React.useCallback(async (bizId: string) => {
     if (!bizId) return;
@@ -133,6 +134,14 @@ export function AddAppointmentModal({
   }
   const visibleSlots = isToday ? addSlots.filter((s) => s.time > nowHM) : addSlots;
 
+  // Búsqueda de servicios (ignora mayúsculas y tildes): con muchos servicios
+  // el listado manual se vuelve impracticable.
+  const normalize = (s: string) =>
+    s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const visibleServices = serviceSearch.trim()
+    ? services.filter((s) => normalize(s.name).includes(normalize(serviceSearch.trim())))
+    : services;
+
   // Submit new appointment via RPC with slot availability check
   const handleAddAppointment = async () => {
     if (!businessSlug || !formName.trim() || !formPhone.trim() || selectedServiceIds.length === 0 || !formDate || !formTime) return;
@@ -216,11 +225,11 @@ export function AddAppointmentModal({
         return;
       }
 
-      onSaved(
-        appointmentData.deposit_required
-          ? { required: true, amount: appointmentData.deposit_amount ?? null }
-          : { required: false, amount: null },
-      );
+      onSaved({
+        required: !!appointmentData.deposit_required,
+        amount: appointmentData.deposit_amount ?? null,
+        appointmentId: appointmentData.appointment_id ?? null,
+      });
     } catch (e) {
       console.error('Error creating appointment:', e);
       alert(e instanceof Error ? e.message : 'Error al crear el turno');
@@ -293,37 +302,77 @@ export function AddAppointmentModal({
               <p className="text-xs text-[var(--ed-muted)] py-2">Cargando servicios...</p>
             ) : (
               <div className="space-y-2">
-                {services.map((s) => {
-                  const isSelected = selectedServiceIds.includes(s.id);
-                  return (
-                    <button
-                      key={s.id}
-                      onClick={() => toggleService(s.id)}
-                      className={`w-full text-left p-3 rounded-xl border transition-all duration-200 flex items-center justify-between ${
-                        isSelected
-                          ? 'border-[var(--color-accent-fill)] bg-[var(--ed-accent-tint)] shadow-sm'
-                          : 'border-[var(--ed-hairline)] hover:border-[var(--ed-ink-soft)] hover:bg-[var(--ed-surface-hover)]'
-                      }`}
+                {/* Buscador de servicios */}
+                {services.length > 5 && (
+                  <div className="relative">
+                    <svg
+                      width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{ color: 'var(--ed-muted)' }} aria-hidden="true"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
-                          isSelected ? 'bg-[var(--color-accent-fill)] border-[var(--color-accent-fill)]' : 'border-[var(--ed-hairline)]'
-                        }`}>
-                          {isSelected && (
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                          )}
-                        </div>
-                        <span className="text-sm font-semibold text-[var(--ed-ink)]">{s.name}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-sm font-semibold text-[var(--ed-ink)]">${Number(s.price)?.toLocaleString('es-AR')}</span>
-                        <span className="block text-xs text-[var(--ed-muted)]">{s.duration_minutes} min</span>
-                      </div>
-                    </button>
-                  );
-                })}
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="M21 21l-4.35-4.35" strokeLinecap="round" />
+                    </svg>
+                    <Input
+                      value={serviceSearch}
+                      onChange={(e) => setServiceSearch(e.target.value)}
+                      placeholder="Buscar servicio…"
+                      aria-label="Buscar servicio"
+                      className="rounded-xl"
+                      style={{ paddingLeft: '2.4rem' }}
+                    />
+                    {serviceSearch && (
+                      <button
+                        onClick={() => setServiceSearch('')}
+                        aria-label="Limpiar búsqueda"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full hover:bg-[var(--ed-surface-hover)] text-[var(--ed-muted)] transition-colors"
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                          <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                )}
+                {visibleServices.length === 0 ? (
+                  <p className="text-xs text-[var(--ed-muted)] py-2">
+                    No encontramos servicios para «{serviceSearch.trim()}».
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+                    {visibleServices.map((s) => {
+                      const isSelected = selectedServiceIds.includes(s.id);
+                      return (
+                        <button
+                          key={s.id}
+                          onClick={() => toggleService(s.id)}
+                          className={`w-full text-left p-3 rounded-xl border transition-all duration-200 flex items-center justify-between ${
+                            isSelected
+                              ? 'border-[var(--color-accent-fill)] bg-[var(--ed-accent-tint)] shadow-sm'
+                              : 'border-[var(--ed-hairline)] hover:border-[var(--ed-ink-soft)] hover:bg-[var(--ed-surface-hover)]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
+                              isSelected ? 'bg-[var(--color-accent-fill)] border-[var(--color-accent-fill)]' : 'border-[var(--ed-hairline)]'
+                            }`}>
+                              {isSelected && (
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              )}
+                            </div>
+                            <span className="text-sm font-semibold text-[var(--ed-ink)]">{s.name}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-sm font-semibold text-[var(--ed-ink)]">${Number(s.price)?.toLocaleString('es-AR')}</span>
+                            <span className="block text-xs text-[var(--ed-muted)]">{s.duration_minutes} min</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>

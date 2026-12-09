@@ -140,8 +140,10 @@ Deno.serve(async (req) => {
       }, 400, req);
     }
 
-    // 2. Validaciones de estado del turno.
-    if (appt.status !== "REQUIRES_DEPOSIT") {
+    // 2. Validaciones de estado del turno. REQUIRES_DEPOSIT (seña obligatoria,
+    //    con hold) o PENDING con seña opcional (sin hold: el cliente puede pagar
+    //    cuando quiera; el turno igual nace pendiente de confirmación).
+    if (!["REQUIRES_DEPOSIT", "PENDING"].includes(appt.status)) {
       return json({
         error: "invalid_status",
         message: "Este turno no está esperando el pago de una seña.",
@@ -215,7 +217,9 @@ Deno.serve(async (req) => {
         auto_return: "approved",
         expires: true,
         expiration_date_from: new Date().toISOString(),
-        expiration_date_to: appt.hold_expires_at ?? new Date(Date.now() + 3600_000).toISOString(),
+        // Con hold (seña obligatoria) expira con el hold; sin hold (seña
+        // opcional en un turno PENDING) le damos 24h de ventana.
+        expiration_date_to: appt.hold_expires_at ?? new Date(Date.now() + 24 * 3600_000).toISOString(),
       }),
     });
 

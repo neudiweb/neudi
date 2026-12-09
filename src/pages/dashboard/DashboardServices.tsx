@@ -12,6 +12,7 @@ import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { Toast } from '@/components/ui/Toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
+import { DropdownSelect } from '@/components/common/DropdownSelect';
 import { formatPrice } from '@/utils/dateTime';
 
 interface ServiceItem {
@@ -821,16 +822,17 @@ export function DashboardServices() {
                 {/* Seña (depósito) por servicio — plan-pagos.md §4.1 */}
                 <div>
                   <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--ed-ink-soft)' }}>Seña (depósito)</label>
-                  <select
+                  <DropdownSelect
                     value={formDepositMode}
-                    onChange={(e) => setFormDepositMode(e.target.value as 'none' | 'optional' | 'mandatory')}
-                    className="ed-input"
-                    aria-label="Tipo de seña"
-                  >
-                    <option value="none">Sin seña</option>
-                    <option value="optional">Opcional</option>
-                    <option value="mandatory">Obligatoria</option>
-                  </select>
+                    onChange={(v) => setFormDepositMode(v as 'none' | 'optional' | 'mandatory')}
+                    options={[
+                      { value: 'none', label: 'Sin seña' },
+                      { value: 'optional', label: 'Opcional' },
+                      { value: 'mandatory', label: 'Obligatoria' },
+                    ]}
+                    ariaLabel="Tipo de seña"
+                    triggerClassName="ed-input flex items-center justify-between gap-2 text-left"
+                  />
 
                   {formDepositMode !== 'none' && (
                     <div className="mt-3 space-y-3">

@@ -87,17 +87,23 @@ async function confirmDeposit(
     return;
   }
 
+  // Si el turno espera confirmación (nació esperando seña o quedó PENDING con
+  // seña opcional), el pago lo confirma. Si ya estaba CONFIRMED, solo se
+  // registra la seña pagada.
+  const newStatus = ["REQUIRES_DEPOSIT", "PENDING", "DEPOSIT_EXPIRED"].includes(appt.status)
+    ? "CONFIRMED"
+    : appt.status;
+
   const { error } = await supabaseAdmin
     .from("appointments")
     .update({
-      status: "CONFIRMED",
+      status: newStatus,
       payment_status: "paid",
       deposit_channel: "mp",
       deposit_paid_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })
     .eq("id", appointmentId)
-    .in("status", ["REQUIRES_DEPOSIT", "DEPOSIT_EXPIRED"])
     .not("payment_status", "in", '("paid","manual_transfer")');
 
   if (error) {

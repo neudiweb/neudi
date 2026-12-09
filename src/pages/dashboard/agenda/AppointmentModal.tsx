@@ -4,12 +4,17 @@ import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { formatDate } from '@/utils/dateTime';
 import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index';
 import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/lib/supabase';
 import { createDepositPaymentLink, markDepositPaidByTransfer } from '@/services/appointmentService';
 import { ApStatusBadge } from './shared';
 
 interface AppointmentModalProps {
   appointment: SelectedAppointment;
   bizTimezone: string;
+  /** Id del negocio (para comprobar la conexión de Mercado Pago). */
+  businessId?: string | null;
+  /** Si el negocio aceptó cobros con Mercado Pago. */
+  mpEnabled?: boolean;
   onClose: () => void;
   onReschedule: (appointment: SelectedAppointment) => void;
   onUpdateStatus: (id: string, status: AppointmentStatusLower) => void;
@@ -44,6 +49,8 @@ function formatHoldCountdown(msLeft: number): string {
 export function AppointmentModal({
   appointment,
   bizTimezone,
+  businessId,
+  mpEnabled = false,
   onClose,
   onReschedule,
   onUpdateStatus,
@@ -63,6 +70,16 @@ export function AppointmentModal({
   const [mpLinkLoading, setMpLinkLoading] = React.useState(false);
   const [mpLinkError, setMpLinkError] = React.useState<string | null>(null);
   const [mpLinkCopied, setMpLinkCopied] = React.useState(false);
+
+  // Al abrir otro turno, el estado de links/errores empieza de cero (el
+  // modal se reutiliza y sin esto el error del turno anterior seguiría ahí).
+  React.useEffect(() => {
+    setMpLink(null);
+    setMpLinkLoading(false);
+    setMpLinkError(null);
+    setMpLinkCopied(false);
+    setTransferError(null);
+  }, [appointment.id]);
 
   // Countdown del hold de seña (se refresca cada segundo mientras el turno
   // esté esperando pago).
@@ -176,12 +193,35 @@ export function AppointmentModal({
   const whatsappMessage = `Hola ${appointment.clientName}, recordá que el día ${formatDate(appointment.date, bizTimezone)} a las ${appointment.time} tenés turno para: ${appointment.serviceNames}. ¡Te esperamos!`;
   const whatsappHref = `https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage)}`;
 
-  // Link de pago MP: habilitado mientras el turno espere la seña con hold vigente.
+  // Link de pago MP: habilitado para turnos que esperan la seña — sea por
+  // seña obligatoria (REQUIRES_DEPOSIT, con hold) u opcional (PENDING, sin hold).
   const canSendPaymentLink =
-    appointment.status === 'requires_deposit' &&
+    (appointment.status === 'requires_deposit' || appointment.status === 'pending') &&
     appointment.paymentStatus !== 'paid' &&
     appointment.paymentStatus !== 'manual_transfer' &&
     (!appointment.holdExpiresAt || new Date(appointment.holdExpiresAt).getTime() > holdNow);
+
+  // Estado de la conexión de Mercado Pago del negocio. Si no está conectada,
+  // el botón se muestra bloqueado con el motivo en rojo (no dejamos generar
+  // un link que va a fallar).
+  const [mpConnected, setMpConnected] = React.useState<boolean | null>(null);
+  React.useEffect(() => {
+    if (!canSendPaymentLink || !businessId || !mpEnabled) {
+      setMpConnected(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await (supabase as any).rpc('get_business_mp_status', {
+        p_business_id: businessId,
+      });
+      if (!cancelled) setMpConnected(!error && (data as { connected?: boolean } | null)?.connected === true);
+    })();
+    return () => { cancelled = true; };
+  }, [canSendPaymentLink, businessId, mpEnabled]);
+
+  const mpChecking = mpEnabled && mpConnected === null;
+  const mpReady = mpEnabled && mpConnected === true;
 
   const handleSendPaymentLink = async () => {
     setMpLinkError(null);
@@ -378,18 +418,31 @@ export function AppointmentModal({
             {canSendPaymentLink && (
               <div style={{ marginTop: 12 }}>
                 {!mpLink ? (
-                  <button
-                    onClick={handleSendPaymentLink}
-                    disabled={mpLinkLoading}
-                    className="ap-today-btn"
-                    style={{ width: '100%', padding: '11px 16px', fontSize: 13, opacity: mpLinkLoading ? 0.6 : 1 }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
-                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    {mpLinkLoading ? 'Generando link…' : 'Enviar link de pago (Mercado Pago)'}
-                  </button>
+                  <>
+                    <button
+                      onClick={handleSendPaymentLink}
+                      disabled={mpLinkLoading || !mpReady}
+                      className="ap-today-btn"
+                      style={{
+                        width: '100%',
+                        padding: '11px 16px',
+                        fontSize: 13,
+                        opacity: mpLinkLoading || !mpReady ? 0.55 : 1,
+                        cursor: mpReady ? undefined : 'not-allowed',
+                      }}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      {mpLinkLoading ? 'Generando link…' : mpChecking ? 'Comprobando Mercado Pago…' : 'Enviar link de pago (Mercado Pago)'}
+                    </button>
+                    {!mpReady && !mpLinkLoading && (
+                      <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>
+                        Esta cuenta todavía no tiene Mercado Pago configurado. Conectá tu cuenta en Configuración → Pagos para poder cobrar la seña online.
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <div style={{ padding: '10px 12px', borderRadius: 10, background: 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)' }}>
                     <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--ap-ink)' }}>
