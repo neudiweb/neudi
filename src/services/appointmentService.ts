@@ -265,6 +265,39 @@ export async function markDepositPaidByTransfer(
   return { success: true };
 }
 
+/**
+ * Crea un link de pago (Checkout PRO de Mercado Pago) para la seña de un turno.
+ * Llama a la edge function mp-create-preference (el monto lo calcula el servidor
+ * a partir del snapshot de seña + recargo de comisión). Devuelve init_point para
+ * copiar/enviar al cliente.
+ */
+export async function createDepositPaymentLink(
+  appointmentId: string
+): Promise<{ success: boolean; initPoint?: string; amount?: number; error?: string }> {
+  const { data, error } = await supabase.functions.invoke('mp-create-preference', {
+    body: { appointment_id: appointmentId },
+  }) as { data: { init_point?: string; amount?: number; error?: string; message?: string } | null; error: unknown };
+
+  if (error) {
+    console.error('Error creando link de pago:', error);
+    // functions.invoke mete el error HTTP en FunctionsHttpError; el body JSON
+    // (con el message de la fn) vive en error.context (un Response).
+    let message: string | undefined;
+    const ctx = (error as { context?: Response }).context;
+    if (ctx && typeof ctx.json === 'function') {
+      try {
+        const body = (await ctx.json()) as { message?: string };
+        message = body?.message;
+      } catch { /* body no JSON */ }
+    }
+    return { success: false, error: message || 'No pudimos generar el link de pago' };
+  }
+  if (!data?.init_point) {
+    return { success: false, error: data?.message || 'No pudimos generar el link de pago' };
+  }
+  return { success: true, initPoint: data.init_point, amount: data.amount };
+}
+
 export async function getBusinessAppointments(
   businessId: string,
   date?: string

@@ -76,6 +76,7 @@ export function AgendaPage() {
   const [addSlotError, setAddSlotError] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [showSuccess, setShowSuccess] = React.useState(false);
+  const [successTitle, setSuccessTitle] = React.useState('Turno creado con éxito');
   const [showRescheduleModal, setShowRescheduleModal] = React.useState(false);
   const [showPast, setShowPast] = React.useState(true);
   const [helpOpen, setHelpOpen] = React.useState(false);
@@ -199,13 +200,20 @@ export function AgendaPage() {
     setShowAddModal(false);
   };
 
-  const handleAddSaved = () => {
+  const handleAddSaved = (depositInfo?: { required: boolean; amount: number | null }) => {
     refetchAgenda();
     setShowSuccess(true);
+    if (depositInfo?.required) {
+      const n = Number(depositInfo.amount);
+      const monto = Number.isFinite(n) && n > 0 ? ` ($${n.toLocaleString('es-AR')})` : '';
+      setSuccessTitle(`Turno creado — el cliente debe pagar la seña${monto}. Enviá el link desde el turno.`);
+    } else {
+      setSuccessTitle('Turno creado con éxito');
+    }
     setTimeout(() => {
       setShowSuccess(false);
       setShowAddModal(false);
-    }, 1500);
+    }, depositInfo?.required ? 4500 : 1500);
   };
 
   const updateStatus = async (id: string, status: AppointmentStatusLower) => {
@@ -366,7 +374,7 @@ export function AgendaPage() {
 
       {/* Success toast */}
       {showSuccess && (
-        <Toast variant="success" position="center" title="Turno creado con éxito" />
+        <Toast variant="success" position="center" title={successTitle} />
       )}
 
       {/* Error modal */}

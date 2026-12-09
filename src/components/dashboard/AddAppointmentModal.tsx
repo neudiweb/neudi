@@ -13,7 +13,7 @@ interface AddAppointmentModalProps {
   businessId: string | null;
   bizTimezone: string;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (depositInfo?: { required: boolean; amount: number | null }) => void;
   onError: (message: string | null) => void;
 }
 
@@ -193,7 +193,7 @@ export function AddAppointmentModal({
         p_start_at: startAt,
         p_end_at: endAt,
         p_notes: formNotes.trim() || null,
-      } as any) as { data: { success: boolean; appointment_id?: string; message?: string; error?: string } | null; error: { message: string; code?: string } | null };
+      } as any) as { data: { success: boolean; appointment_id?: string; message?: string; error?: string; deposit_required?: boolean; deposit_amount?: number | null } | null; error: { message: string; code?: string } | null };
 
       console.log('[DashboardAgenda] RPC result:', { result, data: result?.data, error: result?.error });
 
@@ -216,7 +216,11 @@ export function AddAppointmentModal({
         return;
       }
 
-      onSaved();
+      onSaved(
+        appointmentData.deposit_required
+          ? { required: true, amount: appointmentData.deposit_amount ?? null }
+          : { required: false, amount: null },
+      );
     } catch (e) {
       console.error('Error creating appointment:', e);
       alert(e instanceof Error ? e.message : 'Error al crear el turno');
