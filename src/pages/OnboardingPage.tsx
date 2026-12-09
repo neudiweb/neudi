@@ -206,7 +206,7 @@ export function OnboardingPage() {
                         <span className="block text-sm font-medium text-[var(--color-text-primary)]">
                           {p.name}
                         </span>
-                        <span className="block text-xs text-[var(--color-text-secondary)] mt-0.5 truncate">
+                        <span className="block text-xs text-[var(--color-text-secondary)] mt-0.5 leading-relaxed">
                           {taken ? takenMessage(p.code) : p.description}
                         </span>
                       </span>
