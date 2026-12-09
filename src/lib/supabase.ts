@@ -346,8 +346,9 @@ export interface Database {
         Args: {
           p_name: string;
           p_slug: string;
-          p_timezone: string;
-          p_currency: string;
+          p_product_code?: string;
+          p_timezone?: string;
+          p_currency?: string;
         };
         Returns: { business_id: string }[];
       };
@@ -361,7 +362,7 @@ export interface Database {
       };
       get_user_businesses: {
         Args: Record<string, never>;
-        Returns: Array<{ business_id: string; name: string; slug: string; plan: string; is_active: boolean; role: string }>;
+        Returns: Array<{ business_id: string; name: string; slug: string; plan: string; product_code: string; product_name: string | null; is_active: boolean; role: string }>;
       };
     };
   };

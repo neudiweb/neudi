@@ -7,6 +7,8 @@ export interface UserBusiness {
   name: string;
   slug: string;
   plan: 'FREE' | 'PRO';
+  /** Tipo de negocio (= primer producto, tabla products). */
+  productCode: string;
   role: 'OWNER' | 'ADMIN' | 'STAFF';
 }
 
@@ -42,7 +44,7 @@ interface AuthContextValue extends AuthState {
     email: string,
     password: string
   ) => Promise<{ error?: string }>;
-  createBusiness: (businessName: string) => Promise<{ error?: string }>;
+  createBusiness: (businessName: string, productCode?: string) => Promise<{ error?: string }>;
   switchBusiness: (businessId: string) => Promise<{ error?: string }>;
   resetPassword: (email: string) => Promise<{ error?: string }>;
   logout: () => Promise<void>;
@@ -86,6 +88,8 @@ async function loadUserFromSession(): Promise<AuthState> {
         name: string;
         slug: string;
         plan: 'FREE' | 'PRO';
+        product_code: string;
+        product_name: string | null;
         is_active: boolean;
         role: 'OWNER' | 'ADMIN' | 'STAFF';
       }> | null; error: unknown };
@@ -111,6 +115,7 @@ async function loadUserFromSession(): Promise<AuthState> {
       name: b.name,
       slug: b.slug,
       plan: b.plan,
+      productCode: b.product_code ?? 'agenda',
       role: b.role,
     }));
 
@@ -258,7 +263,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const createBusiness = async (businessName: string) => {
+  const createBusiness = async (businessName: string, productCode = 'agenda') => {
     setState((prev) => ({ ...prev, isLoading: true }));
 
     try {
@@ -267,12 +272,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data, error: rpcError } = await supabase.rpc('create_business_for_current_user', {
         p_name: businessName,
         p_slug: slug,
+        p_product_code: productCode,
         p_timezone: 'America/Argentina/Buenos_Aires',
         p_currency: 'ARS',
-      } as any) as { data: string | null; error: unknown };
+      } as any) as { data: string | null; error: { message?: string } | null };
 
       if (rpcError) {
         setState((prev) => ({ ...prev, isLoading: false }));
+        const msg = rpcError.message ?? '';
+        if (msg.startsWith('DUPLICATE_NAME_TYPE')) {
+          // La cuenta ya tiene un negocio con ese nombre Y ese tipo.
+          const productName = msg.includes(':') ? msg.split(':').slice(1).join(':') : 'Agenda';
+          return {
+            error: `Esta cuenta ya tiene un negocio llamado '${businessName.trim()}' de tipo ${productName}. Probá con otro nombre u otro tipo.`,
+          };
+        }
+        if (msg === 'PRODUCT_NOT_FOUND' || msg === 'PRODUCT_NOT_AVAILABLE') {
+          return { error: 'Ese tipo de negocio todavía no está disponible.' };
+        }
         return { error: 'No se pudo crear el negocio. Intentá de nuevo.' };
       }
 
@@ -297,6 +314,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           name: string;
           slug: string;
           plan: 'FREE' | 'PRO';
+          product_code: string;
+          product_name: string | null;
           is_active: boolean;
           role: 'OWNER' | 'ADMIN' | 'STAFF';
         }> | null; error: unknown };
@@ -316,6 +335,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         name: b.name,
         slug: b.slug,
         plan: b.plan,
+        productCode: b.product_code ?? 'agenda',
         role: b.role,
       }));
 

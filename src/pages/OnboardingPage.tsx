@@ -4,9 +4,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { LoadingSpinner } from '@/components/common/States';
+import { PRODUCTS } from '@/data/products';
 
 export function OnboardingPage() {
   const [businessName, setBusinessName] = React.useState('');
+  const [productCode, setProductCode] = React.useState('agenda');
   const [error, setError] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const { createBusiness, reloadAuth, user, pendingEmail } = useAuth();
@@ -18,6 +20,25 @@ export function OnboardingPage() {
 
   // Sin negocio: puede esperar que lo agreguen o crear el suyo.
   const isWaiting = !user;
+
+  // Combinaciones (nombre + tipo) que esta cuenta ya tiene.
+  // Regla: una cuenta NO puede tener dos negocios con el mismo nombre
+  // Y mismo tipo; el mismo nombre con otro tipo sí se permite.
+  const takenCombos = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const b of user?.businesses ?? []) {
+      set.add(`${b.name.trim().toLowerCase()}|${b.productCode}`);
+    }
+    return set;
+  }, [user]);
+
+  const normalized = businessName.trim().toLowerCase();
+  const isComboTaken = (code: string) =>
+    !!normalized && takenCombos.has(`${normalized}|${code}`);
+  const takenMessage = (code: string) => {
+    const p = PRODUCTS.find((x) => x.code === code);
+    return `Esta cuenta ya tiene un negocio llamado '${businessName.trim()}' de tipo ${p?.shortName ?? code}.`;
+  };
 
   const slugPreview = businessName
     .toLowerCase()
@@ -33,9 +54,13 @@ export function OnboardingPage() {
       setError('Ingresá el nombre del negocio.');
       return;
     }
+    if (isComboTaken(productCode)) {
+      setError(`${takenMessage(productCode)} Elegí otro tipo o cambiá el nombre.`);
+      return;
+    }
     setIsSubmitting(true);
     setError('');
-    const result = await createBusiness(businessName.trim());
+    const result = await createBusiness(businessName.trim(), productCode);
     setIsSubmitting(false);
     if (result.error) {
       setError(result.error);
@@ -149,6 +174,65 @@ export function OnboardingPage() {
               onChange={(e) => setBusinessName(e.target.value)}
               autoComplete="organization"
             />
+
+            {/* Tipo de negocio (= producto). Las combinaciones (nombre+tipo)
+                que la cuenta ya tiene se muestran griseadas. */}
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-1.5">
+                Tipo de negocio
+              </label>
+              <div className="grid grid-cols-1 gap-2">
+                {PRODUCTS.map((p) => {
+                  const taken = isComboTaken(p.code);
+                  const disabled = !p.isAvailable || taken;
+                  const selected = productCode === p.code;
+                  return (
+                    <button
+                      key={p.code}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => setProductCode(p.code)}
+                      className={
+                        'flex items-center justify-between gap-3 px-3.5 py-3 rounded-lg border text-left transition-colors ' +
+                        (disabled
+                          ? 'opacity-50 cursor-not-allowed bg-[var(--color-bg-surface-hover)] border-[var(--color-border-primary)]'
+                          : selected
+                            ? 'border-accent-500 bg-accent-500/5'
+                            : 'border-[var(--color-border-primary)] bg-[var(--color-bg-surface)] hover:border-accent-500/50')
+                      }
+                      aria-pressed={selected}
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-[var(--color-text-primary)]">
+                          {p.name}
+                        </span>
+                        <span className="block text-xs text-[var(--color-text-secondary)] mt-0.5 truncate">
+                          {taken ? takenMessage(p.code) : p.description}
+                        </span>
+                      </span>
+                      {taken ? (
+                        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-[var(--color-bg-surface-hover)] text-[var(--color-text-secondary)]">
+                          Ya lo tenés
+                        </span>
+                      ) : !p.isAvailable ? (
+                        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-[var(--color-bg-surface-hover)] text-[var(--color-text-secondary)]">
+                          Próximamente
+                        </span>
+                      ) : (
+                        <span
+                          className={
+                            'shrink-0 w-4 h-4 rounded-full border-2 flex items-center justify-center ' +
+                            (selected ? 'border-accent-500' : 'border-[var(--color-border-primary)]')
+                          }
+                        >
+                          {selected && <span className="w-2 h-2 rounded-full bg-accent-500" />}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             {/* Slug preview */}
             <div>
