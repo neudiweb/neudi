@@ -41,7 +41,8 @@ export type AppointmentStatus =
   | 'EXPIRED'
   | 'CANCELLED'
   | 'COMPLETED'
-  | 'NO_SHOW';
+  | 'NO_SHOW'
+  | 'DEPOSIT_EXPIRED';
 
 // Lowercase variant for UI components
 export type AppointmentStatusLower =
@@ -52,7 +53,8 @@ export type AppointmentStatusLower =
   | 'expired'
   | 'cancelled'
   | 'completed'
-  | 'no_show';
+  | 'no_show'
+  | 'deposit_expired';
 
 export interface BusinessHours {
   Monday: { open: boolean; start: string; end: string };
@@ -108,6 +110,10 @@ export interface SelectedAppointment {
   totalPrice: number;
   status: AppointmentStatusLower;
   requiresDeposit: boolean;
+  depositAmount?: number | null;
+  depositChannel?: 'mp' | 'transfer' | null;
+  paymentStatus?: string;
+  holdExpiresAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
   serviceId?: string;

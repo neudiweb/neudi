@@ -7,6 +7,7 @@ const VALID_TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED', 'EXPIRED'],
   CONFIRMED: ['COMPLETED', 'NO_SHOW', 'CANCELLED'],
   REQUIRES_DEPOSIT: ['CONFIRMED', 'EXPIRED', 'CANCELLED'],
+  DEPOSIT_EXPIRED: ['CONFIRMED', 'CANCELLED', 'EXPIRED'],
   REJECTED: [],
   EXPIRED: [],
   CANCELLED: [],
@@ -239,6 +240,29 @@ export async function updateAppointmentStatusLower(
   status: AppointmentStatusLower
 ): Promise<{ success: boolean; error?: string }> {
   return updateAppointmentStatus(appointmentId, toDbStatus(status));
+}
+
+/**
+ * Confirma la seña de un turno como paga por transferencia (RPC del servidor,
+ * solo OWNER/ADMIN). Sirve para turnos PENDING, REQUIRES_DEPOSIT y hasta
+ * DEPOSIT_EXPIRED (reactivación).
+ */
+export async function markDepositPaidByTransfer(
+  appointmentId: string
+): Promise<{ success: boolean; error?: string }> {
+  const { data, error } = await ((supabase as any).rpc('mark_deposit_paid_by_transfer', {
+    p_appointment_id: appointmentId,
+  })) as { data: { success: boolean; message?: string; error?: string } | null; error: unknown };
+
+  if (error) {
+    console.error('Error marcando seña pagada:', error);
+    const msg = (error as { message?: string })?.message;
+    return { success: false, error: msg || 'No pudimos confirmar la transferencia' };
+  }
+  if (!data?.success) {
+    return { success: false, error: data?.message || 'No pudimos confirmar la transferencia' };
+  }
+  return { success: true };
 }
 
 export async function getBusinessAppointments(

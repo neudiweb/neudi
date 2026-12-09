@@ -137,6 +137,8 @@ export function appointmentClass(status: string): string {
     case 'pending':
     case 'requires_deposit':
       return 'ap-appt-pending';
+    case 'deposit_expired':
+      return 'ap-appt-red';
     case 'rejected':
     case 'no_show':
       return 'ap-appt-red';

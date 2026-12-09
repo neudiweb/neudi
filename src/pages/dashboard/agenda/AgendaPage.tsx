@@ -333,6 +333,7 @@ export function AgendaPage() {
           onClose={() => setSelectedAppointment(null)}
           onReschedule={openRescheduleModal}
           onUpdateStatus={updateStatus}
+          onRefetch={refetchAgenda}
         />
       )}
 

@@ -63,6 +63,7 @@ Deno.serve(async (req) => {
     business_id?: string;
     type?: string;
     appointment_id?: string;
+    customer_name?: string;
     appointments?: Array<{ id: string; customer_name: string; start_at: string }>;
   };
   try {
@@ -130,6 +131,29 @@ Deno.serve(async (req) => {
       .join("  •  ")
       .slice(0, 250);
     tag = `upcoming-${businessId}`;
+  } else if (type === "deposit_paid") {
+    const { data: appt } = await supabase
+      .from("appointments")
+      .select("customer_name, start_at, deposit_amount")
+      .eq("id", payload.appointment_id ?? "")
+      .maybeSingle();
+
+    const when = appt?.start_at ? formatInTz(appt.start_at, tz) : "";
+    const amount = appt?.deposit_amount
+      ? `$${Number(appt.deposit_amount).toLocaleString("es-AR")}`
+      : "";
+    title = "💰 Seña pagada";
+    body = [appt?.customer_name ?? payload.customer_name, amount, when && `${when} hs`]
+      .filter(Boolean)
+      .join(" · ");
+    tag = `deposit-paid-${payload.appointment_id ?? businessId}`;
+  } else if (type === "deposit_expired") {
+    title = "⌛ Seña no paga";
+    body = [
+      payload.customer_name ?? "Un cliente",
+      "no pago la seña a tiempo — el turno expiró, podés reactivarlo",
+    ].join(" · ");
+    tag = `deposit-expired-${payload.appointment_id ?? businessId}`;
   } else {
     return Response.json({ error: `Unknown type: ${type}` }, { status: 400 });
   }

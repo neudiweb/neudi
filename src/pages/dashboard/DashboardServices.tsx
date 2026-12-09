@@ -21,6 +21,9 @@ interface ServiceItem {
   durationMinutes: number;
   price: number;
   is_active: boolean;
+  deposit_mode: 'none' | 'optional' | 'mandatory';
+  deposit_percent: number | null;
+  deposit_charge_mp_fee: boolean;
 }
 
 const serviceIcon = (
@@ -31,7 +34,7 @@ export function DashboardServices() {
   const { businessSlug, role } = useAuth();
   // Los empleados (STAFF) pueden ver los servicios pero no modificarlos.
   const canEdit = role === 'OWNER' || role === 'ADMIN';
-  const { businessId } = useBusiness(businessSlug);
+  const { business, businessId } = useBusiness(businessSlug);
   const [services, setServices] = React.useState<ServiceItem[]>([]);
   const [showForm, setShowForm] = React.useState(false);
   const [showSuccess, setShowSuccess] = React.useState(false);
@@ -49,6 +52,10 @@ export function DashboardServices() {
   const [formDescription, setFormDescription] = React.useState('');
   const [formDuration, setFormDuration] = React.useState('30');
   const [formPrice, setFormPrice] = React.useState(0);
+  // Seña por servicio (plan-pagos.md §4.1)
+  const [formDepositMode, setFormDepositMode] = React.useState<'none' | 'optional' | 'mandatory'>('none');
+  const [formDepositPercent, setFormDepositPercent] = React.useState('');
+  const [formDepositChargeFee, setFormDepositChargeFee] = React.useState(true);
 
   const fetchServices = React.useCallback(async (bizId: string) => {
     if (!bizId) return;
@@ -69,6 +76,9 @@ export function DashboardServices() {
         durationMinutes: s.duration_minutes,
         price: s.price,
         is_active: s.is_active ?? true,
+        deposit_mode: s.deposit_mode ?? 'none',
+        deposit_percent: s.deposit_percent ?? null,
+        deposit_charge_mp_fee: s.deposit_charge_mp_fee ?? true,
       })));
     } catch (e) {
       console.error('Error fetching services:', e);
@@ -126,6 +136,9 @@ export function DashboardServices() {
     setFormDescription('');
     setFormDuration('30');
     setFormPrice(0);
+    setFormDepositMode('none');
+    setFormDepositPercent('');
+    setFormDepositChargeFee(true);
   };
 
   // System back gesture closes the service form instead of navigating
@@ -145,6 +158,11 @@ export function DashboardServices() {
     setFormDescription(service.description);
     setFormDuration(String(service.durationMinutes));
     setFormPrice(service.price);
+    setFormDepositMode(service.deposit_mode);
+    setFormDepositPercent(
+      service.deposit_percent != null ? String(service.deposit_percent) : ''
+    );
+    setFormDepositChargeFee(service.deposit_charge_mp_fee);
     setShowForm(true);
   };
 
@@ -165,11 +183,25 @@ export function DashboardServices() {
       return;
     }
 
+    // Seña: el porcentaje es obligatorio si el servicio pide seña.
+    let depositPercent: number | null = null;
+    if (formDepositMode !== 'none') {
+      const pct = Number(formDepositPercent);
+      if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
+        setSaveError('Ingresá un porcentaje de seña válido (entre 1 y 100).');
+        return;
+      }
+      depositPercent = Math.round(pct * 100) / 100;
+    }
+
     const serviceData = {
       name: formName,
       description: formDescription || null,
       duration_minutes: duration,
       price: formPrice,
+      deposit_mode: formDepositMode,
+      deposit_percent: depositPercent,
+      deposit_charge_mp_fee: formDepositChargeFee,
     };
 
     try {
@@ -784,6 +816,100 @@ export function DashboardServices() {
                       <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold pointer-events-none" style={{ color: 'var(--ed-muted)' }}>ARS</span>
                     </div>
                   </div>
+                </div>
+
+                {/* Seña (depósito) por servicio — plan-pagos.md §4.1 */}
+                <div>
+                  <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--ed-ink-soft)' }}>Seña (depósito)</label>
+                  <select
+                    value={formDepositMode}
+                    onChange={(e) => setFormDepositMode(e.target.value as 'none' | 'optional' | 'mandatory')}
+                    className="ed-input"
+                    aria-label="Tipo de seña"
+                  >
+                    <option value="none">Sin seña</option>
+                    <option value="optional">Opcional</option>
+                    <option value="mandatory">Obligatoria</option>
+                  </select>
+
+                  {formDepositMode !== 'none' && (
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--ed-muted)' }}>
+                          Porcentaje de la seña
+                        </label>
+                        <div className="relative" style={{ maxWidth: 200 }}>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={formDepositPercent}
+                            onChange={(e) => {
+                              const v = e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.');
+                              setFormDepositPercent(v);
+                            }}
+                            placeholder="Ej: 30"
+                            aria-label="Porcentaje de seña"
+                            className="ed-input pr-10"
+                          />
+                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold pointer-events-none" style={{ color: 'var(--ed-muted)' }}>%</span>
+                        </div>
+                        {(() => {
+                          const pct = Number(formDepositPercent);
+                          if (!Number.isFinite(pct) || pct <= 0 || formPrice <= 0) return null;
+                          const base = Math.round(formPrice * pct) / 100;
+                          const feePct = Number(business?.mp_fee_percent ?? 8);
+                          const withFee = Math.round(base * (1 + feePct / 100) * 100) / 100;
+                          return (
+                            <div className="mt-2 space-y-1">
+                              <p className="text-xs" style={{ color: 'var(--ed-ink-soft)' }}>
+                                El cliente paga una seña de{' '}
+                                <strong className="font-mono">${base.toLocaleString('es-AR')}</strong>
+                                {formDepositChargeFee && (
+                                  <> y <strong className="font-mono">${withFee.toLocaleString('es-AR')}</strong> si paga con Mercado Pago</>
+                                )}
+                                {formDepositMode === 'mandatory' ? ' (obligatoria para reservar).' : '.'}
+                              </p>
+                            </div>
+                          );
+                        })()}
+                      </div>
+
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>
+                            Cobrar comisión de Mercado Pago al cliente
+                          </p>
+                          <p className="text-[11px] mt-0.5" style={{ color: 'var(--ed-muted)' }}>
+                            Suma el costo de la comisión al monto de la seña pagada con MP.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setFormDepositChargeFee((v) => !v)}
+                          data-on={formDepositChargeFee}
+                          className="ed-switch"
+                          role="switch"
+                          aria-checked={formDepositChargeFee}
+                          aria-label="Cobrar comisión de Mercado Pago al cliente"
+                        />
+                      </div>
+
+                      {/* Aviso de comisión MP (decisión: avisar al dueño al crear/editar servicio con seña) */}
+                      <div
+                        className="rounded-xl px-3 py-2.5 text-[11px] leading-relaxed"
+                        style={{
+                          background: 'color-mix(in srgb, #F59E0B 10%, transparent)',
+                          border: '1px solid color-mix(in srgb, #F59E0B 30%, transparent)',
+                          color: 'var(--ed-ink-soft)',
+                        }}
+                        role="note"
+                      >
+                        <strong>Aviso:</strong> Mercado Pago cobra una comisión por cada pago (por defecto{' '}
+                        {Number(business?.mp_fee_percent ?? 8)}%, editable en Configuración → Pagos). Neudi no absorbe esa
+                        comisión: si la activás, el cliente la paga encima; si no, la absorbés vos.
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-end gap-3 pt-2">

@@ -25,7 +25,7 @@ const LANE_DEFS: {
   {
     id: 'pending',
     label: 'Pendientes',
-    statuses: ['pending', 'requires_deposit'],
+    statuses: ['pending', 'requires_deposit', 'deposit_expired'],
     dot: '#F59E0B',
     emptyHint: 'Nada pendiente',
   },

@@ -4,7 +4,7 @@ import type { AppointmentStatus, AppointmentStatusLower } from '@/types/index';
  * Statuses considered "pending" (used for counts and calendar badges).
  * Stored uppercase, matching the DB values.
  */
-export const PENDING_STATUSES = ['PENDING', 'REQUIRES_DEPOSIT'];
+export const PENDING_STATUSES = ['PENDING', 'REQUIRES_DEPOSIT', 'DEPOSIT_EXPIRED'];
 
 /**
  * Maps a raw DB status (uppercase) to the lowercase status used in the app.
@@ -17,6 +17,7 @@ export function mapDbStatus(status: string): AppointmentStatusLower {
     COMPLETED: 'completed',
     CANCELLED: 'cancelled',
     REQUIRES_DEPOSIT: 'requires_deposit',
+    DEPOSIT_EXPIRED: 'deposit_expired',
     REJECTED: 'rejected',
     EXPIRED: 'expired',
     NO_SHOW: 'no_show',
@@ -31,6 +32,7 @@ export const STATUS_LABELS: Record<AppointmentStatusLower, string> = {
   completed: 'Completado',
   cancelled: 'Cancelado',
   requires_deposit: 'Requiere depósito',
+  deposit_expired: 'Seña no paga',
   rejected: 'Rechazado',
   expired: 'Expirado',
   no_show: 'No asistió',

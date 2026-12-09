@@ -65,6 +65,7 @@ export const VARIANTS: { id: Variant; label: string; icon: React.ReactNode }[] =
 export const STATUS_BAR_COLORS: Record<AppointmentStatusLower, string> = {
   pending: '#F59E0B',
   requires_deposit: '#F59E0B',
+  deposit_expired: '#F97316',
   confirmed: 'var(--color-accent-500)',
   completed: 'var(--color-accent-500)',
   cancelled: 'var(--ap-muted)',
@@ -78,6 +79,7 @@ const BADGE_MAP: Record<AppointmentStatusLower, string> = {
   completed: 'ap-badge--success',
   pending: 'ap-badge--warning',
   requires_deposit: 'ap-badge--warning',
+  deposit_expired: 'ap-badge--danger',
   rejected: 'ap-badge--danger',
   no_show: 'ap-badge--danger',
   cancelled: 'ap-badge--default',

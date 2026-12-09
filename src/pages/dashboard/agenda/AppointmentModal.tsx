@@ -3,6 +3,8 @@ import { Modal } from '@/components/ui/Modal';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { formatDate } from '@/utils/dateTime';
 import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index';
+import { useAuth } from '@/contexts/AuthContext';
+import { markDepositPaidByTransfer } from '@/services/appointmentService';
 import { ApStatusBadge } from './shared';
 
 interface AppointmentModalProps {
@@ -11,6 +13,26 @@ interface AppointmentModalProps {
   onClose: () => void;
   onReschedule: (appointment: SelectedAppointment) => void;
   onUpdateStatus: (id: string, status: AppointmentStatusLower) => void;
+  /** Refresca la agenda después de confirmar una seña por transferencia. */
+  onRefetch?: () => void;
+}
+
+const DEPOSIT_PAYMENT_LABELS: Record<string, string> = {
+  none: 'Sin pagar',
+  pending: 'Pago en proceso',
+  paid: 'Paga',
+  manual_transfer: 'Paga (transferencia)',
+  refunded: 'Reintegrada',
+  expired: 'Vencida',
+};
+
+function formatHoldCountdown(msLeft: number): string {
+  const totalSec = Math.max(0, Math.floor(msLeft / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 /**
@@ -25,10 +47,53 @@ export function AppointmentModal({
   onClose,
   onReschedule,
   onUpdateStatus,
+  onRefetch,
 }: AppointmentModalProps) {
   // System back gesture (Android / iOS swipe) closes the modal instead of
   // leaving the app; closing from the UI keeps the history stack in sync.
   useModalBackGesture(true, onClose);
+
+  const { role } = useAuth();
+  const [confirmingTransfer, setConfirmingTransfer] = React.useState(false);
+  const [transferError, setTransferError] = React.useState<string | null>(null);
+  const [holdNow, setHoldNow] = React.useState(() => Date.now());
+
+  // Countdown del hold de seña (se refresca cada segundo mientras el turno
+  // esté esperando pago).
+  const holdActive =
+    appointment.status === 'requires_deposit' &&
+    !!appointment.holdExpiresAt &&
+    appointment.paymentStatus !== 'paid' &&
+    appointment.paymentStatus !== 'manual_transfer';
+  React.useEffect(() => {
+    if (!holdActive) return;
+    const t = window.setInterval(() => setHoldNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [holdActive]);
+
+  const canConfirmTransfer =
+    (role === 'OWNER' || role === 'ADMIN') &&
+    appointment.depositAmount != null &&
+    appointment.depositAmount > 0 &&
+    appointment.paymentStatus !== 'paid' &&
+    appointment.paymentStatus !== 'manual_transfer' &&
+    ['pending', 'requires_deposit', 'deposit_expired'].includes(appointment.status);
+
+  const handleConfirmTransfer = async () => {
+    setTransferError(null);
+    setConfirmingTransfer(true);
+    try {
+      const res = await markDepositPaidByTransfer(appointment.id);
+      if (!res.success) {
+        setTransferError(res.error || 'No pudimos confirmar la transferencia');
+        return;
+      }
+      onRefetch?.();
+      onClose();
+    } finally {
+      setConfirmingTransfer(false);
+    }
+  };
 
   const closeBtnRef = React.useRef<HTMLButtonElement>(null);
   const topRef = React.useRef<HTMLDivElement>(null);
@@ -225,6 +290,73 @@ export function AppointmentModal({
           <ApStatusBadge status={appointment.status} />
         </div>
 
+        {/* Seña / depósito */}
+        {appointment.depositAmount != null && appointment.depositAmount > 0 && (
+          <div className="ap-card" style={{ padding: '14px 16px' }}>
+            <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 10 }}>Seña</p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <span style={{ fontSize: 14, color: 'var(--ap-ink)' }}>Monto</span>
+              <span className="ap-mono" style={{ fontWeight: 700, fontSize: 18, color: 'var(--ap-ink)' }}>
+                ${appointment.depositAmount.toLocaleString('es-AR')}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
+              <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Estado del pago</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)' }}>
+                {DEPOSIT_PAYMENT_LABELS[appointment.paymentStatus ?? 'none'] ?? '—'}
+              </span>
+            </div>
+            {appointment.depositChannel && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
+                <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Canal</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)' }}>
+                  {appointment.depositChannel === 'mp' ? 'Mercado Pago' : 'Transferencia'}
+                </span>
+              </div>
+            )}
+            {holdActive && appointment.holdExpiresAt && (
+              <div style={{
+                marginTop: 10, padding: '8px 10px', borderRadius: 10,
+                background: 'color-mix(in srgb, #F59E0B 12%, transparent)',
+                fontSize: 12, fontWeight: 600,
+                color: appointment.holdExpiresAt && new Date(appointment.holdExpiresAt).getTime() <= holdNow
+                  ? '#DC2626' : '#B45309',
+              }}>
+                {appointment.holdExpiresAt && new Date(appointment.holdExpiresAt).getTime() <= holdNow
+                  ? 'El tiempo para pagar la seña venció'
+                  : `El cliente tiene ${formatHoldCountdown(new Date(appointment.holdExpiresAt).getTime() - holdNow)} para pagar la seña`}
+              </div>
+            )}
+            {appointment.status === 'deposit_expired' && (
+              <div style={{
+                marginTop: 10, padding: '8px 10px', borderRadius: 10,
+                background: 'color-mix(in srgb, #F43F5E 10%, transparent)',
+                fontSize: 12, fontWeight: 600, color: '#BE123C',
+              }}>
+                El cliente no pagó la seña a tiempo. Podés reactivar el turno confirmando el pago por transferencia.
+              </div>
+            )}
+            {canConfirmTransfer && (
+              <>
+                <button
+                  onClick={handleConfirmTransfer}
+                  disabled={confirmingTransfer}
+                  className="ap-cta"
+                  style={{ width: '100%', justifyContent: 'center', padding: '11px 16px', fontSize: 13, marginTop: 12, opacity: confirmingTransfer ? 0.6 : 1 }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  {confirmingTransfer ? 'Confirmando…' : 'Seña pagada por transferencia'}
+                </button>
+                {transferError && (
+                  <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{transferError}</p>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         {/* Actions */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
           {(appointment.status === 'pending' || appointment.status === 'confirmed') && (
@@ -251,6 +383,11 @@ export function AppointmentModal({
                 Cancelar turno
               </button>
             </>
+          )}
+          {appointment.status === 'deposit_expired' && (
+            <button onClick={() => { onUpdateStatus(appointment.id, 'cancelled'); onClose(); }} className="ap-today-btn" style={{ width: '100%', padding: '13px 18px', fontSize: 14, borderColor: 'rgba(244,63,94,0.4)', color: '#E11D48' }}>
+              Cancelar turno
+            </button>
           )}
           {appointment.status === 'confirmed' && (
             <>

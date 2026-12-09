@@ -122,6 +122,9 @@ export interface Database {
           price: number;
           currency: string;
           is_active: boolean;
+          deposit_mode: 'none' | 'optional' | 'mandatory';
+          deposit_percent: number | null;
+          deposit_charge_mp_fee: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -133,6 +136,9 @@ export interface Database {
           price: number;
           currency: string;
           is_active: boolean;
+          deposit_mode?: 'none' | 'optional' | 'mandatory';
+          deposit_percent?: number | null;
+          deposit_charge_mp_fee?: boolean;
         };
         Update: Partial<{
           business_id: string;
@@ -142,6 +148,9 @@ export interface Database {
           price: number;
           currency: string;
           is_active: boolean;
+          deposit_mode: 'none' | 'optional' | 'mandatory';
+          deposit_percent: number | null;
+          deposit_charge_mp_fee: boolean;
         }>;
       };
       business_hours: {
@@ -186,8 +195,14 @@ export interface Database {
           notes: string | null;
           start_at: string;
           end_at: string;
-          status: 'PENDING' | 'CONFIRMED' | 'REQUIRES_DEPOSIT' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+          status: 'PENDING' | 'CONFIRMED' | 'REQUIRES_DEPOSIT' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW' | 'DEPOSIT_EXPIRED';
           expires_at: string | null;
+          deposit_amount: number | null;
+          deposit_percent_snapshot: Array<{ service_id: string; percent: number | null; amount: number; charge_fee: boolean }> | null;
+          deposit_channel: 'mp' | 'transfer' | null;
+          payment_status: 'none' | 'pending' | 'paid' | 'manual_transfer' | 'refunded' | 'expired';
+          deposit_paid_at: string | null;
+          hold_expires_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -201,7 +216,7 @@ export interface Database {
           notes: string | null;
           start_at: string;
           end_at: string;
-          status: 'PENDING' | 'CONFIRMED' | 'REQUIRES_DEPOSIT' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+          status: 'PENDING' | 'CONFIRMED' | 'REQUIRES_DEPOSIT' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW' | 'DEPOSIT_EXPIRED';
           expires_at: string | null;
         };
         Update: Partial<{
@@ -214,7 +229,7 @@ export interface Database {
           notes: string | null;
           start_at: string;
           end_at: string;
-          status: 'PENDING' | 'CONFIRMED' | 'REQUIRES_DEPOSIT' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+          status: 'PENDING' | 'CONFIRMED' | 'REQUIRES_DEPOSIT' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW' | 'DEPOSIT_EXPIRED';
           expires_at: string | null;
         }>;
       };

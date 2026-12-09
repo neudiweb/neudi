@@ -21,6 +21,10 @@ export interface AgendaAppointment {
   endTime: string;
   status: AppointmentStatusLower;
   requiresDeposit: boolean;
+  depositAmount?: number | null;
+  depositChannel?: 'mp' | 'transfer' | null;
+  paymentStatus?: string;
+  holdExpiresAt?: string | null;
   serviceDetails?: Array<{ name: string; price: number; duration_minutes: number }>;
   createdAt?: string;
   updatedAt?: string;
@@ -89,6 +93,7 @@ export function useAgendaData(
             `
             id, business_id, customer_name, customer_phone, customer_email, notes,
             start_at, end_at, status, created_at, updated_at, assigned_employee_id,
+            deposit_amount, deposit_channel, payment_status, hold_expires_at,
             appointment_services:appointment_services(service_id, service_name, price, duration_minutes)
           `
           )
@@ -134,7 +139,12 @@ export function useAgendaData(
               time: formatTimeInTimezone(apt.start_at, bizTimezone),
               endTime: formatTimeInTimezone(apt.end_at, bizTimezone),
               status: mapDbStatus(apt.status),
-              requiresDeposit: false,
+              requiresDeposit:
+                apt.status === 'REQUIRES_DEPOSIT' || apt.status === 'DEPOSIT_EXPIRED',
+              depositAmount: apt.deposit_amount != null ? Number(apt.deposit_amount) : null,
+              depositChannel: apt.deposit_channel ?? null,
+              paymentStatus: apt.payment_status ?? 'none',
+              holdExpiresAt: apt.hold_expires_at ?? null,
               serviceDetails: serviceDetails.length > 0 ? serviceDetails : undefined,
               createdAt: apt.created_at,
               updatedAt: apt.updated_at,
