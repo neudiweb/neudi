@@ -249,15 +249,18 @@ export function AppointmentModal({
   const whatsappMessage = `Hola ${appointment.clientName}, recordá que el día ${formatDate(appointment.date, bizTimezone)} a las ${appointment.time} tenés turno para: ${appointment.serviceNames}. ¡Te esperamos!`;
   const whatsappHref = `https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage)}`;
 
-  // Estado de la seña: ¿sigue impaga? ¿el hold sigue vivo?
+  // Estado de la seña: ¿el turno TIENE seña? ¿sigue impaga? ¿el hold sigue vivo?
+  const hasDeposit = appointment.depositAmount != null && appointment.depositAmount > 0;
   const depositUnpaid =
     appointment.paymentStatus !== 'paid' && appointment.paymentStatus !== 'manual_transfer';
   const holdOk =
     !appointment.holdExpiresAt || new Date(appointment.holdExpiresAt).getTime() > holdNow;
 
-  // Cobrar la SEÑA: turnos que la esperan — seña obligatoria (REQUIRES_DEPOSIT,
-  // con hold) u opcional (PENDING, sin hold).
+  // Cobrar la SEÑA: solo si el turno tiene seña configurada (servicios con
+  // deposit_mode none → el servidor la rechazaría con no_deposit) y la espera:
+  // seña obligatoria (REQUIRES_DEPOSIT, con hold) u opcional (PENDING, sin hold).
   const canChargeDeposit =
+    hasDeposit &&
     (appointment.status === 'requires_deposit' || appointment.status === 'pending') &&
     depositUnpaid &&
     holdOk;
@@ -271,7 +274,6 @@ export function AppointmentModal({
   // Montos a cobrar — mismos cálculos que hace mp-create-preference server-side
   // (el snapshot de seña trae los importes por servicio y el flag de recargo).
   const feePct = Number(mpFeePercent ?? 8);
-  const hasDeposit = appointment.depositAmount != null && appointment.depositAmount > 0;
   const depositBase = depositSnapshot
     ? depositSnapshot.reduce((s, i) => s + (Number(i.amount) || 0), 0)
     : (appointment.depositAmount ?? 0);
