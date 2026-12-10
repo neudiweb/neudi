@@ -52,17 +52,22 @@ export function ParticleField() {
   );
 }
 
-/** Grid overlay del estilo auth (60px grid, animation gridMove) */
+/** Grid overlay del estilo auth (60px grid, animation gridMove).
+ *  El wrapper con overflow-hidden recorta el translate(60px,60px) de la
+ *  animación: sin él, el grid desbordaba el contenedor raíz y generaba un
+ *  segundo scroll fantasma en mobile (bug del doble scroll en /register). */
 export function GridOverlay() {
   return (
-    <div
-      className="absolute inset-0 opacity-[0.03] dark:opacity-[0.06] pointer-events-none"
-      style={{
-        backgroundImage: `linear-gradient(color-mix(in srgb, var(--color-accent-500) 50%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-accent-500) 50%, transparent) 1px, transparent 1px)`,
-        backgroundSize: '60px 60px',
-        animation: 'gridMove 20s linear infinite',
-      }}
-    />
+    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      <div
+        className="absolute -inset-[120px] opacity-[0.03] dark:opacity-[0.06]"
+        style={{
+          backgroundImage: `linear-gradient(color-mix(in srgb, var(--color-accent-500) 50%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-accent-500) 50%, transparent) 1px, transparent 1px)`,
+          backgroundSize: '60px 60px',
+          animation: 'gridMove 20s linear infinite',
+        }}
+      />
+    </div>
   );
 }
 

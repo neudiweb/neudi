@@ -7,7 +7,9 @@ interface AuthLayoutProps {
   children: React.ReactNode;
   /** Clase de ancho del contenedor de contenido (por defecto max-w-md) */
   maxWidth?: string;
-  /** Renderiza la página con overflow-y-auto (forms largos) en vez de overflow-hidden */
+  /** Deja scrollear la página (forms largos): el scroll lo maneja el documento,
+   *  no un contenedor propio — un overflow-y-auto acá generaba un doble
+   *  scroll en mobile (el root competía con el scroll del body). */
   scroll?: boolean;
   showThemeToggle?: boolean;
   showGrid?: boolean;
@@ -34,7 +36,7 @@ export function AuthLayout({
   const { isDark } = useTheme();
 
   return (
-    <div className={`relative min-h-screen ${scroll ? 'overflow-y-auto overflow-x-hidden' : 'overflow-hidden'} transition-colors duration-700 ${isDark ? 'bg-zinc-950' : 'bg-gradient-to-br from-accent-100 via-white to-accent-100'}`}>
+    <div className={`relative min-h-screen ${scroll ? 'overflow-x-clip' : 'overflow-hidden'} transition-colors duration-700 ${isDark ? 'bg-zinc-950' : 'bg-gradient-to-br from-accent-100 via-white to-accent-100'}`}>
       <NoiseOverlay />
       {showThemeToggle && <ThemeToggle />}
       <AuroraBackground />
