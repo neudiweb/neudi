@@ -147,12 +147,16 @@ async function loadUserFromSession(): Promise<AuthState> {
     const userBusinesses: UserBusiness[] = businessesData.map(mapRawBusiness);
 
     // Preferencia de negocio activo:
-    // 1. La guardada en sessionStorage (si el negocio todavía existe).
+    // 1. La guardada en localStorage por usuario (persiste entre sesiones;
+    //    si el negocio todavía existe). Fallback legacy a sessionStorage.
     // 2. Si no, un negocio CON ACCESO al producto (trial/activo/grace) — así
     //    un usuario que ya tiene un negocio activo no queda trabado en el
     //    paywall solo porque creó (o quedó enganchado a) otro negocio nuevo.
     // 3. Si no hay ninguno, el más reciente.
-    const savedBusinessId = typeof window !== 'undefined' ? sessionStorage.getItem('selectedBusinessId') : null;
+    const prefKey = `selectedBusinessId:${session.user.id}`;
+    const savedBusinessId = typeof window !== 'undefined'
+      ? window.localStorage.getItem(prefKey) ?? window.sessionStorage.getItem('selectedBusinessId')
+      : null;
     const savedBiz = savedBusinessId
       ? userBusinesses.find(b => b.businessId === savedBusinessId)
       : undefined;
@@ -374,9 +378,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
       setState({ user, isLoading: false });
       
-      // Save selected business preference
+      // Save selected business preference (por usuario, persiste entre sesiones).
       if (typeof window !== 'undefined') {
-        sessionStorage.setItem('selectedBusinessId', businessId);
+        const userId = session.data.session?.user.id;
+        if (userId) {
+          window.localStorage.setItem(`selectedBusinessId:${userId}`, businessId);
+        }
+        // Legacy: también en sessionStorage para pestañas abiertas de la versión anterior.
+        window.sessionStorage.setItem('selectedBusinessId', businessId);
       }
       
       // Force full reload to pick up the new business
