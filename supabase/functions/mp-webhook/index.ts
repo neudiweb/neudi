@@ -298,8 +298,21 @@ Deno.serve(async (req) => {
       const altJson = (await alt.json()) as {
         results?: Array<{ collection?: MpPayment }>;
       };
-      const found = altJson.results?.[0]?.collection ?? null;
-      if (!found) console.error("collections/search sin results para", paymentId);
+      // IMPORTANTÍSIMO: official_payment_id NO filtra exacto — devuelve varias
+      // colecciones del seller en orden indeterminado. Hay que buscar por id.
+      const found =
+        altJson.results?.find(
+          (r) => Number(r.collection?.id) === Number(paymentId),
+        )?.collection ?? null;
+      if (!found) {
+        console.error(
+          "collections/search sin match exacto de id para",
+          paymentId,
+          "(results:",
+          altJson.results?.length ?? 0,
+          ")",
+        );
+      }
       return found;
     } catch (err) {
       console.error("Error consultando MP:", err instanceof Error ? err.message : err);
@@ -352,9 +365,14 @@ Deno.serve(async (req) => {
   const mpPaymentId = Number(payment.id);
   const { data: existing } = await supabaseAdmin
     .from("mp_payments")
-    .select("id")
+    .select("id, status")
     .eq("mp_payment_id", mpPaymentId)
     .maybeSingle();
+
+  // Idempotencia: MP reintenta webhooks (y nosotros también podemos re-enviar
+  // a mano). Si este pago YA está conciliado como approved, registramos pero
+  // NO volvemos a extender el acceso (+30 días por cada reintento era un bug).
+  const alreadyApproved = existing?.status === "approved";
 
   const row = {
     business_id: effectiveBizId,
@@ -376,7 +394,7 @@ Deno.serve(async (req) => {
   }
 
   // ¿Es una seña o una suscripción nuestra, y está approved?
-  if (payment.status === "approved") {
+  if (payment.status === "approved" && !alreadyApproved) {
     if (extRef.startsWith("dep:")) {
       await confirmDeposit(effectiveBizId, extRef.slice(4), payment);
     } else if (extRef.startsWith("sub:") && productCode) {
