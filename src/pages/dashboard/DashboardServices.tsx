@@ -311,6 +311,37 @@ export function DashboardServices() {
     </button>
   );
 
+  // Chip compacto de seña: de un vistazo se ve qué servicios piden seña y cuánto.
+  const DepositChip = ({ service }: { service: ServiceItem }) => {
+    if (service.deposit_mode === 'none' || service.deposit_percent == null) {
+      return (
+        <span className="text-[10px] font-semibold" style={{ color: 'var(--ed-muted)' }}>
+          Sin seña
+        </span>
+      );
+    }
+    const mandatory = service.deposit_mode === 'mandatory';
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap"
+        style={{
+          background: mandatory
+            ? 'color-mix(in srgb, var(--color-accent-500) 10%, transparent)'
+            : 'var(--ed-paper-deep)',
+          border: `1px solid ${mandatory
+            ? 'color-mix(in srgb, var(--color-accent-500) 30%, transparent)'
+            : 'var(--ed-hairline-soft)'}`,
+          color: mandatory ? 'var(--color-accent-600)' : 'var(--ed-ink-soft)',
+        }}
+      >
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" strokeLinecap="round" />
+        </svg>
+        {mandatory ? 'Seña obligatoria' : 'Seña opcional'} · {service.deposit_percent}%
+      </span>
+    );
+  };
+
   const DeleteButton = ({ service, className }: { service: ServiceItem; className?: string }) => (
     <button
       onClick={() => handleDelete(service.id)}
@@ -378,6 +409,9 @@ export function DashboardServices() {
             <p className="text-2xl font-bold tracking-tight" style={{ color: 'var(--ed-ink)', fontFamily: 'var(--ed-font-display)' }}>
               {formatPrice(service.price)}
             </p>
+            <div className="mt-1.5">
+              <DepositChip service={service} />
+            </div>
           </div>
           <div
             className="flex items-center gap-2 px-3 py-2 rounded-xl"
@@ -455,6 +489,9 @@ export function DashboardServices() {
               {service.description && (
                 <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ed-muted)' }}>{service.description}</p>
               )}
+              <div className="mt-1">
+                <DepositChip service={service} />
+              </div>
             </div>
           </div>
 
@@ -510,6 +547,9 @@ export function DashboardServices() {
               {service.description && (
                 <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ed-muted)' }}>{service.description}</p>
               )}
+              <div className="mt-1">
+                <DepositChip service={service} />
+              </div>
             </div>
           </div>
 
