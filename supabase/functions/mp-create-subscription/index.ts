@@ -140,7 +140,11 @@ Deno.serve(async (req) => {
     }
 
     // 4. Preferencia en MP (cuenta de plataforma).
+    // MP exige back_urls HTTPS si auto_return está activo (en dev el
+    // Origin es http://localhost → sin auto_return; el webhook igual
+    // confirma el pago y el paywall reintenta la sesión).
     const origin = req.headers.get("Origin") ?? "https://neudiweb.github.io";
+    const isHttps = origin.startsWith("https://");
     const returnUrl = (outcome: string) =>
       `${origin}${APP_BASE_PATH}/dashboard?status=${outcome}`;
     const epoch = Math.floor(Date.now() / 1000);
@@ -171,7 +175,7 @@ Deno.serve(async (req) => {
           pending: returnUrl("pending"),
           failure: returnUrl("failure"),
         },
-        auto_return: "approved",
+        auto_return: isHttps ? "approved" : undefined,
         expires: true,
         expiration_date_from: new Date().toISOString(),
         expiration_date_to: new Date(Date.now() + 24 * 3600_000).toISOString(),

@@ -278,16 +278,29 @@ Deno.serve(async (req) => {
   }
 
   // Re-consulta SIEMPRE (la fuente de verdad es la API de MP).
+  // Ojo: con pagos de test users, GET /v1/payments/{id} puede responder 404
+  // aunque el pago exista; en ese caso caemos en collections/search por id,
+  // que devuelve el mismo shape (id/status/external_reference/transaction_amount).
   async function queryPayment(tok: string): Promise<MpPayment | null> {
+    const headers = { Authorization: `Bearer ${tok}` };
     try {
-      const res = await fetch(`${MP_API}/v1/payments/${paymentId}`, {
-        headers: { Authorization: `Bearer ${tok}` },
-      });
-      if (!res.ok) {
-        console.error("MP payments respondió", res.status);
+      const res = await fetch(`${MP_API}/v1/payments/${paymentId}`, { headers });
+      if (res.ok) return (await res.json()) as MpPayment;
+
+      const alt = await fetch(
+        `${MP_API}/collections/search?official_payment_id=${paymentId}`,
+        { headers },
+      );
+      if (!alt.ok) {
+        console.error("MP payments respondió", res.status, "/ collections", alt.status);
         return null;
       }
-      return (await res.json()) as MpPayment;
+      const altJson = (await alt.json()) as {
+        results?: Array<{ collection?: MpPayment }>;
+      };
+      const found = altJson.results?.[0]?.collection ?? null;
+      if (!found) console.error("collections/search sin results para", paymentId);
+      return found;
     } catch (err) {
       console.error("Error consultando MP:", err instanceof Error ? err.message : err);
       return null;
