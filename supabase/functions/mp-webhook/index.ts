@@ -1,17 +1,25 @@
 // mp-webhook — Recibe notificaciones (webhooks) de Mercado Pago y concilia
-// los pagos de SEÑAS (plan-pagos.md v5 §5.3).
+// pagos de SEÑAS y de SUSCRIPCIONES (plan-pagos.md v5 §5.3 y §4.6).
 //
 // Se despliega con --no-verify-jwt: MP no manda JWT nuestro.
-// La URL de suscripción incluye ?biz={business_id} (lo setea
-// mp-create-preference en notification_url), así sabemos con qué token
-// re-consultar el pago.
+//   - Preferencias de SEÑAS llevan ?biz={business_id} en notification_url
+//     (lo setea mp-create-preference): re-consultamos con el token del
+//     negocio (descifrado vía RPC, service role).
+//   - Preferencias de SUSCRIPCIONES van SIN ?biz= (las crea
+//     mp-create-subscription): re-consultamos con el token de plataforma
+//     MP_ACCESS_TOKEN (la cuenta MP de Neudi) y el business_id lo sacamos
+//     de la propia external_reference.
 //
 // Reglas:
-//   - SIEMPRE re-consultamos GET /v1/payments/:id con el token del negocio;
-//     el body del webhook nunca se usa como fuente de verdad.
+//   - SIEMPRE re-consultamos GET /v1/payments/:id; el body del webhook
+//     nunca se usa como fuente de verdad.
 //   - external_reference `dep:{appointment_id}` + monto coherente con el
 //     snapshot del turno → approve: CONFIRMED + payment_status 'paid' +
 //     push deposit_paid al negocio.
+//   - external_reference `sub:{business_id}:{product}:{epoch}` + monto =
+//     price_ars del producto → approve: business_product_access pasa a
+//     'active' con valid_until = greatest(now(), valid_until) + 30 días
+//     (NUNCA acorta) + push subscription_activated.
 //   - rejected/cancelled → solo se registra el estado, 200 siempre.
 //   - SIEMPRE respondemos 200 (MP reintenta con 2xx/3xx nomás).
 
@@ -137,13 +145,104 @@ async function confirmDeposit(
   }
 }
 
+async function confirmSubscription(
+  businessId: string,
+  productCode: string,
+  payment: MpPayment,
+): Promise<void> {
+  // Monto esperado = price_ars del producto (nunca lo manda el cliente).
+  const { data: product } = await supabaseAdmin
+    .from("products")
+    .select("code, name, price_ars")
+    .eq("code", productCode)
+    .maybeSingle();
+
+  if (!product) {
+    console.error("Producto inexistente en external_reference:", productCode);
+    return;
+  }
+
+  const expected = Math.round(Number(product.price_ars) * 100) / 100;
+  const paid = Number(payment.transaction_amount ?? 0);
+  if (!(Math.abs(paid - expected) <= 1 || paid >= expected * 0.95)) {
+    console.error(
+      "Monto inesperado para", businessId, productCode, paid, "esperado", expected,
+    );
+    return;
+  }
+
+  // Extender el acceso 30 días ENCIMA de lo que quede (greatest con now():
+  // si valid_until ya venció pero estamos en grace, la cuenta no pierde
+  // tiempo; si nunca pagó, arranca desde ahora). Nunca acorta.
+  const { data: access } = await supabaseAdmin
+    .from("business_product_access")
+    .select("trial_until, valid_until")
+    .eq("business_id", businessId)
+    .eq("product_code", productCode)
+    .maybeSingle();
+
+  const now = Date.now();
+  const current = access?.valid_until ? new Date(access.valid_until).getTime() : 0;
+  const base = Math.max(now, current);
+  const newValidUntil = new Date(base + 30 * 24 * 3600_000).toISOString();
+
+  const { error } = await supabaseAdmin
+    .from("business_product_access")
+    .upsert(
+      {
+        business_id: businessId,
+        product_code: productCode,
+        status: "active",
+        valid_until: newValidUntil,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "business_id,product_code" },
+    );
+
+  if (error) {
+    console.error("Error extendiendo acceso:", error.message);
+    return;
+  }
+
+  // Push "plan activo" al negocio (mejor esfuerzo).
+  try {
+    const { data: cfg } = await supabaseAdmin
+      .from("push_webhook_config")
+      .select("webhook_secret")
+      .limit(1)
+      .maybeSingle();
+    if (cfg?.webhook_secret) {
+      await fetch(SEND_PUSH, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-neudi-webhook-secret": cfg.webhook_secret,
+        },
+        body: JSON.stringify({
+          business_id: businessId,
+          type: "subscription_activated",
+          product_code: productCode,
+          product_name: product.name,
+          valid_until: newValidUntil,
+        }),
+      });
+    }
+  } catch (err) {
+    console.error(
+      "Error enviando push subscription_activated:",
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") {
     return ok({ ignored: true, reason: "method" });
   }
 
   const url = new URL(req.url);
-  const businessId = url.searchParams.get("biz");
+  const bizParam = url.searchParams.get("biz");
+  const platformToken = Deno.env.get("MP_ACCESS_TOKEN");
 
   let body: { type?: string; data?: { id?: number | string }; id?: number | string };
   try {
@@ -157,36 +256,83 @@ Deno.serve(async (req) => {
     return ok({ ignored: true, reason: "no_payment_id" });
   }
 
-  // Sin biz en la query no podemos saber con qué token consultar.
-  if (!businessId) {
-    console.error("Webhook sin parámetro biz para payment", paymentId);
-    return ok({ ignored: true, reason: "no_business" });
-  }
-
-  // Token del negocio (service role).
-  const { data: token, error: tokenError } = await supabaseAdmin.rpc(
-    "get_business_mp_token",
-    { p_business_id: businessId },
-  );
-  if (tokenError || !token) {
-    console.error("Error descifrando token en webhook:", tokenError?.message);
-    return ok({ ignored: true, reason: "token_error" });
+  // Token para re-consultar: con ?biz= es una seña (token del negocio);
+  // sin ?biz= es una suscripción (token de plataforma de Neudi).
+  let token: string;
+  if (bizParam) {
+    const { data: bizToken, error: tokenError } = await supabaseAdmin.rpc(
+      "get_business_mp_token",
+      { p_business_id: bizParam },
+    );
+    if (tokenError || !bizToken) {
+      console.error("Error descifrando token en webhook:", tokenError?.message);
+      return ok({ ignored: true, reason: "token_error" });
+    }
+    token = bizToken as string;
+  } else {
+    if (!platformToken) {
+      console.error("Webhook de suscripción sin secret MP_ACCESS_TOKEN");
+      return ok({ ignored: true, reason: "no_platform_token" });
+    }
+    token = platformToken;
   }
 
   // Re-consulta SIEMPRE (la fuente de verdad es la API de MP).
-  let payment: MpPayment;
-  try {
-    const res = await fetch(`${MP_API}/v1/payments/${paymentId}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) {
-      console.error("MP payments respondió", res.status);
-      return ok({ ignored: true, reason: "mp_query_failed" });
+  async function queryPayment(tok: string): Promise<MpPayment | null> {
+    try {
+      const res = await fetch(`${MP_API}/v1/payments/${paymentId}`, {
+        headers: { Authorization: `Bearer ${tok}` },
+      });
+      if (!res.ok) {
+        console.error("MP payments respondió", res.status);
+        return null;
+      }
+      return (await res.json()) as MpPayment;
+    } catch (err) {
+      console.error("Error consultando MP:", err instanceof Error ? err.message : err);
+      return null;
     }
-    payment = (await res.json()) as MpPayment;
-  } catch (err) {
-    console.error("Error consultando MP:", err instanceof Error ? err.message : err);
-    return ok({ ignored: true, reason: "mp_unreachable" });
+  }
+
+  let payment = await queryPayment(token);
+
+  // Salvavidas: una suscripción pagada con la cuenta de Neudi no es legible
+  // con el token del negocio (ni al revés). Si el primer token no la vio y
+  // hay el otro, reintentamos con ese antes de descartar el webhook.
+  if (!payment && platformToken && token !== platformToken) {
+    payment = await queryPayment(platformToken);
+  }
+  if (
+    payment &&
+    String(payment.external_reference ?? "").startsWith("sub:") &&
+    bizParam &&
+    platformToken &&
+    token !== platformToken
+  ) {
+    // Llegó con ?biz= pero la referencia es de suscripción: el pago vivo es
+    // el de la cuenta de plataforma (re-consulta para tener el monto real).
+    const subPayment = await queryPayment(platformToken);
+    if (subPayment) payment = subPayment;
+  }
+
+  if (!payment) {
+    return ok({ ignored: true, reason: "mp_query_failed" });
+  }
+
+  const extRef = String(payment.external_reference ?? "");
+
+  // business_id efectivo: las señas lo traen en ?biz=; las suscripciones,
+  // en la propia external_reference (sub:{business_id}:{product}:{epoch}).
+  let effectiveBizId = bizParam;
+  let productCode: string | null = null;
+  if (extRef.startsWith("sub:")) {
+    const parts = extRef.split(":");
+    if (parts.length >= 2 && parts[1]) effectiveBizId = parts[1];
+    productCode = parts[2] ?? "agenda";
+  }
+  if (!effectiveBizId) {
+    console.error("Webhook sin business identifiable para payment", paymentId);
+    return ok({ ignored: true, reason: "no_business" });
   }
 
   // Upsert de conciliación en mp_payments.
@@ -198,11 +344,11 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   const row = {
-    business_id: businessId,
+    business_id: effectiveBizId,
     mp_payment_id: mpPaymentId,
     amount: payment.transaction_amount ?? null,
     status: payment.status ?? null,
-    external_reference: payment.external_reference ?? null,
+    external_reference: extRef || null,
     raw_payload: payment,
     updated_at: new Date().toISOString(),
   };
@@ -212,17 +358,17 @@ Deno.serve(async (req) => {
   } else {
     await supabaseAdmin.from("mp_payments").insert({
       ...row,
-      kind: String(payment.external_reference ?? "").startsWith("dep:")
-        ? "deposit"
-        : "subscription",
+      kind: extRef.startsWith("dep:") ? "deposit" : "subscription",
     });
   }
 
-  // ¿Es una seña nuestra?
-  const extRef = payment.external_reference ?? "";
-  if (extRef.startsWith("dep:") && payment.status === "approved") {
-    const appointmentId = extRef.slice(4);
-    await confirmDeposit(businessId, appointmentId, payment);
+  // ¿Es una seña o una suscripción nuestra, y está approved?
+  if (payment.status === "approved") {
+    if (extRef.startsWith("dep:")) {
+      await confirmDeposit(effectiveBizId, extRef.slice(4), payment);
+    } else if (extRef.startsWith("sub:") && productCode) {
+      await confirmSubscription(effectiveBizId, productCode, payment);
+    }
   }
 
   return ok({ received: true, payment_id: mpPaymentId, status: payment.status });

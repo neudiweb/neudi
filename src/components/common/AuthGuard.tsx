@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { LoadingSpinner } from '@/components/common/States';
 import { roleLabel } from '@/services/teamService';
+import { createSubscriptionPayment, daysUntil } from '@/services/subscriptionService';
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isLoading, onboardingRequired } = useAuth();
@@ -50,18 +51,85 @@ export function PlanGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * Pantalla de acceso bloqueado (Fase A3): el negocio no tiene acceso al
+ * producto (trial vencido o plan no paga). Muestra el estado (prueba en
+ * curso con countdown / prueba terminada / plan vencido), el botón de
+ * activación con el precio del producto (SOLO el dueño puede pagar) y el
+ * retorno de Mercado Pago (?status=success|pending|failure en la URL).
+ */
 function FreeAccessScreen() {
-  const { logout, user, switchBusiness, isLoading } = useAuth();
+  const { logout, user, switchBusiness, isLoading, reloadAuth } = useAuth();
+  const [searchParams] = useSearchParams();
   const [switchingTo, setSwitchingTo] = React.useState<string | null>(null);
+  const [paying, setPaying] = React.useState(false);
+  const [payError, setPayError] = React.useState<string | null>(null);
+  const [confirming, setConfirming] = React.useState(false);
 
   const businesses = user?.businesses ?? [];
   const canSwitch = businesses.length > 1;
+
+  const activeBiz = user
+    ? businesses.find((b) => b.businessId === user.businessId)
+    : undefined;
+  const productName = activeBiz?.productName ?? 'Neudi Agenda';
+  const productCode = activeBiz?.productCode ?? 'agenda';
+  const priceArs = activeBiz?.priceArs ?? null;
+  const priceLabel = priceArs != null ? `$ ${priceArs.toLocaleString('es-AR')}` : null;
+  const isOwner = activeBiz?.role === 'OWNER';
+
+  // Estado del acceso: prueba en curso / prueba terminada / plan vencido.
+  const now = Date.now();
+  const inTrial =
+    !!activeBiz?.trialUntil && new Date(activeBiz.trialUntil).getTime() > now;
+  const trialDaysLeft = inTrial ? daysUntil(activeBiz!.trialUntil!, now) : 0;
+  const hadTrial = !!activeBiz?.trialUntil;
+
+  const paymentStatus = searchParams.get('status');
+
+  // Volvimos de MP con status=success: el webhook puede tardar unos
+  // segundos en extender el acceso. Reconsultamos la sesión cada 3s
+  // (hasta ~30s); en cuanto hasProAccess cambie, PlanGuard desmonta esto.
+  React.useEffect(() => {
+    if (paymentStatus !== 'success' || !user || user.hasProAccess) return;
+    let stopped = false;
+    let tries = 0;
+    setConfirming(true);
+    (async () => {
+      while (!stopped && tries < 10) {
+        tries++;
+        await new Promise((r) => setTimeout(r, 3000));
+        if (stopped) return;
+        const loaded = await reloadAuth();
+        if (loaded.user?.hasProAccess) return; // PlanGuard toma el control
+      }
+      if (!stopped) setConfirming(false);
+    })();
+    return () => {
+      stopped = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentStatus]);
+
+  const handleActivate = async () => {
+    if (!user || paying) return;
+    setPaying(true);
+    setPayError(null);
+    const result = await createSubscriptionPayment(user.businessId, productCode);
+    if (result.success && result.initPoint) {
+      // Redirección al checkout de Mercado Pago (sale de la SPA).
+      window.location.href = result.initPoint;
+      return;
+    }
+    setPayError(result.error ?? 'No pudimos iniciar el pago. Intentá de nuevo.');
+    setPaying(false);
+  };
 
   const handleSwitch = async (businessId: string) => {
     setSwitchingTo(businessId);
     await switchBusiness(businessId);
     // switchBusiness guarda la preferencia y recarga la página;
-    // si el negocio destino es PRO el usuario entra directo al dashboard.
+    // si el negocio destino tiene acceso, el usuario entra directo.
     setSwitchingTo(null);
   };
 
@@ -85,20 +153,87 @@ function FreeAccessScreen() {
 
             <div>
               <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">
-                Tu cuenta todavía no está activada
+                {paymentStatus === 'success' && confirming
+                  ? 'Confirmando tu pago…'
+                  : inTrial
+                    ? `Prueba de ${productName} en curso`
+                    : hadTrial
+                      ? `Tu prueba de ${productName} terminó`
+                      : 'Tu plan de Neudi está vencido'}
               </h2>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
-                {canSwitch
-                  ? 'El negocio que estás usando todavía no tiene acceso a Neudi.'
-                  : 'Tu cuenta fue creada correctamente, pero todavía no tiene acceso a Neudi.'}
-              </p>
-              {!canSwitch && (
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                  Contactá al equipo de Neudi para activar tu acceso.
+
+              {paymentStatus === 'success' && confirming ? (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
+                  Estamos confirmando el pago con Mercado Pago. En un momento tu acceso se activa solo.
+                </p>
+              ) : paymentStatus === 'success' ? (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
+                  Si el pago se acreditó, tu acceso se activa en unos minutos. Probá recargando la página.
+                </p>
+              ) : paymentStatus === 'pending' ? (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
+                  Tu pago quedó pendiente de acreditación (puede tardar hasta 24hs).
+                  Te avisamos con una notificación cuando se confirme.
+                </p>
+              ) : paymentStatus === 'failure' ? (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
+                  No pudimos completar el pago. Podés intentar de nuevo cuando quieras.
+                </p>
+              ) : inTrial ? (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
+                  Te quedan{' '}
+                  <strong className="text-[var(--color-text-primary)]">
+                    {trialDaysLeft} {trialDaysLeft === 1 ? 'día' : 'días'}
+                  </strong>{' '}
+                  de prueba gratis de {productName}. Cuando termine, activá tu plan para seguir usándolo sin cortes.
+                </p>
+              ) : (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-2 leading-relaxed">
+                  Activá tu plan para seguir usando {productName} con todas sus funciones.
                 </p>
               )}
             </div>
           </div>
+
+          {/* Acción de activación (solo el dueño puede pagar la suscripción) */}
+          {isOwner ? (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={handleActivate}
+                disabled={paying || confirming}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-accent-500 hover:bg-accent-600 disabled:opacity-60 disabled:cursor-default text-white text-sm font-semibold px-4 py-3 transition-colors"
+              >
+                {paying ? (
+                  <>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="animate-spin">
+                      <path d="M21 12a9 9 0 11-6.219-8.56" strokeLinecap="round" />
+                    </svg>
+                    Conectando con Mercado Pago…
+                  </>
+                ) : (
+                  <>
+                    Activar {productName}
+                    {priceLabel && <span className="opacity-90">— {priceLabel}/mes</span>}
+                  </>
+                )}
+              </button>
+              <p className="text-xs text-center text-[var(--color-text-secondary)]">
+                Pago seguro con Mercado Pago · tarjeta, dinero en cuenta y más.
+                Se renueva cada 30 días; podés cancelarlo cuando quieras.
+              </p>
+              {payError && (
+                <p className="text-xs text-center text-[var(--color-error-ink, #b91c1c)]" role="alert">
+                  {payError}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-center text-[var(--color-text-secondary)]">
+              Solo el dueño del negocio puede activar la suscripción.
+              Pedile que entre con su cuenta para activar {productName}.
+            </p>
+          )}
 
           {canSwitch && (
             <div className="space-y-3">
@@ -107,7 +242,7 @@ function FreeAccessScreen() {
                   Cambiar de negocio
                 </h3>
                 <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-                  Tenés más de un negocio. Si uno ya está activo (Plan PRO), cambiá a él para seguir usando Neudi.
+                  Tenés más de un negocio. Si otro ya tiene acceso activo, cambiá a él para seguir usando Neudi.
                 </p>
               </div>
 
@@ -137,7 +272,7 @@ function FreeAccessScreen() {
                             {biz.name}
                           </span>
                           <span className="block text-xs text-[var(--color-text-secondary)]">
-                            {roleLabel(biz.role)} · Plan {biz.plan === 'PRO' ? 'PRO' : 'Free'}
+                            {roleLabel(biz.role)} · {biz.hasAccess ? 'Acceso activo' : 'Sin acceso'}
                           </span>
                         </span>
                         {isCurrent ? (

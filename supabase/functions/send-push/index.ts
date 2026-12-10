@@ -64,6 +64,11 @@ Deno.serve(async (req) => {
     type?: string;
     appointment_id?: string;
     customer_name?: string;
+    product_code?: string;
+    product_name?: string;
+    remind_kind?: string;
+    days_left?: number;
+    valid_until?: string;
     appointments?: Array<{ id: string; customer_name: string; start_at: string }>;
   };
   try {
@@ -102,7 +107,7 @@ Deno.serve(async (req) => {
   let title = "Neudi";
   let body = "";
   let tag = "neudi";
-  const url = "/neudi/dashboard/agenda";
+  let url = "/neudi/dashboard/agenda";
 
   if (type === "new_appointment") {
     const { data: appt } = await supabase
@@ -154,6 +159,25 @@ Deno.serve(async (req) => {
       "no pago la seña a tiempo — el turno expiró, podés reactivarlo",
     ].join(" · ");
     tag = `deposit-expired-${payload.appointment_id ?? businessId}`;
+  } else if (type === "subscription_reminder") {
+    // Lo agenda el cron diario (3 días antes del vencimiento).
+    const productName = payload.product_name ?? "Neudi";
+    const days = Number(payload.days_left ?? 0);
+    const daysWord = days === 1 ? "día" : "días";
+    if (payload.remind_kind === "trial") {
+      title = `⏳ Tu prueba de ${productName} termina en ${days} ${daysWord}`;
+    } else {
+      title = `⏳ Tu plan ${productName} vence en ${days} ${daysWord}`;
+    }
+    body = "Activá tu suscripción para seguir usando Neudi sin cortes.";
+    tag = `sub-reminder-${businessId}-${payload.product_code ?? ""}`;
+    url = "/neudi/dashboard/settings";
+  } else if (type === "subscription_activated") {
+    // Lo manda mp-webhook cuando un pago de suscripción queda approved.
+    const productName = payload.product_name ?? "Neudi";
+    title = "✅ Plan activo";
+    body = `Tu suscripción a ${productName} se pagó. ¡Gracias por confiar en Neudi!`;
+    tag = `sub-activated-${businessId}-${payload.product_code ?? ""}`;
   } else {
     return Response.json({ error: `Unknown type: ${type}` }, { status: 400 });
   }

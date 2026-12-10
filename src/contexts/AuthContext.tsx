@@ -9,7 +9,15 @@ export interface UserBusiness {
   plan: 'FREE' | 'PRO';
   /** Tipo de negocio (= primer producto, tabla products). */
   productCode: string;
+  productName: string | null;
   role: 'OWNER' | 'ADMIN' | 'STAFF';
+  /** Acceso al producto del negocio (fuente de verdad: business_product_access). */
+  hasAccess: boolean;
+  accessStatus: 'trial' | 'active' | 'grace' | 'expired' | 'cancelled' | null;
+  trialUntil: string | null;
+  validUntil: string | null;
+  /** Precio mensual del producto en ARS (para el paywall / Settings). */
+  priceArs: number | null;
 }
 
 export interface User {
@@ -53,13 +61,48 @@ interface AuthContextValue extends AuthState {
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
 
-function mapProfileToUser(fullName: string | null, email: string, businessSlug: string, businessId: string, plan: 'FREE' | 'PRO', businesses: UserBusiness[]): User {
+/** Shape devuelto por la RPC get_user_businesses (v3: + campos de acceso). */
+interface RawUserBusiness {
+  business_id: string;
+  name: string;
+  slug: string;
+  plan: 'FREE' | 'PRO';
+  product_code: string;
+  product_name: string | null;
+  is_active: boolean;
+  role: 'OWNER' | 'ADMIN' | 'STAFF';
+  has_access?: boolean | null;
+  trial_until?: string | null;
+  valid_until?: string | null;
+  access_status?: string | null;
+  price_ars?: number | string | null;
+}
+
+function mapRawBusiness(b: RawUserBusiness): UserBusiness {
+  return {
+    businessId: b.business_id,
+    name: b.name,
+    slug: b.slug,
+    plan: b.plan,
+    productCode: b.product_code ?? 'agenda',
+    productName: b.product_name ?? null,
+    role: b.role,
+    // Sin columna has_access (RPC vieja) caemos al plan histórico.
+    hasAccess: b.has_access ?? b.plan === 'PRO',
+    accessStatus: (b.access_status as UserBusiness['accessStatus']) ?? null,
+    trialUntil: b.trial_until ?? null,
+    validUntil: b.valid_until ?? null,
+    priceArs: b.price_ars != null ? Number(b.price_ars) : null,
+  };
+}
+
+function mapProfileToUser(fullName: string | null, email: string, businessSlug: string, businessId: string, hasProAccess: boolean, businesses: UserBusiness[]): User {
   return {
     email,
     businessName: fullName ?? '',
     businessSlug,
     businessId,
-    hasProAccess: plan === 'PRO',
+    hasProAccess,
     businesses,
   };
 }
@@ -83,16 +126,7 @@ async function loadUserFromSession(): Promise<AuthState> {
 
     // Usar la nueva RPC que devuelve TODOS los negocios del usuario
     const { data: businessesData, error: bizError } = await supabase
-      .rpc('get_user_businesses') as { data: Array<{
-        business_id: string;
-        name: string;
-        slug: string;
-        plan: 'FREE' | 'PRO';
-        product_code: string;
-        product_name: string | null;
-        is_active: boolean;
-        role: 'OWNER' | 'ADMIN' | 'STAFF';
-      }> | null; error: unknown };
+      .rpc('get_user_businesses') as { data: RawUserBusiness[] | null; error: unknown };
 
     if (bizError) {
       return { user: null, isLoading: false, onboardingRequired: false };
@@ -110,33 +144,26 @@ async function loadUserFromSession(): Promise<AuthState> {
     }
 
     // Convertir al formato UserBusiness
-    const userBusinesses: UserBusiness[] = businessesData.map(b => ({
-      businessId: b.business_id,
-      name: b.name,
-      slug: b.slug,
-      plan: b.plan,
-      productCode: b.product_code ?? 'agenda',
-      role: b.role,
-    }));
+    const userBusinesses: UserBusiness[] = businessesData.map(mapRawBusiness);
 
     // Preferencia de negocio activo:
     // 1. La guardada en sessionStorage (si el negocio todavía existe).
-    // 2. Si no, un negocio con plan PRO — así un usuario que ya tiene un
-    //    negocio PRO no queda trabado en la pantalla "cuenta no activada"
-    //    solo porque creó (o quedó enganchado a) un negocio FREE más nuevo.
-    // 3. Si no hay ninguno PRO, el más reciente.
+    // 2. Si no, un negocio CON ACCESO al producto (trial/activo/grace) — así
+    //    un usuario que ya tiene un negocio activo no queda trabado en el
+    //    paywall solo porque creó (o quedó enganchado a) otro negocio nuevo.
+    // 3. Si no hay ninguno, el más reciente.
     const savedBusinessId = typeof window !== 'undefined' ? sessionStorage.getItem('selectedBusinessId') : null;
     const savedBiz = savedBusinessId
       ? userBusinesses.find(b => b.businessId === savedBusinessId)
       : undefined;
-    const primaryBiz = savedBiz ?? userBusinesses.find(b => b.plan === 'PRO') ?? userBusinesses[0];
-    
+    const primaryBiz = savedBiz ?? userBusinesses.find(b => b.hasAccess) ?? userBusinesses[0];
+
     const user = mapProfileToUser(
       profile.full_name,
       session.user.email ?? '',
       primaryBiz.slug,
       primaryBiz.businessId,
-      primaryBiz.plan,
+      primaryBiz.hasAccess,
       userBusinesses
     );
     return { user, isLoading: false, onboardingRequired: false };
@@ -309,16 +336,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       // Reload all businesses
       const { data: businessesData, error: rpcError } = await supabase
-        .rpc('get_user_businesses') as { data: Array<{
-          business_id: string;
-          name: string;
-          slug: string;
-          plan: 'FREE' | 'PRO';
-          product_code: string;
-          product_name: string | null;
-          is_active: boolean;
-          role: 'OWNER' | 'ADMIN' | 'STAFF';
-        }> | null; error: unknown };
+        .rpc('get_user_businesses') as { data: RawUserBusiness[] | null; error: unknown };
 
       if (rpcError) {
         setState((prev) => ({ ...prev, isLoading: false }));
@@ -330,14 +348,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: 'No tenés negocios asociados.' };
       }
 
-      const userBusinesses: UserBusiness[] = businessesData.map(b => ({
-        businessId: b.business_id,
-        name: b.name,
-        slug: b.slug,
-        plan: b.plan,
-        productCode: b.product_code ?? 'agenda',
-        role: b.role,
-      }));
+      const userBusinesses: UserBusiness[] = businessesData.map(mapRawBusiness);
 
       const target = userBusinesses.find((b) => b.businessId === businessId);
       if (!target) {
@@ -358,7 +369,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         session.data.session?.user.email ?? '',
         target.slug,
         target.businessId,
-        target.plan,
+        target.hasAccess,
         userBusinesses
       );
       setState({ user, isLoading: false });

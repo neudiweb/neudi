@@ -2,6 +2,7 @@ import * as React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import AppearanceSettings from '@/components/ui/AppearanceSettings';
 import { PaymentsSettings } from '@/components/dashboard/PaymentsSettings';
+import { PlanSettings } from '@/components/dashboard/PlanSettings';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/hooks/useBusiness';
 import { supabase } from '@/lib/supabase';
@@ -239,6 +240,11 @@ export function DashboardSettings() {
               </div>
             </div>
           </div>
+
+          {/* Plan / Suscripción Neudi (Fase A3) */}
+          {businessId && (
+            <PlanSettings businessId={businessId} role={role} />
+          )}
 
           {/* Pagos (Mercado Pago + señas por transferencia) */}
           {business && businessId && (
