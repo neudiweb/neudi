@@ -16,6 +16,10 @@
 //   - external_reference `dep:{appointment_id}` + monto coherente con el
 //     snapshot del turno → approve: CONFIRMED + payment_status 'paid' +
 //     push deposit_paid al negocio.
+//   - external_reference `tot:{appointment_id}` + monto coherente con el
+//     total (o resto) del turno → approve: CONFIRMED + payment_status 'paid'
+//     + push deposit_paid al negocio (mismo tipo para no romper integraciones).
+//     No toca deposit_channel/deposit_paid_at (son campos de la seña).
 //   - external_reference `sub:{business_id}:{product}:{epoch}` + monto =
 //     price_ars del producto → approve: business_product_access pasa a
 //     'active' con valid_until = greatest(now(), valid_until) + 30 días
@@ -142,6 +146,121 @@ async function confirmDeposit(
     }
   } catch (err) {
     console.error("Error enviando push deposit_paid:", err instanceof Error ? err.message : err);
+  }
+}
+
+// Confirma el pago del TOTAL (o del resto) de un turno — external_reference
+// `tot:{appointment_id}`. Mismo cálculo de monto esperado que
+// mp-create-preference (scope total):
+//   - seña impaga: seña (con recargo de comisión si aplica) + resto del total
+//   - seña pagada: solo el resto
+// A diferencia de la seña, este pago NO toca deposit_channel/deposit_paid_at
+// (son campos propios de la seña) y sí confirma turnos que ya estaban
+// CONFIRMED (cobro del resto).
+async function confirmTotal(
+  businessId: string,
+  appointmentId: string,
+  payment: MpPayment,
+): Promise<void> {
+  const { data: appt } = await supabaseAdmin
+    .from("appointments")
+    .select("id, business_id, status, payment_status, deposit_amount, deposit_percent_snapshot")
+    .eq("id", appointmentId)
+    .maybeSingle();
+
+  if (!appt || appt.business_id !== businessId) {
+    console.error("External reference apunta a un turno inexistente o ajeno:", appointmentId);
+    return;
+  }
+
+  const { data: biz } = await supabaseAdmin
+    .from("businesses")
+    .select("mp_fee_percent")
+    .eq("id", businessId)
+    .maybeSingle();
+  const feePct = Number(biz?.mp_fee_percent ?? 8);
+
+  // Total del turno desde el snapshot de precios.
+  const { data: svcRows } = await supabaseAdmin
+    .from("appointment_services")
+    .select("price")
+    .eq("appointment_id", appointmentId);
+  const grandTotal = (svcRows ?? []).reduce(
+    (sum, r) => sum + (Number(r.price) || 0), 0,
+  );
+
+  const snapshot = (appt.deposit_percent_snapshot ?? []) as Array<{
+    amount: number;
+    charge_fee: boolean;
+  }>;
+  const depositBase = snapshot.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+  let depositWithFee = 0;
+  for (const item of snapshot) {
+    const base = Number(item.amount) || 0;
+    depositWithFee += base;
+    if (item.charge_fee) depositWithFee += base * (feePct / 100);
+  }
+  const depositPaid = ["paid", "manual_transfer"].includes(appt.payment_status ?? "")
+    ? Number(appt.deposit_amount ?? 0)
+    : 0;
+
+  const expected = Math.round(
+    (depositPaid > 0
+      ? grandTotal - depositPaid
+      : depositWithFee + Math.max(0, grandTotal - depositBase)) * 100,
+  ) / 100;
+
+  const paid = Number(payment.transaction_amount ?? 0);
+  // Misma tolerancia que la seña: ±1 peso o ≥95% del esperado.
+  if (!(Math.abs(paid - expected) <= 1 || paid >= expected * 0.95)) {
+    console.error("Monto inesperado (total) para", appointmentId, paid, "esperado", expected);
+    return;
+  }
+
+  // El pago confirma el turno si estaba esperando seña o pendiente. Si ya
+  // estaba CONFIRMED (cobro del resto), el update es no-op salvo updated_at.
+  const newStatus = ["REQUIRES_DEPOSIT", "PENDING", "DEPOSIT_EXPIRED"].includes(appt.status)
+    ? "CONFIRMED"
+    : appt.status;
+
+  const { error } = await supabaseAdmin
+    .from("appointments")
+    .update({
+      status: newStatus,
+      payment_status: "paid",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", appointmentId);
+
+  if (error) {
+    console.error("Error confirmando total:", error.message);
+    return;
+  }
+
+  // Push al negocio (mejor esfuerzo). Reutiliza el tipo deposit_paid para no
+  // romper integraciones existentes (el payload solo lleva business/appointment).
+  try {
+    const { data: cfg } = await supabaseAdmin
+      .from("push_webhook_config")
+      .select("webhook_secret")
+      .limit(1)
+      .maybeSingle();
+    if (cfg?.webhook_secret) {
+      await fetch(SEND_PUSH, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-neudi-webhook-secret": cfg.webhook_secret,
+        },
+        body: JSON.stringify({
+          business_id: businessId,
+          type: "deposit_paid",
+          appointment_id: appointmentId,
+        }),
+      });
+    }
+  } catch (err) {
+    console.error("Error enviando push deposit_paid (total):", err instanceof Error ? err.message : err);
   }
 }
 
@@ -389,14 +508,20 @@ Deno.serve(async (req) => {
   } else {
     await supabaseAdmin.from("mp_payments").insert({
       ...row,
-      kind: extRef.startsWith("dep:") ? "deposit" : "subscription",
+      kind: extRef.startsWith("dep:")
+        ? "deposit"
+        : extRef.startsWith("tot:")
+          ? "total"
+          : "subscription",
     });
   }
 
-  // ¿Es una seña o una suscripción nuestra, y está approved?
+  // ¿Es una seña, un total/resto o una suscripción nuestra, y está approved?
   if (payment.status === "approved" && !alreadyApproved) {
     if (extRef.startsWith("dep:")) {
       await confirmDeposit(effectiveBizId, extRef.slice(4), payment);
+    } else if (extRef.startsWith("tot:")) {
+      await confirmTotal(effectiveBizId, extRef.slice(4), payment);
     } else if (extRef.startsWith("sub:") && productCode) {
       await confirmSubscription(effectiveBizId, productCode, payment);
     }

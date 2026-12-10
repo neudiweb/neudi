@@ -397,6 +397,7 @@ export function AgendaPage() {
           bizTimezone={bizTimezone}
           businessId={businessId}
           mpEnabled={business?.mp_enabled ?? false}
+          mpFeePercent={business?.mp_fee_percent ?? null}
           onClose={() => setSelectedAppointment(null)}
           onReschedule={openRescheduleModal}
           onUpdateStatus={updateStatus}

@@ -266,16 +266,21 @@ export async function markDepositPaidByTransfer(
 }
 
 /**
- * Crea un link de pago (Checkout PRO de Mercado Pago) para la seña de un turno.
+ * Crea un link de pago (Checkout PRO de Mercado Pago) para un turno.
  * Llama a la edge function mp-create-preference (el monto lo calcula el servidor
  * a partir del snapshot de seña + recargo de comisión). Devuelve init_point para
  * copiar/enviar al cliente.
+ *
+ * scope:
+ *   - "deposit" (default): la seña del turno.
+ *   - "total": el total del turno, o el resto si la seña ya está paga.
  */
 export async function createDepositPaymentLink(
-  appointmentId: string
+  appointmentId: string,
+  scope: 'deposit' | 'total' = 'deposit'
 ): Promise<{ success: boolean; initPoint?: string; amount?: number; error?: string }> {
   const { data, error } = await supabase.functions.invoke('mp-create-preference', {
-    body: { appointment_id: appointmentId },
+    body: { appointment_id: appointmentId, scope },
   }) as { data: { init_point?: string; amount?: number; error?: string; message?: string } | null; error: unknown };
 
   if (error) {

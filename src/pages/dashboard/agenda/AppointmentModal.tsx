@@ -15,6 +15,8 @@ interface AppointmentModalProps {
   businessId?: string | null;
   /** Si el negocio aceptó cobros con Mercado Pago. */
   mpEnabled?: boolean;
+  /** % de comisión MP del negocio (para mostrar montos exactos con recargo). */
+  mpFeePercent?: number | null;
   onClose: () => void;
   onReschedule: (appointment: SelectedAppointment) => void;
   onUpdateStatus: (id: string, status: AppointmentStatusLower) => void;
@@ -51,6 +53,7 @@ export function AppointmentModal({
   bizTimezone,
   businessId,
   mpEnabled = false,
+  mpFeePercent = null,
   onClose,
   onReschedule,
   onUpdateStatus,
@@ -65,20 +68,73 @@ export function AppointmentModal({
   const [transferError, setTransferError] = React.useState<string | null>(null);
   const [holdNow, setHoldNow] = React.useState(() => Date.now());
 
-  // Link de pago MP (Checkout PRO) para la seña del turno.
+  // Link de pago MP (Checkout PRO) para la seña / el total del turno.
   const [mpLink, setMpLink] = React.useState<string | null>(null);
   const [mpLinkLoading, setMpLinkLoading] = React.useState(false);
   const [mpLinkError, setMpLinkError] = React.useState<string | null>(null);
   const [mpLinkCopied, setMpLinkCopied] = React.useState(false);
+  // Qué se está cobrando con el link generado (para el texto de WhatsApp).
+  const [mpLinkLabel, setMpLinkLabel] = React.useState<string | null>(null);
+
+  // Snapshot de seña del turno (importes por servicio + flag de recargo) para
+  // mostrar montos exactos, e historial de pagos MP (RPC get_appointment_
+  // payment_history — el front nunca lee mp_payments directo).
+  const [depositSnapshot, setDepositSnapshot] = React.useState<
+    Array<{ amount: number; charge_fee: boolean }> | null
+  >(null);
+  const [payHistory, setPayHistory] = React.useState<
+    Array<{
+      mp_payment_id: number | null;
+      kind: string | null;
+      amount: number | string | null;
+      status: string | null;
+      created_at: string | null;
+    }>
+  >([]);
 
   // Al abrir otro turno, el estado de links/errores empieza de cero (el
   // modal se reutiliza y sin esto el error del turno anterior seguiría ahí).
   React.useEffect(() => {
     setMpLink(null);
+    setMpLinkLabel(null);
     setMpLinkLoading(false);
     setMpLinkError(null);
     setMpLinkCopied(false);
     setTransferError(null);
+  }, [appointment.id]);
+
+  // Datos de cobro del turno: snapshot de seña + historial de pagos.
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from('appointments')
+        .select('deposit_percent_snapshot')
+        .eq('id', appointment.id)
+        .maybeSingle();
+      if (cancelled) return;
+      const snap = (data as { deposit_percent_snapshot?: unknown } | null)
+        ?.deposit_percent_snapshot;
+      setDepositSnapshot(
+        Array.isArray(snap) ? (snap as Array<{ amount: number; charge_fee: boolean }>) : null,
+      );
+
+      const { data: hist } = await ((supabase as any).rpc('get_appointment_payment_history', {
+        p_appointment_id: appointment.id,
+      }));
+      if (!cancelled && Array.isArray(hist)) {
+        setPayHistory(
+          hist as Array<{
+            mp_payment_id: number | null;
+            kind: string | null;
+            amount: number | string | null;
+            status: string | null;
+            created_at: string | null;
+          }>,
+        );
+      }
+    })();
+    return () => { cancelled = true; };
   }, [appointment.id]);
 
   // Countdown del hold de seña (se refresca cada segundo mientras el turno
@@ -193,20 +249,55 @@ export function AppointmentModal({
   const whatsappMessage = `Hola ${appointment.clientName}, recordá que el día ${formatDate(appointment.date, bizTimezone)} a las ${appointment.time} tenés turno para: ${appointment.serviceNames}. ¡Te esperamos!`;
   const whatsappHref = `https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage)}`;
 
-  // Link de pago MP: habilitado para turnos que esperan la seña — sea por
-  // seña obligatoria (REQUIRES_DEPOSIT, con hold) u opcional (PENDING, sin hold).
-  const canSendPaymentLink =
+  // Estado de la seña: ¿sigue impaga? ¿el hold sigue vivo?
+  const depositUnpaid =
+    appointment.paymentStatus !== 'paid' && appointment.paymentStatus !== 'manual_transfer';
+  const holdOk =
+    !appointment.holdExpiresAt || new Date(appointment.holdExpiresAt).getTime() > holdNow;
+
+  // Cobrar la SEÑA: turnos que la esperan — seña obligatoria (REQUIRES_DEPOSIT,
+  // con hold) u opcional (PENDING, sin hold).
+  const canChargeDeposit =
     (appointment.status === 'requires_deposit' || appointment.status === 'pending') &&
-    appointment.paymentStatus !== 'paid' &&
-    appointment.paymentStatus !== 'manual_transfer' &&
-    (!appointment.holdExpiresAt || new Date(appointment.holdExpiresAt).getTime() > holdNow);
+    depositUnpaid &&
+    holdOk;
+
+  // Cobrar el TOTAL (o el resto, si la seña ya está paga): incluye más estados
+  // que la seña (DEPOSIT_EXPIRED y CONFIRMED) y el hold no aplica.
+  const canChargeTotal =
+    ['requires_deposit', 'pending', 'deposit_expired', 'confirmed'].includes(appointment.status) &&
+    appointment.totalPrice > 0;
+
+  // Montos a cobrar — mismos cálculos que hace mp-create-preference server-side
+  // (el snapshot de seña trae los importes por servicio y el flag de recargo).
+  const feePct = Number(mpFeePercent ?? 8);
+  const hasDeposit = appointment.depositAmount != null && appointment.depositAmount > 0;
+  const depositBase = depositSnapshot
+    ? depositSnapshot.reduce((s, i) => s + (Number(i.amount) || 0), 0)
+    : (appointment.depositAmount ?? 0);
+  const depositWithFee = depositSnapshot
+    ? depositSnapshot.reduce(
+        (s, i) => s + (Number(i.amount) || 0) * (i.charge_fee ? 1 + feePct / 100 : 1), 0)
+    : (appointment.depositAmount ?? 0);
+  const depositPaidAmount = depositUnpaid ? 0 : (appointment.depositAmount ?? 0);
+
+  // "Cobrar seña": la seña con recargo de comisión (si el servicio lo pide).
+  const amountToChargeDeposit = Math.round(depositWithFee * 100) / 100;
+  // "Cobrar total/resto": seña impaga → seña (con recargo) + resto del total;
+  // seña paga → solo el resto. Al resto nunca se le suma recargo.
+  const amountToChargeTotal = depositUnpaid
+    ? Math.round((depositWithFee + Math.max(0, appointment.totalPrice - depositBase)) * 100) / 100
+    : Math.round(Math.max(0, appointment.totalPrice - depositPaidAmount) * 100) / 100;
+
+  // Pagos MP ya acreditados de este turno (para mostrar lo que ya pagó).
+  const approvedPayments = payHistory.filter((p) => p.status === 'approved');
 
   // Estado de la conexión de Mercado Pago del negocio. Si no está conectada,
   // el botón se muestra bloqueado con el motivo en rojo (no dejamos generar
   // un link que va a fallar).
   const [mpConnected, setMpConnected] = React.useState<boolean | null>(null);
   React.useEffect(() => {
-    if (!canSendPaymentLink || !businessId || !mpEnabled) {
+    if ((!canChargeDeposit && !canChargeTotal) || !businessId || !mpEnabled) {
       setMpConnected(null);
       return;
     }
@@ -218,21 +309,22 @@ export function AppointmentModal({
       if (!cancelled) setMpConnected(!error && (data as { connected?: boolean } | null)?.connected === true);
     })();
     return () => { cancelled = true; };
-  }, [canSendPaymentLink, businessId, mpEnabled]);
+  }, [canChargeDeposit, canChargeTotal, businessId, mpEnabled]);
 
   const mpChecking = mpEnabled && mpConnected === null;
   const mpReady = mpEnabled && mpConnected === true;
 
-  const handleSendPaymentLink = async () => {
+  const handleSendPaymentLink = async (scope: 'deposit' | 'total') => {
     setMpLinkError(null);
     setMpLinkLoading(true);
     try {
-      const res = await createDepositPaymentLink(appointment.id);
+      const res = await createDepositPaymentLink(appointment.id, scope);
       if (!res.success || !res.initPoint) {
         setMpLinkError(res.error || 'No pudimos generar el link de pago');
         return;
       }
       setMpLink(res.initPoint);
+      setMpLinkLabel(scope === 'deposit' ? 'la seña' : depositUnpaid ? 'el total' : 'el resto');
       try {
         await navigator.clipboard.writeText(res.initPoint);
         setMpLinkCopied(true);
@@ -246,7 +338,7 @@ export function AppointmentModal({
   };
 
   const paymentLinkWhatsAppHref = mpLink && phone
-    ? `https://wa.me/${phone}?text=${encodeURIComponent(`Hola ${appointment.clientName}, te dejo el link para pagar la seña de tu turno del ${formatDate(appointment.date, bizTimezone)} a las ${appointment.time}: ${mpLink}`)}`
+    ? `https://wa.me/${phone}?text=${encodeURIComponent(`Hola ${appointment.clientName}, te dejo el link para pagar ${mpLinkLabel ?? 'la seña'} de tu turno del ${formatDate(appointment.date, bizTimezone)} a las ${appointment.time}: ${mpLink}`)}`
     : null;
 
   return (
@@ -369,30 +461,61 @@ export function AppointmentModal({
           <ApStatusBadge status={appointment.status} />
         </div>
 
-        {/* Seña / depósito */}
-        {appointment.depositAmount != null && appointment.depositAmount > 0 && (
+        {/* Seña y cobros (MP) */}
+        {(hasDeposit || (mpEnabled && canChargeTotal)) && (
           <div className="ap-card" style={{ padding: '14px 16px' }}>
-            <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 10 }}>Seña</p>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <span style={{ fontSize: 14, color: 'var(--ap-ink)' }}>Monto</span>
-              <span className="ap-mono" style={{ fontWeight: 700, fontSize: 18, color: 'var(--ap-ink)' }}>
-                ${appointment.depositAmount.toLocaleString('es-AR')}
-              </span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
-              <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Estado del pago</span>
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)' }}>
-                {DEPOSIT_PAYMENT_LABELS[appointment.paymentStatus ?? 'none'] ?? '—'}
-              </span>
-            </div>
-            {appointment.depositChannel && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
-                <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Canal</span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)' }}>
-                  {appointment.depositChannel === 'mp' ? 'Mercado Pago' : 'Transferencia'}
-                </span>
+            <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 10 }}>
+              {hasDeposit ? 'Seña y cobros' : 'Cobros'}
+            </p>
+
+            {hasDeposit && (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <span style={{ fontSize: 14, color: 'var(--ap-ink)' }}>Monto</span>
+                  <span className="ap-mono" style={{ fontWeight: 700, fontSize: 18, color: 'var(--ap-ink)' }}>
+                    ${(appointment.depositAmount ?? 0).toLocaleString('es-AR')}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
+                  <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Estado del pago</span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)' }}>
+                    {DEPOSIT_PAYMENT_LABELS[appointment.paymentStatus ?? 'none'] ?? '—'}
+                  </span>
+                </div>
+                {appointment.depositChannel && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
+                    <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Canal</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)' }}>
+                      {appointment.depositChannel === 'mp' ? 'Mercado Pago' : 'Transferencia'}
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Pagos MP ya acreditados (lo que ya pagó el cliente) */}
+            {approvedPayments.length > 0 && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--ap-hairline-soft)' }}>
+                <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--ap-muted)', marginBottom: 4 }}>
+                  Pagos registrados
+                </p>
+                {approvedPayments.map((p, idx) => (
+                  <div
+                    key={p.mp_payment_id ?? idx}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '3px 0', fontSize: 12 }}
+                  >
+                    <span style={{ color: 'var(--ap-muted)' }}>
+                      {p.kind === 'total' ? 'Total / resto' : p.kind === 'deposit' ? 'Seña' : p.kind}
+                      {p.created_at ? ` · ${new Date(p.created_at).toLocaleDateString('es-AR')}` : ''}
+                    </span>
+                    <span className="ap-mono" style={{ fontWeight: 600, color: 'var(--ap-ink)' }}>
+                      ${Number(p.amount ?? 0).toLocaleString('es-AR')}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
+
             {holdActive && appointment.holdExpiresAt && (
               <div style={{
                 marginTop: 10, padding: '8px 10px', borderRadius: 10,
@@ -415,31 +538,65 @@ export function AppointmentModal({
                 El cliente no pagó la seña a tiempo. Podés reactivar el turno confirmando el pago por transferencia.
               </div>
             )}
-            {canSendPaymentLink && (
+            {(canChargeDeposit || canChargeTotal) && (
               <div style={{ marginTop: 12 }}>
                 {!mpLink ? (
                   <>
-                    <button
-                      onClick={handleSendPaymentLink}
-                      disabled={mpLinkLoading || !mpReady}
-                      className="ap-today-btn"
-                      style={{
-                        width: '100%',
-                        padding: '11px 16px',
-                        fontSize: 13,
-                        opacity: mpLinkLoading || !mpReady ? 0.55 : 1,
-                        cursor: mpReady ? undefined : 'not-allowed',
-                      }}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
-                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                      {mpLinkLoading ? 'Generando link…' : mpChecking ? 'Comprobando Mercado Pago…' : 'Enviar link de pago (Mercado Pago)'}
-                    </button>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {canChargeDeposit && (
+                        <button
+                          onClick={() => handleSendPaymentLink('deposit')}
+                          disabled={mpLinkLoading || !mpReady}
+                          className="ap-today-btn"
+                          style={{
+                            width: '100%',
+                            padding: '11px 16px',
+                            fontSize: 13,
+                            opacity: mpLinkLoading || !mpReady ? 0.55 : 1,
+                            cursor: mpReady ? undefined : 'not-allowed',
+                          }}
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          {mpLinkLoading
+                            ? 'Generando link…'
+                            : mpChecking
+                              ? 'Comprobando Mercado Pago…'
+                              : `Cobrar seña · $${amountToChargeDeposit.toLocaleString('es-AR')}`}
+                        </button>
+                      )}
+                      {canChargeTotal && (
+                        <button
+                          onClick={() => handleSendPaymentLink('total')}
+                          disabled={mpLinkLoading || !mpReady}
+                          className="ap-today-btn"
+                          style={{
+                            width: '100%',
+                            padding: '11px 16px',
+                            fontSize: 13,
+                            opacity: mpLinkLoading || !mpReady ? 0.55 : 1,
+                            cursor: mpReady ? undefined : 'not-allowed',
+                          }}
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          {mpLinkLoading
+                            ? 'Generando link…'
+                            : mpChecking
+                              ? 'Comprobando Mercado Pago…'
+                              : depositUnpaid
+                                ? `Cobrar total · $${amountToChargeTotal.toLocaleString('es-AR')}`
+                                : `Cobrar resto · $${amountToChargeTotal.toLocaleString('es-AR')}`}
+                        </button>
+                      )}
+                    </div>
                     {!mpReady && !mpLinkLoading && (
                       <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>
-                        Esta cuenta todavía no tiene Mercado Pago configurado. Conectá tu cuenta en Configuración → Pagos para poder cobrar la seña online.
+                        Esta cuenta todavía no tiene Mercado Pago configurado. Conectá tu cuenta en Configuración → Pagos para poder cobrar online.
                       </p>
                     )}
                   </>

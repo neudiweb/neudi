@@ -1,21 +1,28 @@
 // mp-create-preference — Crea una preferencia de Checkout Pro de Mercado Pago
-// para la SEÑA de un turno (plan-pagos.md v5 §5.2).
+// para un turno (plan-pagos.md v5 §5.2).
 //
 // Quién la llama: el cliente desde la página pública de reserva (JWT anon) o
 // el dueño desde el dashboard. verify_jwt = true (default): el gateway valida
 // la firma del JWT antes de llegar acá.
 //
-// El monto se calcula SIEMPRE server-side a partir del snapshot de seña del
-// turno (deposit_percent_snapshot) + recargo de comisión por servicio
-// (deposit_charge_mp_fee × businesses.mp_fee_percent). El cliente NO puede
-// tocar precios.
+// Scopes:
+//   - "deposit" (default): cobra la SEÑA del turno. El monto se calcula
+//     SIEMPRE server-side a partir del snapshot de seña (deposit_percent_snapshot)
+//     + recargo de comisión por servicio (deposit_charge_mp_fee × businesses.mp_fee_percent).
+//   - "total": cobra el TOTAL del turno (o el RESTO si la seña ya está paga).
+//     Monto = suma de appointment_services.price − lo ya abonado de la seña
+//     (+ el recargo de comisión solo sobre la porción de seña que se cobra
+//     ahora; al resto nunca se le suma recargo). El total del turno sale del
+//     snapshot de precios en appointment_services, no se puede tocar desde el
+//     cliente.
 //
 // Flujo:
 //   1. Valida el turno: existe, mp_enabled, config MP conectada, estado
-//      REQUIRES_DEPOSIT, no pagado, hold vigente.
+//      cobrable, hold vigente (solo para la seña; el total no lo necesita).
 //   2. Descifra el token del negocio (RPC get_business_mp_token, service role).
-//   3. Crea la preferencia con external_reference `dep:{appointment_id}`,
-//      notification_url con ?biz={business_id} y expiración alineada al hold.
+//   3. Crea la preferencia con external_reference `dep:{appointment_id}` o
+//      `tot:{appointment_id}`, notification_url con ?biz={business_id} y
+//      expiración alineada al hold (seña) o 24h (total).
 //   4. Registra la fila en mp_payments (status preference_created).
 //   5. Devuelve init_point para redirigir al cliente.
 
@@ -80,7 +87,7 @@ Deno.serve(async (req) => {
   }
 
   // El gateway ya validó el JWT (verify_jwt = true); anon incluido.
-  let body: { appointment_id?: string };
+  let body: { appointment_id?: string; scope?: string };
   try {
     body = await req.json();
   } catch {
@@ -90,6 +97,11 @@ Deno.serve(async (req) => {
   const appointmentId = body.appointment_id;
   if (!appointmentId) {
     return json({ error: "missing_appointment_id" }, 400, req);
+  }
+
+  const scope = body.scope === "total" ? "total" : "deposit";
+  if (body.scope && body.scope !== "deposit" && body.scope !== "total") {
+    return json({ error: "invalid_scope" }, 400, req);
   }
 
   try {
@@ -140,42 +152,101 @@ Deno.serve(async (req) => {
       }, 400, req);
     }
 
-    // 2. Validaciones de estado del turno. REQUIRES_DEPOSIT (seña obligatoria,
-    //    con hold) o PENDING con seña opcional (sin hold: el cliente puede pagar
-    //    cuando quiera; el turno igual nace pendiente de confirmación).
-    if (!["REQUIRES_DEPOSIT", "PENDING"].includes(appt.status)) {
-      return json({
-        error: "invalid_status",
-        message: "Este turno no está esperando el pago de una seña.",
-      }, 400, req);
-    }
-    if (["paid", "manual_transfer"].includes(appt.payment_status)) {
-      return json({
-        error: "already_paid",
-        message: "La seña de este turno ya está paga.",
-      }, 409, req);
-    }
-    if (appt.hold_expires_at && new Date(appt.hold_expires_at) <= new Date()) {
-      return json({
-        error: "hold_expired",
-        message: "El tiempo para pagar la seña venció. Consultá al negocio.",
-      }, 410, req);
+    // 2. Validaciones de estado del turno según el scope.
+    //    - deposit: REQUIRES_DEPOSIT (seña obligatoria, con hold) o PENDING con
+    //      seña opcional (sin hold: el cliente puede pagar cuando quiera; el
+    //      turno igual nace pendiente de confirmación).
+    //    - total: además de esos, DEPOSIT_EXPIRED y CONFIRMED (cobrar el resto
+    //      de un turno cuya seña ya está paga). El hold no aplica al total.
+    const feePct = Number(biz.mp_fee_percent ?? 8);
+    const depositPaid = ["paid", "manual_transfer"].includes(appt.payment_status ?? "");
+
+    if (scope === "total") {
+      if (!["REQUIRES_DEPOSIT", "PENDING", "DEPOSIT_EXPIRED", "CONFIRMED"].includes(appt.status)) {
+        return json({
+          error: "invalid_status",
+          message: "Este turno no se puede cobrar.",
+        }, 400, req);
+      }
+    } else {
+      if (!["REQUIRES_DEPOSIT", "PENDING"].includes(appt.status)) {
+        return json({
+          error: "invalid_status",
+          message: "Este turno no está esperando el pago de una seña.",
+        }, 400, req);
+      }
+      if (depositPaid) {
+        return json({
+          error: "already_paid",
+          message: "La seña de este turno ya está paga.",
+        }, 409, req);
+      }
+      if (appt.hold_expires_at && new Date(appt.hold_expires_at) <= new Date()) {
+        return json({
+          error: "hold_expired",
+          message: "El tiempo para pagar la seña venció. Consultá al negocio.",
+        }, 410, req);
+      }
     }
 
-    const snapshot = (appt.deposit_percent_snapshot ?? []) as DepositItem[];
-    if (snapshot.length === 0 || !appt.deposit_amount) {
-      return json({
-        error: "no_deposit",
-        message: "Este turno no tiene seña configurada.",
-      }, 400, req);
+    // 3. Monto (siempre server-side).
+    let amount: number;
+    let externalReference: string;
+    let prefTitle: string;
+    let prefKind: "deposit" | "total";
+
+    if (scope === "total") {
+      // Total del turno desde el snapshot de precios (appointment_services).
+      const { data: svcRows, error: svcError } = await supabaseAdmin
+        .from("appointment_services")
+        .select("price")
+        .eq("appointment_id", appt.id);
+      if (svcError) {
+        console.error("Error leyendo servicios del turno:", svcError.message);
+        return json({ error: "db_error" }, 500, req);
+      }
+      const grandTotal = (svcRows ?? []).reduce(
+        (sum, r) => sum + (Number(r.price) || 0), 0,
+      );
+
+      const snapshot = (appt.deposit_percent_snapshot ?? []) as DepositItem[];
+      const depositBase = snapshot.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+      const depositWithFee = computeDepositAmount(snapshot, feePct);
+
+      if (depositPaid) {
+        // La seña ya está paga: solo el resto.
+        amount = Math.round((grandTotal - Number(appt.deposit_amount ?? 0)) * 100) / 100;
+      } else {
+        // Seña impaga: se cobra la seña (con recargo si aplica) + el resto.
+        amount = Math.round((depositWithFee + Math.max(0, grandTotal - depositBase)) * 100) / 100;
+      }
+      if (!(amount > 0)) {
+        return json({
+          error: "no_balance",
+          message: "Este turno ya está pago en su totalidad.",
+        }, 409, req);
+      }
+      externalReference = `tot:${appt.id}`;
+      prefTitle = `Total del turno — ${biz.name}`;
+      prefKind = "total";
+    } else {
+      const snapshot = (appt.deposit_percent_snapshot ?? []) as DepositItem[];
+      if (snapshot.length === 0 || !appt.deposit_amount) {
+        return json({
+          error: "no_deposit",
+          message: "Este turno no tiene seña configurada.",
+        }, 400, req);
+      }
+      amount = computeDepositAmount(snapshot, feePct);
+      if (!(amount > 0)) {
+        return json({ error: "invalid_amount" }, 500, req);
+      }
+      externalReference = `dep:${appt.id}`;
+      prefTitle = `Seña — ${biz.name}`;
+      prefKind = "deposit";
     }
 
-    const amount = computeDepositAmount(snapshot, Number(biz.mp_fee_percent ?? 8));
-    if (!(amount > 0)) {
-      return json({ error: "invalid_amount" }, 500, req);
-    }
-
-    // 3. Token descifrado (solo service role).
+    // 4. Token descifrado (solo service role).
     const { data: token, error: tokenError } = await supabaseAdmin.rpc(
       "get_business_mp_token",
       { p_business_id: biz.id },
@@ -185,7 +256,7 @@ Deno.serve(async (req) => {
       return json({ error: "token_error", message: "No pudimos leer la cuenta de Mercado Pago del negocio." }, 500, req);
     }
 
-    // 4. Preferencia en MP.
+    // 5. Preferencia en MP.
     const origin = req.headers.get("Origin") ?? "https://neudiweb.github.io";
     const returnUrl = (outcome: string) =>
       `${origin}${APP_BASE_PATH}/${biz.slug}?appointment=${appt.id}&payment=${outcome}`;
@@ -200,14 +271,14 @@ Deno.serve(async (req) => {
         items: [
           {
             id: appt.id,
-            title: `Seña — ${biz.name}`,
+            title: prefTitle,
             category_id: "services",
             quantity: 1,
             unit_price: amount,
             currency_id: "ARS",
           },
         ],
-        external_reference: `dep:${appt.id}`,
+        external_reference: externalReference,
         notification_url: `${SUPABASE_URL}/functions/v1/mp-webhook?biz=${biz.id}`,
         back_urls: {
           success: returnUrl("success"),
@@ -217,9 +288,11 @@ Deno.serve(async (req) => {
         auto_return: "approved",
         expires: true,
         expiration_date_from: new Date().toISOString(),
-        // Con hold (seña obligatoria) expira con el hold; sin hold (seña
-        // opcional en un turno PENDING) le damos 24h de ventana.
-        expiration_date_to: appt.hold_expires_at ?? new Date(Date.now() + 24 * 3600_000).toISOString(),
+        // Seña: con hold expira con el hold; sin hold (seña opcional en un
+        // turno PENDING) 24h de ventana. Total: siempre 24h (el hold no aplica).
+        expiration_date_to: scope === "total"
+          ? new Date(Date.now() + 24 * 3600_000).toISOString()
+          : (appt.hold_expires_at ?? new Date(Date.now() + 24 * 3600_000).toISOString()),
       }),
     });
 
@@ -234,14 +307,14 @@ Deno.serve(async (req) => {
 
     const pref = await prefRes.json();
 
-    // 5. Registro de la intención de pago (conciliación vía webhook).
+    // 6. Registro de la intención de pago (conciliación vía webhook).
     const { error: insertError } = await supabaseAdmin.from("mp_payments").insert({
       business_id: biz.id,
       appointment_id: appt.id,
-      kind: "deposit",
+      kind: prefKind,
       amount,
       status: "preference_created",
-      external_reference: `dep:${appt.id}`,
+      external_reference: externalReference,
       raw_payload: { preference_id: pref.id },
     });
     if (insertError) {
@@ -254,6 +327,7 @@ Deno.serve(async (req) => {
       init_point: pref.init_point,
       amount,
       currency: "ARS",
+      scope: prefKind,
       appointment_id: appt.id,
     }, 200, req);
   } catch (err) {
