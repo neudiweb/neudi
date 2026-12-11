@@ -273,7 +273,7 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
             </p>
 
             <div>
-              <label htmlFor="mpToken" className="ed-section-label">Access Token de producción</label>
+              <label htmlFor="mpToken" className="ed-section-label">Access Token</label>
               <input
                 id="mpToken"
                 type="password"
@@ -286,6 +286,8 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
               />
               <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
                 🔒 Se guarda cifrado. Es como una clave: no la compartas con nadie.
+                Para probar sin plata real, pegá el Access Token del entorno <strong>Prueba</strong>
+                (no procesa pagos reales).
               </p>
             </div>
 
@@ -317,10 +319,32 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
                   border: '1px solid var(--ed-hairline, rgba(0,0,0,0.08))',
                 }}
               >
-                <li>Entrá a <strong>developers.mercadolibre.com</strong> e iniciá sesión con tu cuenta de MP.</li>
-                <li>"Tus integraciones" → <strong>"Crear aplicación"</strong> (ej. "Neudi — Mi negocio").</li>
-                <li>Dentro de la aplicación, agregá el producto <strong>"Pagos online"</strong>.</li>
-                <li>Andá a <strong>"Credenciales"</strong> y copiá el <strong>Access Token de Producción</strong> (empieza con <code>APP_USR-…</code>; el de prueba no cobra plata real).</li>
+                <li>
+                  Entrá al{' '}
+                  <a
+                    href="https://www.mercadopago.com/developers/panel/app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold underline"
+                    style={{ color: 'var(--color-accent-ink, var(--color-accent-700))' }}
+                  >
+                    panel de desarrolladores de Mercado Pago
+                  </a>{' '}
+                  e iniciá sesión con tu cuenta de MP.
+                </li>
+                <li>
+                  En <strong>Integraciones</strong>, entrá a tu aplicación (o creá una nueva con
+                  "Crear aplicación" y agregale el producto <strong>"Pagos online"</strong>).
+                </li>
+                <li>
+                  Arriba, en el selector de entorno, elegí <strong>Prueba</strong> (para probar sin
+                  plata real) o <strong>Producción</strong> (cuando quieras cobrar de verdad).
+                </li>
+                <li>
+                  Andá a <strong>Credenciales</strong> y copiá el <strong>Access Token</strong>{' '}
+                  (empieza con <code>APP_USR-…</code>). Ojo: verificá que el selector diga el
+                  entorno que querés usar antes de copiarlo.
+                </li>
                 <li>Pegalo acá y apretá Conectar. Neudi lo valida al instante.</li>
               </ol>
             )}

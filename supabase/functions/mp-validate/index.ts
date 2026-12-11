@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
       if (mpRes.status === 401 || mpRes.status === 403) {
         return json({
           error: "invalid_token",
-          message: "Mercado Pago rechazó el token. Copialo de nuevo desde el panel de desarrolladores (credenciales de PRODUCCIÓN, empiezan con APP_USR-).",
+          message: "Mercado Pago rechazó el token. Copialo de nuevo desde el panel de desarrolladores (Integraciones → tu app → Credenciales, con el selector de entorno en Prueba o Producción; empieza con APP_USR-).",
         }, 400, req);
       }
       console.error("MP users/me respondió", mpRes.status);
