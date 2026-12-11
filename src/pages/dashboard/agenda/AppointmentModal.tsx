@@ -5,7 +5,7 @@ import { formatDate } from '@/utils/dateTime';
 import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { createDepositPaymentLink, markDepositPaidByTransfer } from '@/services/appointmentService';
+import { createDepositPaymentLink, recordManualPayment } from '@/services/appointmentService';
 import { buildGoogleCalendarUrl } from '@/utils/googleCalendar';
 import { ApStatusBadge } from './shared';
 
@@ -75,6 +75,32 @@ export function AppointmentModal({
   const [transferError, setTransferError] = React.useState<string | null>(null);
   const [holdNow, setHoldNow] = React.useState(() => Date.now());
 
+  // Popup de cobro en efectivo: el dueño ingresa cuánto pagó el cliente y se
+  // muestra el vuelto (o lo que falta) en vivo. Se apila ENCIMA del modal del
+  // turno (z-60, role="dialog" para que el ESC/gesto atrás cierren este y
+  // dejen intacto el de abajo).
+  const [cashPopupOpen, setCashPopupOpen] = React.useState(false);
+  const [cashAmount, setCashAmount] = React.useState('');
+  const [cashSaving, setCashSaving] = React.useState(false);
+  const [cashError, setCashError] = React.useState<string | null>(null);
+  // Resultado del último cobro (para el estado de éxito con el vuelto).
+  const [cashDone, setCashDone] = React.useState<{
+    change: number;
+    remaining: number;
+    fullyPaid: boolean;
+  } | null>(null);
+
+  const closeCashPopup = React.useCallback(() => {
+    setCashPopupOpen(false);
+    setCashAmount('');
+    setCashError(null);
+    setCashDone(null);
+  }, []);
+
+  // El popup de efectivo se apila ENCIMA del modal del turno: el gesto
+  // "atrás" lo cierra primero (el de abajo no se entera).
+  useModalBackGesture(cashPopupOpen, closeCashPopup);
+
   // Link de pago MP (Checkout PRO) para la seña / el total del turno.
   const [mpLink, setMpLink] = React.useState<string | null>(null);
   const [mpLinkLoading, setMpLinkLoading] = React.useState(false);
@@ -96,6 +122,10 @@ export function AppointmentModal({
       kind: string | null;
       amount: number | string | null;
       status: string | null;
+      /** Vuelto (solo pagos manuales en efectivo). */
+      change?: number | string | null;
+      /** Pago que saldó el turno (p. ej. transferencia con descuento). */
+      settled?: boolean;
       created_at: string | null;
     }>
   >([]);
@@ -109,6 +139,10 @@ export function AppointmentModal({
     setMpLinkError(null);
     setMpLinkCopied(false);
     setTransferError(null);
+    setCashPopupOpen(false);
+    setCashAmount('');
+    setCashError(null);
+    setCashDone(null);
   }, [appointment.id]);
 
   // Datos de cobro del turno: snapshot de seña + historial de pagos.
@@ -157,30 +191,6 @@ export function AppointmentModal({
     const t = window.setInterval(() => setHoldNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [holdActive]);
-
-  const canConfirmTransfer =
-    (role === 'OWNER' || role === 'ADMIN') &&
-    appointment.depositAmount != null &&
-    appointment.depositAmount > 0 &&
-    appointment.paymentStatus !== 'paid' &&
-    appointment.paymentStatus !== 'manual_transfer' &&
-    ['pending', 'requires_deposit', 'deposit_expired'].includes(appointment.status);
-
-  const handleConfirmTransfer = async () => {
-    setTransferError(null);
-    setConfirmingTransfer(true);
-    try {
-      const res = await markDepositPaidByTransfer(appointment.id);
-      if (!res.success) {
-        setTransferError(res.error || 'No pudimos confirmar la transferencia');
-        return;
-      }
-      onRefetch?.();
-      onClose();
-    } finally {
-      setConfirmingTransfer(false);
-    }
-  };
 
   const closeBtnRef = React.useRef<HTMLButtonElement>(null);
   const topRef = React.useRef<HTMLDivElement>(null);
@@ -313,8 +323,113 @@ export function AppointmentModal({
     ? Math.round((depositBase + Math.max(0, appointment.totalPrice - depositBase)) * 100) / 100
     : Math.round(Math.max(0, appointment.totalPrice - depositPaidAmount) * 100) / 100;
 
-  // Pagos MP ya acreditados de este turno (para mostrar lo que ya pagó).
+  // Pagos ya acreditados de este turno (lo que ya pagó el cliente).
   const approvedPayments = payHistory.filter((p) => p.status === 'approved');
+
+  // ── Pagos manuales (efectivo / transferencia) ────────────────────────────
+  // "Lo que debe" replica el cálculo del servidor (RPC record_manual_payment):
+  //   total − seña paga (MP aprobado, o la seña si payment_status es
+  //   paid/manual_transfer) − total/resto cobrado por MP − pagos manuales
+  //   previos. Sirve para mostrar el botón SIEMPRE que quede algo por cobrar.
+  const mpDepositPaid = approvedPayments
+    .filter((p) => p.kind === 'deposit')
+    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const mpTotalPaid = approvedPayments
+    .filter((p) => p.kind === 'total')
+    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const manualPaid = approvedPayments
+    .filter((p) => p.kind === 'cash' || p.kind === 'transfer')
+    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  // Si el turno tiene un pago manual que lo SALDÓ (p. ej. transferencia con
+  // descuento), no debe nada más: se ocultan los botones de cobro.
+  const manualSettled = approvedPayments.some((p) => p.settled);
+  const depositPaidForOwed =
+    mpDepositPaid > 0 ? mpDepositPaid : depositPaidAmount;
+  const owed = manualSettled
+    ? 0
+    : Math.max(
+        0,
+        Math.round((appointment.totalPrice - depositPaidForOwed - mpTotalPaid - manualPaid) * 100) / 100,
+      );
+
+  // El dueño puede registrar pagos manuales en cualquier turno con saldo,
+  // incluso completados (se paga después de la presta).
+  const canManualPayment =
+    (role === 'OWNER' || role === 'ADMIN') &&
+    ['pending', 'requires_deposit', 'deposit_expired', 'confirmed', 'completed'].includes(appointment.status) &&
+    appointment.totalPrice > 0 &&
+    owed > 0;
+
+  // Monto a registrar por transferencia: con descuento configurado, el precio
+  // con descuento (el turno queda saldado igual — la plata real es la que
+  // recibió); sin descuento, lo que debe.
+  const transferDiscountActive =
+    transferDiscountEnabled && Number(transferDiscountPercent ?? 0) > 0;
+  const transferAmount = transferDiscountActive
+    ? Math.round(owed * (1 - Number(transferDiscountPercent) / 100) * 100) / 100
+    : owed;
+
+  const handleTransferPayment = async () => {
+    setTransferError(null);
+    setConfirmingTransfer(true);
+    try {
+      const res = await recordManualPayment(appointment.id, 'transfer', transferAmount, {
+        settleFull: true,
+      });
+      if (!res.success) {
+        setTransferError(res.error || 'No pudimos registrar la transferencia');
+        return;
+      }
+      onRefetch?.();
+      onClose();
+    } finally {
+      setConfirmingTransfer(false);
+    }
+  };
+
+  // Monto escrito en el popup de efectivo (solo dígitos).
+  const cashNum = cashAmount ? Number(cashAmount) : 0;
+  const cashChange = Math.max(0, cashNum - owed);
+  const cashShort = Math.max(0, owed - cashNum);
+
+  const handleCashSubmit = async () => {
+    if (cashNum <= 0) return;
+    setCashError(null);
+    setCashSaving(true);
+    try {
+      const res = await recordManualPayment(appointment.id, 'cash', cashNum);
+      if (!res.success) {
+        setCashError(res.error || 'No pudimos registrar el cobro');
+        return;
+      }
+      setCashDone({
+        change: Number(res.change ?? 0),
+        remaining: Number(res.remaining ?? 0),
+        fullyPaid: !!res.fullyPaid,
+      });
+    } finally {
+      setCashSaving(false);
+    }
+  };
+
+  // "Listo" después de un cobro exitoso: cierra el popup y el detalle, y
+  // refresca la agenda (el vuelto ya se mostró en el popup).
+  const closeCashAfterSuccess = () => {
+    closeCashPopup();
+    onRefetch?.();
+    onClose();
+  };
+
+  // ESC cierra el popup de efectivo (el handler del modal de abajo cede
+  // porque cuenta más de un [role="dialog"] en el DOM).
+  React.useEffect(() => {
+    if (!cashPopupOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !cashSaving) closeCashPopup();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cashPopupOpen, cashSaving, closeCashPopup]);
 
   // Estado de la conexión de Mercado Pago del negocio. Si no está conectada,
   // el botón se muestra bloqueado con el motivo en rojo (no dejamos generar
@@ -366,6 +481,7 @@ export function AppointmentModal({
     : null;
 
   return (
+    <>
     <Modal
       shellClassName="ap-modal-shell"
       backdropClassName="ap-modal-backdrop"
@@ -485,8 +601,9 @@ export function AppointmentModal({
           <ApStatusBadge status={appointment.status} />
         </div>
 
-        {/* Seña y cobros (MP) */}
-        {(hasDeposit || (mpEnabled && canChargeTotal)) && (
+        {/* Seña y cobros (MP + pagos manuales). Se muestra siempre que haya
+            algo por cobrar, aunque el negocio no tenga Mercado Pago. */}
+        {(hasDeposit || (mpEnabled && canChargeTotal) || canManualPayment) && (
           <div className="ap-card" style={{ padding: '14px 16px' }}>
             <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 10 }}>
               {hasDeposit ? 'Seña y cobros' : 'Cobros'}
@@ -534,7 +651,7 @@ export function AppointmentModal({
               </>
             )}
 
-            {/* Pagos MP ya acreditados (lo que ya pagó el cliente) */}
+            {/* Pagos ya acreditados (MP o registrados a mano por el dueño) */}
             {approvedPayments.length > 0 && (
               <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--ap-hairline-soft)' }}>
                 <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--ap-muted)', marginBottom: 4 }}>
@@ -546,8 +663,19 @@ export function AppointmentModal({
                     style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '3px 0', fontSize: 12 }}
                   >
                     <span style={{ color: 'var(--ap-muted)' }}>
-                      {p.kind === 'total' ? 'Total / resto' : p.kind === 'deposit' ? 'Seña' : p.kind}
+                      {p.kind === 'total'
+                        ? 'Total / resto'
+                        : p.kind === 'deposit'
+                          ? 'Seña'
+                          : p.kind === 'cash'
+                            ? 'Efectivo'
+                            : p.kind === 'transfer'
+                              ? 'Transferencia'
+                              : p.kind}
                       {p.created_at ? ` · ${new Date(p.created_at).toLocaleDateString('es-AR')}` : ''}
+                      {Number(p.change ?? 0) > 0
+                        ? ` · vuelto $${Number(p.change).toLocaleString('es-AR')}`
+                        : ''}
                     </span>
                     <span className="ap-mono" style={{ fontWeight: 600, color: 'var(--ap-ink)' }}>
                       ${Number(p.amount ?? 0).toLocaleString('es-AR')}
@@ -666,23 +794,54 @@ export function AppointmentModal({
                 )}
               </div>
             )}
-            {canConfirmTransfer && (
-              <>
-                <button
-                  onClick={handleConfirmTransfer}
-                  disabled={confirmingTransfer}
-                  className="ap-cta"
-                  style={{ width: '100%', justifyContent: 'center', padding: '11px 16px', fontSize: 13, marginTop: 12, opacity: confirmingTransfer ? 0.6 : 1 }}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  {confirmingTransfer ? 'Confirmando…' : 'Seña pagada por transferencia'}
-                </button>
+            {/* Pagos manuales: siempre que quede saldo, el dueño puede
+                confirmar una transferencia o cobrar en efectivo (con vuelto). */}
+            {canManualPayment && (
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--ap-hairline-soft)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+                  <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Saldo pendiente</span>
+                  <span className="ap-mono" style={{ fontWeight: 700, fontSize: 15, color: 'var(--ap-ink)' }}>
+                    ${owed.toLocaleString('es-AR')}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <button
+                    onClick={handleTransferPayment}
+                    disabled={confirmingTransfer}
+                    className="ap-cta"
+                    style={{ width: '100%', justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: confirmingTransfer ? 0.6 : 1 }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    {confirmingTransfer ? 'Registrando…' : 'Pagó con transferencia'}
+                  </button>
+                  {transferDiscountActive && (
+                    <p style={{ fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center', marginTop: -2 }}>
+                      Se registran ${transferAmount.toLocaleString('es-AR')} con el {Number(transferDiscountPercent)}% de descuento por transferencia
+                    </p>
+                  )}
+                  <button
+                    onClick={() => {
+                      setCashError(null);
+                      setCashDone(null);
+                      setCashPopupOpen(true);
+                    }}
+                    className="ap-today-btn"
+                    style={{ width: '100%', justifyContent: 'center', padding: '11px 16px', fontSize: 13 }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: 8 }} aria-hidden="true">
+                      <rect x="2" y="6" width="20" height="12" rx="2" />
+                      <circle cx="12" cy="12" r="2.5" />
+                      <path d="M6 12h.01M18 12h.01" strokeLinecap="round" />
+                    </svg>
+                    Cobrar en efectivo
+                  </button>
+                </div>
                 {transferError && (
                   <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{transferError}</p>
                 )}
-              </>
+              </div>
             )}
           </div>
         )}
@@ -773,5 +932,166 @@ export function AppointmentModal({
         </div>
       </div>
     </Modal>
+
+    {/* Popup de cobro en efectivo — se apila ENCIMA del modal del turno
+        (z-60 > z-50 del sheet; role="dialog" para que el ESC de este archivo
+        y el gesto "atrás" cierren primero este). */}
+    {cashPopupOpen && (
+      <div
+        className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ap-cash-title"
+      >
+        <div
+          className="absolute inset-0"
+          style={{ background: 'rgba(18, 12, 8, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}
+          onClick={cashSaving ? undefined : closeCashPopup}
+        />
+        <div
+          className="ap-card relative w-full"
+          style={{ maxWidth: 360, padding: '18px 20px 20px', boxShadow: 'var(--ap-shadow-lg)' }}
+        >
+          {!cashDone ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 }}>
+                <h3 id="ap-cash-title" className="ap-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ap-ink)' }}>
+                  Cobrar en efectivo
+                </h3>
+                <button
+                  onClick={closeCashPopup}
+                  disabled={cashSaving}
+                  aria-label="Cerrar"
+                  className="ap-navbtn"
+                  style={{ width: 32, height: 32, opacity: cashSaving ? 0.5 : 1 }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </div>
+              <p style={{ fontSize: 13, color: 'var(--ap-muted)', marginBottom: 12 }}>
+                {appointment.clientName} debe{' '}
+                <strong style={{ color: 'var(--ap-ink)' }}>${owed.toLocaleString('es-AR')}</strong>
+              </p>
+
+              <label htmlFor="ap-cash-input" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ap-muted)', marginBottom: 6 }}>
+                ¿Cuánto pagó?
+              </label>
+              <input
+                id="ap-cash-input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus
+                value={cashAmount}
+                onChange={(e) => {
+                  setCashAmount(e.target.value.replace(/\D/g, '').slice(0, 9));
+                  setCashError(null);
+                }}
+                placeholder="$ 0"
+                className="ap-mono"
+                style={{
+                  width: '100%',
+                  padding: '12px 14px',
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: 'var(--ap-ink)',
+                  background: 'transparent',
+                  border: '1px solid var(--ap-hairline)',
+                  borderRadius: 12,
+                  outline: 'none',
+                }}
+              />
+
+              {/* Vuelto / faltante en vivo mientras escribe */}
+              {cashNum > 0 && (
+                <p
+                  style={{
+                    marginTop: 10,
+                    fontSize: 15,
+                    fontWeight: 700,
+                    color: cashChange > 0 ? '#15803D' : cashShort > 0 ? '#B45309' : 'var(--ap-ink)',
+                  }}
+                >
+                  {cashChange > 0
+                    ? `Vuelto: $${cashChange.toLocaleString('es-AR')}`
+                    : cashShort > 0
+                      ? `Falta: $${cashShort.toLocaleString('es-AR')}`
+                      : 'Queda justo ✓'}
+                </p>
+              )}
+              {cashNum > 0 && cashShort > 0 && (
+                <p style={{ marginTop: 4, fontSize: 11, color: 'var(--ap-muted)' }}>
+                  Se registra como pago parcial: el turno sigue con saldo pendiente.
+                </p>
+              )}
+              {cashError && (
+                <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{cashError}</p>
+              )}
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+                <button
+                  onClick={closeCashPopup}
+                  disabled={cashSaving}
+                  className="ap-today-btn"
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: cashSaving ? 0.5 : 1 }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handleCashSubmit}
+                  disabled={cashNum <= 0 || cashSaving}
+                  className="ap-cta"
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: cashNum <= 0 || cashSaving ? 0.55 : 1 }}
+                >
+                  {cashSaving ? 'Registrando…' : 'Confirmar cobro'}
+                </button>
+              </div>
+            </>
+          ) : (
+            /* Estado de éxito: muestra el vuelto ANTES de cerrar */
+            <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>
+              <div
+                aria-hidden="true"
+                style={{
+                  width: 52, height: 52, borderRadius: '50%', margin: '0 auto',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: 'color-mix(in srgb, #16A34A 14%, transparent)',
+                  color: '#15803D',
+                }}
+              >
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <h3 id="ap-cash-title" className="ap-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ap-ink)', marginTop: 12 }}>
+                {cashDone.fullyPaid ? '¡Cobro registrado!' : 'Pago parcial registrado'}
+              </h3>
+              {cashDone.change > 0 ? (
+                <p style={{ marginTop: 8, fontSize: 14, color: 'var(--ap-ink)' }}>
+                  Devolvé <strong className="ap-mono" style={{ color: '#15803D' }}>${cashDone.change.toLocaleString('es-AR')}</strong> de vuelto
+                </p>
+              ) : cashDone.remaining > 0 ? (
+                <p style={{ marginTop: 8, fontSize: 14, color: 'var(--ap-ink)' }}>
+                  Queda un saldo pendiente de{' '}
+                  <strong className="ap-mono">${cashDone.remaining.toLocaleString('es-AR')}</strong>
+                </p>
+              ) : (
+                <p style={{ marginTop: 8, fontSize: 14, color: 'var(--ap-ink)' }}>Quedó justo, sin vuelto.</p>
+              )}
+              <button
+                onClick={closeCashAfterSuccess}
+                className="ap-cta"
+                style={{ width: '100%', justifyContent: 'center', padding: '12px 16px', fontSize: 14, marginTop: 16 }}
+              >
+                Listo
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+    </>
   );
 }

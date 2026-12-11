@@ -24,6 +24,10 @@ const HELP_CONTENT: Record<string, { title: string; body: string }> = {
     title: 'Facturación',
     body: 'Suma teórica de los precios de los servicios de tus turnos confirmados y completados desde que usás la app. No registra pagos ni descuentos: es una referencia, no tu contabilidad real.',
   },
+  cobrado: {
+    title: 'Cobrado',
+    body: 'Plata efectivamente recibida: pagos por Mercado Pago ya acreditados + los cobros en efectivo o transferencia que registres en cada turno. A diferencia de la Facturación (que es teórica), este número es tu caja real.',
+  },
   turnos: {
     title: 'Turnos',
     body: 'Cantidad de turnos en estado confirmado o completado registrados en la app.',
@@ -268,7 +272,7 @@ export function DashboardEconomy() {
         <div className="mb-4">
           <h1 className="text-2xl font-bold" style={{ color: 'var(--ed-ink)' }}>Economía</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--ed-muted)' }}>
-            Referencia teórica basada en tus turnos.
+            Tu facturación (teórica) y la plata efectivamente cobrada.
           </p>
         </div>
 
@@ -282,9 +286,9 @@ export function DashboardEconomy() {
             <path d="M12 16v-4M12 8h.01" />
           </svg>
           <p className="leading-relaxed">
-            <strong style={{ color: 'var(--ed-ink)' }}>Datos teóricos:</strong> suma de los precios de los
-            turnos confirmados y completados en la app. No se registran pagos, así que esto no es tu
-            facturación real.
+            <strong style={{ color: 'var(--ed-ink)' }}>Facturación teórica + cobros reales:</strong> la
+            facturación suma los precios de los turnos confirmados y completados. Lo <strong style={{ color: 'var(--ed-ink)' }}>cobrado</strong> es
+            la plata que efectivamente recibiste (Mercado Pago + efectivo/transferencia que registres en cada turno).
           </p>
         </div>
 
@@ -301,6 +305,7 @@ export function DashboardEconomy() {
             {/* Stat cards */}
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               <StatCard label="Facturación" value={formatMoney(Number(revenue.total_revenue))} hint="total histórica" help="facturacion" onHelp={setHelpKey} />
+              <StatCard label="Cobrado" value={formatMoney(Number(revenue.collected_revenue ?? 0))} hint="plata recibida de verdad" help="cobrado" onHelp={setHelpKey} />
               <StatCard label="Turnos" value={String(revenue.appointments_count)} hint="confirmados y completados" help="turnos" onHelp={setHelpKey} />
               <StatCard label="Ticket promedio" value={formatMoney(Number(revenue.avg_ticket))} hint="por turno" help="ticket" onHelp={setHelpKey} />
               <StatCard

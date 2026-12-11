@@ -12,12 +12,21 @@ export interface ServiceRevenue {
   times_booked: number;
 }
 
+export interface CollectedMonthRevenue {
+  month_key: string; // 'YYYY-MM'
+  amount: number;
+}
+
 export interface BusinessRevenue {
   total_revenue: number;
   appointments_count: number;
   avg_ticket: number;
   upcoming_revenue: number;
   upcoming_count: number;
+  /** Plata efectivamente recibida: pagos MP aprobados + cobros manuales. */
+  collected_revenue: number;
+  /** Lo mismo, mes a mes (últimos 6 meses). */
+  collected_by_month: CollectedMonthRevenue[];
   by_month: MonthRevenue[];
   by_service: ServiceRevenue[];
 }

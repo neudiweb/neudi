@@ -265,6 +265,73 @@ export async function markDepositPaidByTransfer(
   return { success: true };
 }
 
+export interface ManualPaymentResult {
+  success: boolean;
+  /** Cuánto entregó el cliente (efectivo) o lo que recibiste (transferencia). */
+  amountPaid?: number;
+  /** Vuelto calculado por el servidor (solo efectivo). */
+  change?: number;
+  /** Lo que el turno debía ANTES de este pago. */
+  owed?: number;
+  /** Si con este pago el turno quedó saldado. */
+  fullyPaid?: boolean;
+  /** Lo que sigue debiendo si fue un pago parcial. */
+  remaining?: number;
+  error?: string;
+}
+
+/**
+ * Registra un pago manual del turno (efectivo o transferencia) — RPC
+ * record_manual_payment (solo OWNER/ADMIN). El servidor calcula cuánto debe el
+ * turno (total − seña pagada − pagos MP − pagos manuales previos) y el vuelto
+ * en efectivo; admite pagos parciales. Con `settleFull` el turno queda saldado
+ * igual (transferencias con descuento: se registra el monto recibido y se da
+ * por pago el resto).
+ */
+export async function recordManualPayment(
+  appointmentId: string,
+  method: 'cash' | 'transfer',
+  amountPaid: number,
+  opts?: { settleFull?: boolean; note?: string }
+): Promise<ManualPaymentResult> {
+  const { data, error } = await ((supabase as any).rpc('record_manual_payment', {
+    p_appointment_id: appointmentId,
+    p_method: method,
+    p_amount_paid: amountPaid,
+    p_settle_full: opts?.settleFull ?? false,
+    p_note: opts?.note ?? null,
+  })) as {
+    data: {
+      success: boolean;
+      amount_paid?: number;
+      change?: number;
+      owed?: number;
+      fully_paid?: boolean;
+      remaining?: number;
+      error?: string;
+      message?: string;
+    } | null;
+    error: unknown;
+  };
+
+  if (error) {
+    console.error('Error registrando pago manual:', error);
+    const msg = (error as { message?: string })?.message;
+    return { success: false, error: msg || 'No pudimos registrar el pago' };
+  }
+  if (!data?.success) {
+    return { success: false, error: data?.message || 'No pudimos registrar el pago' };
+  }
+  return {
+    success: true,
+    amountPaid: data.amount_paid ?? amountPaid,
+    change: data.change,
+    owed: data.owed,
+    fullyPaid: data.fully_paid,
+    remaining: data.remaining,
+  };
+}
+
 /**
  * Crea un link de pago (Checkout PRO de Mercado Pago) para un turno.
  * Llama a la edge function mp-create-preference (el monto lo calcula el servidor
