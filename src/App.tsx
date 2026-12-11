@@ -10,6 +10,7 @@ import { OnboardingPage } from '@/pages/OnboardingPage';
 import { BusinessPage } from '@/pages/BusinessPage';
 import { BusinessNotFoundPage } from '@/pages/BusinessNotFoundPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
+import { PrivacidadPage } from '@/pages/PrivacidadPage';
 import { AgendaPage } from '@/pages/dashboard/agenda/AgendaPage';
 import { DashboardServices } from '@/pages/dashboard/DashboardServices';
 import { DashboardClients } from '@/pages/dashboard/DashboardClients';
@@ -71,6 +72,7 @@ function App() {
             </OnboardingGuard>
           } />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/privacidad" element={<PrivacidadPage />} />
           <Route path="/:slug/not-found" element={<BusinessNotFoundPage />} />
           <Route path="/:slug" element={<BusinessPage />} />
 
