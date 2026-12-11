@@ -13,6 +13,7 @@ import { Toast } from '@/components/ui/Toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
 import { DropdownSelect } from '@/components/common/DropdownSelect';
+import { PriceCalculator } from '@/components/dashboard/PriceCalculator';
 import { formatPrice } from '@/utils/dateTime';
 
 interface ServiceItem {
@@ -24,7 +25,6 @@ interface ServiceItem {
   is_active: boolean;
   deposit_mode: 'none' | 'optional' | 'mandatory';
   deposit_percent: number | null;
-  deposit_charge_mp_fee: boolean;
 }
 
 const serviceIcon = (
@@ -35,7 +35,7 @@ export function DashboardServices() {
   const { businessSlug, role } = useAuth();
   // Los empleados (STAFF) pueden ver los servicios pero no modificarlos.
   const canEdit = role === 'OWNER' || role === 'ADMIN';
-  const { business, businessId } = useBusiness(businessSlug);
+  const { businessId } = useBusiness(businessSlug);
   const [services, setServices] = React.useState<ServiceItem[]>([]);
   const [showForm, setShowForm] = React.useState(false);
   const [showSuccess, setShowSuccess] = React.useState(false);
@@ -56,7 +56,11 @@ export function DashboardServices() {
   // Seña por servicio (plan-pagos.md §4.1)
   const [formDepositMode, setFormDepositMode] = React.useState<'none' | 'optional' | 'mandatory'>('none');
   const [formDepositPercent, setFormDepositPercent] = React.useState('');
-  const [formDepositChargeFee, setFormDepositChargeFee] = React.useState(true);
+  // Calculadora de precios (modelo v6 "precio real"): se puede abrir desde el
+  // header de la pestaña o desde el formulario de servicio (desde ahí "Usar
+  // este precio" completa el campo Precio).
+  const [showPriceCalc, setShowPriceCalc] = React.useState(false);
+  const [priceCalcFromForm, setPriceCalcFromForm] = React.useState(false);
 
   const fetchServices = React.useCallback(async (bizId: string) => {
     if (!bizId) return;
@@ -79,7 +83,6 @@ export function DashboardServices() {
         is_active: s.is_active ?? true,
         deposit_mode: s.deposit_mode ?? 'none',
         deposit_percent: s.deposit_percent ?? null,
-        deposit_charge_mp_fee: s.deposit_charge_mp_fee ?? true,
       })));
     } catch (e) {
       console.error('Error fetching services:', e);
@@ -139,7 +142,6 @@ export function DashboardServices() {
     setFormPrice(0);
     setFormDepositMode('none');
     setFormDepositPercent('');
-    setFormDepositChargeFee(true);
     setSaveError(null);
   };
 
@@ -164,7 +166,6 @@ export function DashboardServices() {
     setFormDepositPercent(
       service.deposit_percent != null ? String(service.deposit_percent) : ''
     );
-    setFormDepositChargeFee(service.deposit_charge_mp_fee);
     setShowForm(true);
   };
 
@@ -205,7 +206,6 @@ export function DashboardServices() {
       price: formPrice,
       deposit_mode: formDepositMode,
       deposit_percent: depositPercent,
-      deposit_charge_mp_fee: formDepositChargeFee,
     };
 
     try {
@@ -619,6 +619,30 @@ export function DashboardServices() {
             )}
           </div>
 
+          {/* Recordatorio de comisión (modelo v6 "precio real"): siempre visible
+              en la pestaña; al hacer clic abre la calculadora de precios. */}
+          <button
+            type="button"
+            onClick={() => { setPriceCalcFromForm(false); setShowPriceCalc(true); }}
+            className="w-full text-left rounded-2xl px-4 py-3 mb-6 text-[12px] leading-relaxed ed-fade-in transition-transform active:scale-[0.99]"
+            style={{
+              background: 'color-mix(in srgb, var(--ed-danger, #e11d48) 8%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--ed-danger, #e11d48) 28%, transparent)',
+              color: 'var(--ed-ink-soft)',
+              cursor: 'pointer',
+            }}
+            role="note"
+            aria-label="Abrir calculadora de precios"
+          >
+            La única comisión que se cobra es la de <strong>Mercado Pago</strong>, y MP la descuenta
+            sola de lo que recibís: no se la sumás al cliente. El resto de la calculadora es para que
+            proyectes impuestos y comisiones dentro del precio del servicio y lleves tus cuentas al
+            día si estás tributando.{' '}
+            <span className="font-semibold underline" style={{ color: 'var(--ed-danger, #e11d48)' }}>
+              Abrir calculadora
+            </span>
+          </button>
+
           {!canEdit && (
             <div
               className="flex items-center gap-2.5 rounded-2xl px-4 py-3 mb-6 text-sm ed-fade-in"
@@ -862,6 +886,32 @@ export function DashboardServices() {
                   </div>
                 </div>
 
+                {/* Recordatorio de comisión (modelo v6 "precio real"): la única
+                    comisión que existe es la de MP y la descuenta MP sola; el
+                    resto de la calculadora es para llevar las cuentas al día. */}
+                <div
+                  className="rounded-xl px-3 py-2.5 text-[11px] leading-relaxed"
+                  style={{
+                    background: 'color-mix(in srgb, var(--ed-danger, #e11d48) 8%, transparent)',
+                    border: '1px solid color-mix(in srgb, var(--ed-danger, #e11d48) 28%, transparent)',
+                    color: 'var(--ed-ink-soft)',
+                  }}
+                  role="note"
+                >
+                  La única comisión que se cobra es la de <strong>Mercado Pago</strong>, y MP la
+                  descuenta sola de lo que recibís: no se la sumás al cliente. El resto de la
+                  calculadora es para que proyectes impuestos y comisiones dentro del precio del
+                  servicio y lleves tus cuentas al día si estás tributando.
+                  <button
+                    type="button"
+                    onClick={() => { setPriceCalcFromForm(true); setShowPriceCalc(true); }}
+                    className="ml-1 font-semibold underline"
+                    style={{ color: 'var(--ed-danger, #e11d48)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 'inherit' }}
+                  >
+                    Abrir calculadora
+                  </button>
+                </div>
+
                 {/* Seña (depósito) por servicio — plan-pagos.md §4.1 */}
                 <div>
                   <label className="block text-sm font-semibold mb-2" style={{ color: 'var(--ed-ink-soft)' }}>Seña (depósito)</label>
@@ -911,56 +961,16 @@ export function DashboardServices() {
                           const pct = Number(formDepositPercent);
                           if (!Number.isFinite(pct) || pct <= 0 || formPrice <= 0) return null;
                           const base = Math.round(formPrice * pct) / 100;
-                          const feePct = Number(business?.mp_fee_percent ?? 8);
-                          const withFee = Math.round(base * (1 + feePct / 100) * 100) / 100;
                           return (
                             <div className="mt-2 space-y-1">
                               <p className="text-xs" style={{ color: 'var(--ed-ink-soft)' }}>
                                 El cliente paga una seña de{' '}
                                 <strong className="font-mono">${base.toLocaleString('es-AR')}</strong>
-                                {formDepositChargeFee && (
-                                  <> y <strong className="font-mono">${withFee.toLocaleString('es-AR')}</strong> si paga con Mercado Pago</>
-                                )}
                                 {formDepositMode === 'mandatory' ? ' (obligatoria para reservar).' : '.'}
                               </p>
                             </div>
                           );
                         })()}
-                      </div>
-
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>
-                            Cobrar comisión de Mercado Pago al cliente
-                          </p>
-                          <p className="text-[11px] mt-0.5" style={{ color: 'var(--ed-muted)' }}>
-                            Suma el costo de la comisión al monto de la seña pagada con MP.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setFormDepositChargeFee((v) => !v)}
-                          data-on={formDepositChargeFee}
-                          className="ed-switch"
-                          role="switch"
-                          aria-checked={formDepositChargeFee}
-                          aria-label="Cobrar comisión de Mercado Pago al cliente"
-                        />
-                      </div>
-
-                      {/* Aviso de comisión MP (decisión: avisar al dueño al crear/editar servicio con seña) */}
-                      <div
-                        className="rounded-xl px-3 py-2.5 text-[11px] leading-relaxed"
-                        style={{
-                          background: 'color-mix(in srgb, #F59E0B 10%, transparent)',
-                          border: '1px solid color-mix(in srgb, #F59E0B 30%, transparent)',
-                          color: 'var(--ed-ink-soft)',
-                        }}
-                        role="note"
-                      >
-                        <strong>Aviso:</strong> Mercado Pago cobra una comisión por cada pago (por defecto{' '}
-                        {Number(business?.mp_fee_percent ?? 8)}%, editable en Configuración → Pagos). Neudi no absorbe esa
-                        comisión: si la activás, el cliente la paga encima; si no, la absorbés vos.
                       </div>
                     </div>
                   )}
@@ -1024,7 +1034,10 @@ export function DashboardServices() {
                 bloques de tiempo que la agenda ofrece a los clientes.
               </HelpItem>
               <HelpItem term="Precio">
-                Lo que se cobra por el servicio, en pesos.
+                Lo que se cobra por el servicio, en pesos. Es el precio real
+                que paga el cliente: usá la calculadora de precios (el aviso
+                rojo de esta pantalla) para incluir impuestos y comisiones
+                dentro del precio y llevá tus cuentas al día.
               </HelpItem>
               <HelpItem term="Interruptor">
                 Activa o desactiva el servicio. Si está desactivado no se
@@ -1053,6 +1066,24 @@ export function DashboardServices() {
             />
           </HelpModal>
         )}
+
+        {/* Calculadora de precios (modelo v6 "precio real"). Desde el
+            formulario de servicio, "Usar este precio" completa el campo
+            Precio; desde el header de la pestaña se abre suelta. */}
+        <PriceCalculator
+          open={showPriceCalc}
+          onClose={() => { setShowPriceCalc(false); setPriceCalcFromForm(false); }}
+          initialPrice={priceCalcFromForm ? formPrice : undefined}
+          onUsePrice={
+            priceCalcFromForm
+              ? (price) => {
+                  setFormPrice(price);
+                  setShowPriceCalc(false);
+                  setPriceCalcFromForm(false);
+                }
+              : undefined
+          }
+        />
       </div>
     </DashboardLayout>
   );

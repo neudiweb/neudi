@@ -18,8 +18,10 @@ interface AppointmentModalProps {
   businessName?: string | null;
   /** Si el negocio aceptó cobros con Mercado Pago. */
   mpEnabled?: boolean;
-  /** % de comisión MP del negocio (para mostrar montos exactos con recargo). */
-  mpFeePercent?: number | null;
+  /** Descuento por transferencia (solo informativo: se muestra acá, nunca
+   *  cambia el monto cobrado con MP ni aparece en la reserva pública). */
+  transferDiscountEnabled?: boolean;
+  transferDiscountPercent?: number | null;
   onClose: () => void;
   onReschedule: (appointment: SelectedAppointment) => void;
   onUpdateStatus: (id: string, status: AppointmentStatusLower) => void;
@@ -57,7 +59,8 @@ export function AppointmentModal({
   businessId,
   businessName,
   mpEnabled = false,
-  mpFeePercent = null,
+  transferDiscountEnabled = false,
+  transferDiscountPercent = null,
   onClose,
   onReschedule,
   onUpdateStatus,
@@ -80,11 +83,12 @@ export function AppointmentModal({
   // Qué se está cobrando con el link generado (para el texto de WhatsApp).
   const [mpLinkLabel, setMpLinkLabel] = React.useState<string | null>(null);
 
-  // Snapshot de seña del turno (importes por servicio + flag de recargo) para
-  // mostrar montos exactos, e historial de pagos MP (RPC get_appointment_
-  // payment_history — el front nunca lee mp_payments directo).
+  // Snapshot de seña del turno (importes exactos por servicio) para mostrar
+  // montos exactos, e historial de pagos MP (RPC get_appointment_payment_
+  // history — el front nunca lee mp_payments directo). Los turnos viejos
+  // pueden traer claves extra (charge_fee): se ignoran.
   const [depositSnapshot, setDepositSnapshot] = React.useState<
-    Array<{ amount: number; charge_fee: boolean }> | null
+    Array<{ amount: number }> | null
   >(null);
   const [payHistory, setPayHistory] = React.useState<
     Array<{
@@ -120,7 +124,7 @@ export function AppointmentModal({
       const snap = (data as { deposit_percent_snapshot?: unknown } | null)
         ?.deposit_percent_snapshot;
       setDepositSnapshot(
-        Array.isArray(snap) ? (snap as Array<{ amount: number; charge_fee: boolean }>) : null,
+        Array.isArray(snap) ? (snap as Array<{ amount: number }>) : null,
       );
 
       const { data: hist } = await ((supabase as any).rpc('get_appointment_payment_history', {
@@ -293,24 +297,20 @@ export function AppointmentModal({
     ['requires_deposit', 'pending', 'deposit_expired', 'confirmed'].includes(appointment.status) &&
     appointment.totalPrice > 0;
 
-  // Montos a cobrar — mismos cálculos que hace mp-create-preference server-side
-  // (el snapshot de seña trae los importes por servicio y el flag de recargo).
-  const feePct = Number(mpFeePercent ?? 8);
+  // Montos a cobrar — importes exactos (modelo v6 "precio real": sin recargo
+  // de comisión; el snapshot de seña trae los importes por servicio). Mismo
+  // cálculo que hace mp-create-preference server-side.
   const depositBase = depositSnapshot
     ? depositSnapshot.reduce((s, i) => s + (Number(i.amount) || 0), 0)
     : (appointment.depositAmount ?? 0);
-  const depositWithFee = depositSnapshot
-    ? depositSnapshot.reduce(
-        (s, i) => s + (Number(i.amount) || 0) * (i.charge_fee ? 1 + feePct / 100 : 1), 0)
-    : (appointment.depositAmount ?? 0);
   const depositPaidAmount = depositUnpaid ? 0 : (appointment.depositAmount ?? 0);
 
-  // "Cobrar seña": la seña con recargo de comisión (si el servicio lo pide).
-  const amountToChargeDeposit = Math.round(depositWithFee * 100) / 100;
-  // "Cobrar total/resto": seña impaga → seña (con recargo) + resto del total;
-  // seña paga → solo el resto. Al resto nunca se le suma recargo.
+  // "Cobrar seña": la seña exacta del snapshot.
+  const amountToChargeDeposit = Math.round(depositBase * 100) / 100;
+  // "Cobrar total/resto": seña impaga → seña exacta + resto del total;
+  // seña paga → solo el resto.
   const amountToChargeTotal = depositUnpaid
-    ? Math.round((depositWithFee + Math.max(0, appointment.totalPrice - depositBase)) * 100) / 100
+    ? Math.round((depositBase + Math.max(0, appointment.totalPrice - depositBase)) * 100) / 100
     : Math.round(Math.max(0, appointment.totalPrice - depositPaidAmount) * 100) / 100;
 
   // Pagos MP ya acreditados de este turno (para mostrar lo que ya pagó).
@@ -512,6 +512,23 @@ export function AppointmentModal({
                     <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)' }}>
                       {appointment.depositChannel === 'mp' ? 'Mercado Pago' : 'Transferencia'}
                     </span>
+                  </div>
+                )}
+                {/* Descuento por transferencia (solo informativo): nunca cambia
+                    el monto cobrado con MP ni aparece en la reserva pública. */}
+                {transferDiscountEnabled && Number(transferDiscountPercent ?? 0) > 0 && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--ap-hairline-soft)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>
+                        Descuento por transferencia ({Number(transferDiscountPercent)}%)
+                      </span>
+                      <span className="ap-mono" style={{ fontWeight: 600, fontSize: 13, color: 'var(--ap-ink)' }}>
+                        ${(depositBase * (1 - Number(transferDiscountPercent) / 100)).toLocaleString('es-AR', { maximumFractionDigits: 0 })}
+                      </span>
+                    </div>
+                    <p style={{ fontSize: 11, color: 'var(--ap-muted)', marginTop: 2 }}>
+                      Solo guía para vos: el monto cobrado con Mercado Pago no cambia.
+                    </p>
                   </div>
                 )}
               </>

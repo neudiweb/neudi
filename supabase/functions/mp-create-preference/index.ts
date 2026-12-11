@@ -5,16 +5,19 @@
 // el dueño desde el dashboard. verify_jwt = true (default): el gateway valida
 // la firma del JWT antes de llegar acá.
 //
+// Modelo v6 (precio real): el precio del servicio ya incluye impuestos y
+// comisiones; NO se suma ningún recargo. La comisión de MP la absorbe el
+// negocio (MP la descuenta de lo que recibe) y el dueño la proyecta con la
+// calculadora de precios de la pestaña Servicios.
+//
 // Scopes:
 //   - "deposit" (default): cobra la SEÑA del turno. El monto se calcula
-//     SIEMPRE server-side a partir del snapshot de seña (deposit_percent_snapshot)
-//     + recargo de comisión por servicio (deposit_charge_mp_fee × businesses.mp_fee_percent).
+//     SIEMPRE server-side a partir del snapshot de seña
+//     (deposit_percent_snapshot), importes exactos, sin recargos.
 //   - "total": cobra el TOTAL del turno (o el RESTO si la seña ya está paga).
-//     Monto = suma de appointment_services.price − lo ya abonado de la seña
-//     (+ el recargo de comisión solo sobre la porción de seña que se cobra
-//     ahora; al resto nunca se le suma recargo). El total del turno sale del
-//     snapshot de precios en appointment_services, no se puede tocar desde el
-//     cliente.
+//     Monto = suma de appointment_services.price − lo ya abonado de la seña.
+//     El total del turno sale del snapshot de precios en appointment_services,
+//     no se puede tocar desde el cliente.
 //
 // Flujo:
 //   1. Valida el turno: existe, mp_enabled, config MP conectada, estado
@@ -59,22 +62,12 @@ type DepositItem = {
   service_id: string;
   percent: number | null;
   amount: number;
-  charge_fee: boolean;
 };
 
-function computeDepositAmount(
-  snapshot: DepositItem[],
-  mpFeePercent: number,
-): number {
-  let total = 0;
-  for (const item of snapshot) {
-    const base = Number(item.amount) || 0;
-    total += base;
-    if (item.charge_fee) {
-      total += base * (mpFeePercent / 100);
-    }
-  }
-  // Redondeo a 2 decimales (MP rechaza más).
+// Importes exactos del snapshot (modelo v6: sin recargos). Redondeo a
+// 2 decimales (MP rechaza más).
+function sumSnapshot(snapshot: DepositItem[]): number {
+  const total = snapshot.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
   return Math.round(total * 100) / 100;
 }
 
@@ -124,7 +117,7 @@ Deno.serve(async (req) => {
 
     const { data: biz } = await supabaseAdmin
       .from("businesses")
-      .select("id, name, slug, mp_enabled, mp_fee_percent")
+      .select("id, name, slug, mp_enabled")
       .eq("id", appt.business_id)
       .maybeSingle();
 
@@ -158,7 +151,6 @@ Deno.serve(async (req) => {
     //      turno igual nace pendiente de confirmación).
     //    - total: además de esos, DEPOSIT_EXPIRED y CONFIRMED (cobrar el resto
     //      de un turno cuya seña ya está paga). El hold no aplica al total.
-    const feePct = Number(biz.mp_fee_percent ?? 8);
     const depositPaid = ["paid", "manual_transfer"].includes(appt.payment_status ?? "");
 
     if (scope === "total") {
@@ -210,15 +202,14 @@ Deno.serve(async (req) => {
       );
 
       const snapshot = (appt.deposit_percent_snapshot ?? []) as DepositItem[];
-      const depositBase = snapshot.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
-      const depositWithFee = computeDepositAmount(snapshot, feePct);
+      const depositBase = sumSnapshot(snapshot);
 
       if (depositPaid) {
         // La seña ya está paga: solo el resto.
         amount = Math.round((grandTotal - Number(appt.deposit_amount ?? 0)) * 100) / 100;
       } else {
-        // Seña impaga: se cobra la seña (con recargo si aplica) + el resto.
-        amount = Math.round((depositWithFee + Math.max(0, grandTotal - depositBase)) * 100) / 100;
+        // Seña impaga: se cobra la seña exacta + el resto del total (sin recargos).
+        amount = Math.round((depositBase + Math.max(0, grandTotal - depositBase)) * 100) / 100;
       }
       if (!(amount > 0)) {
         return json({
@@ -237,7 +228,7 @@ Deno.serve(async (req) => {
           message: "Este turno no tiene seña configurada.",
         }, 400, req);
       }
-      amount = computeDepositAmount(snapshot, feePct);
+      amount = sumSnapshot(snapshot);
       if (!(amount > 0)) {
         return json({ error: "invalid_amount" }, 500, req);
       }

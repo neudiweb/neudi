@@ -398,7 +398,8 @@ export function AgendaPage() {
           businessId={businessId}
           businessName={business?.name ?? null}
           mpEnabled={business?.mp_enabled ?? false}
-          mpFeePercent={business?.mp_fee_percent ?? null}
+          transferDiscountEnabled={business?.deposit_transfer_discount_enabled ?? false}
+          transferDiscountPercent={business?.deposit_transfer_discount_percent ?? null}
           onClose={() => setSelectedAppointment(null)}
           onReschedule={openRescheduleModal}
           onUpdateStatus={updateStatus}

@@ -268,8 +268,8 @@ export async function markDepositPaidByTransfer(
 /**
  * Crea un link de pago (Checkout PRO de Mercado Pago) para un turno.
  * Llama a la edge function mp-create-preference (el monto lo calcula el servidor
- * a partir del snapshot de seña + recargo de comisión). Devuelve init_point para
- * copiar/enviar al cliente.
+ * a partir del snapshot de seña con importes exactos — modelo v6, sin recargo
+ * de comisión). Devuelve init_point para copiar/enviar al cliente.
  *
  * scope:
  *   - "deposit" (default): la seña del turno.

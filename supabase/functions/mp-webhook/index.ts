@@ -1,5 +1,10 @@
 // mp-webhook — Recibe notificaciones (webhooks) de Mercado Pago y concilia
-// pagos de SEÑAS y de SUSCRIPCIONES (plan-pagos.md v5 §5.3 y §4.6).
+// pagos de SEÑAS y de SUSCRIPCIONES (plan-pagos.md v6 §5.3 y §4.6).
+//
+// Modelo v6 (precio real): los montos son importes EXACTOS del snapshot del
+// turno (deposit_percent_snapshot / appointment_services), sin recargos de
+// comisión. El dueño proyecta impuestos y comisiones con la calculadora de
+// precios de la pestaña Servicios y ajusta el precio del servicio él mismo.
 //
 // Se despliega con --no-verify-jwt: MP no manda JWT nuestro.
 //   - Preferencias de SEÑAS llevan ?biz={business_id} en notification_url
@@ -71,23 +76,14 @@ async function confirmDeposit(
     return; // ya conciliado
   }
 
-  // Monto esperado = snapshot + recargos (mismo cálculo que mp-create-preference).
-  const { data: biz } = await supabaseAdmin
-    .from("businesses")
-    .select("mp_fee_percent")
-    .eq("id", businessId)
-    .maybeSingle();
-  const feePct = Number(biz?.mp_fee_percent ?? 8);
-
-  let expected = 0;
+  // Monto esperado = importes exactos del snapshot (mismo cálculo que
+  // mp-create-preference; modelo v6 sin recargos de comisión).
   const snapshot = (appt.deposit_percent_snapshot ?? []) as Array<{
     amount: number;
-    charge_fee: boolean;
   }>;
+  let expected = 0;
   for (const item of snapshot) {
-    const base = Number(item.amount) || 0;
-    expected += base;
-    if (item.charge_fee) expected += base * (feePct / 100);
+    expected += Number(item.amount) || 0;
   }
   expected = Math.round(expected * 100) / 100;
 
@@ -152,7 +148,7 @@ async function confirmDeposit(
 // Confirma el pago del TOTAL (o del resto) de un turno — external_reference
 // `tot:{appointment_id}`. Mismo cálculo de monto esperado que
 // mp-create-preference (scope total):
-//   - seña impaga: seña (con recargo de comisión si aplica) + resto del total
+//   - seña impaga: seña exacta + resto del total
 //   - seña pagada: solo el resto
 // A diferencia de la seña, este pago NO toca deposit_channel/deposit_paid_at
 // (son campos propios de la seña) y sí confirma turnos que ya estaban
@@ -173,13 +169,6 @@ async function confirmTotal(
     return;
   }
 
-  const { data: biz } = await supabaseAdmin
-    .from("businesses")
-    .select("mp_fee_percent")
-    .eq("id", businessId)
-    .maybeSingle();
-  const feePct = Number(biz?.mp_fee_percent ?? 8);
-
   // Total del turno desde el snapshot de precios.
   const { data: svcRows } = await supabaseAdmin
     .from("appointment_services")
@@ -189,17 +178,14 @@ async function confirmTotal(
     (sum, r) => sum + (Number(r.price) || 0), 0,
   );
 
+  // Monto esperado = importes exactos del snapshot (mismo cálculo que
+  // mp-create-preference; modelo v6 sin recargos de comisión).
   const snapshot = (appt.deposit_percent_snapshot ?? []) as Array<{
     amount: number;
-    charge_fee: boolean;
   }>;
-  const depositBase = snapshot.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
-  let depositWithFee = 0;
-  for (const item of snapshot) {
-    const base = Number(item.amount) || 0;
-    depositWithFee += base;
-    if (item.charge_fee) depositWithFee += base * (feePct / 100);
-  }
+  const depositBase = snapshot.reduce(
+    (sum, i) => sum + (Number(i.amount) || 0), 0,
+  );
   const depositPaid = ["paid", "manual_transfer"].includes(appt.payment_status ?? "")
     ? Number(appt.deposit_amount ?? 0)
     : 0;
@@ -207,7 +193,7 @@ async function confirmTotal(
   const expected = Math.round(
     (depositPaid > 0
       ? grandTotal - depositPaid
-      : depositWithFee + Math.max(0, grandTotal - depositBase)) * 100,
+      : depositBase + Math.max(0, grandTotal - depositBase)) * 100,
   ) / 100;
 
   const paid = Number(payment.transaction_amount ?? 0);

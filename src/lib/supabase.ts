@@ -49,9 +49,8 @@ export interface Database {
           plan: 'FREE' | 'PRO';
           notify_new_appointments: boolean;
           notify_upcoming_appointments: boolean;
-          // Pagos (migración 024 — fase A1)
+          // Pagos (migración 024 — fase A1; modelo v6: sin mp_fee_percent)
           mp_enabled: boolean;
-          mp_fee_percent: number;
           deposit_transfer_enabled: boolean;
           deposit_transfer_discount_enabled: boolean;
           deposit_transfer_discount_percent: number;
@@ -124,7 +123,6 @@ export interface Database {
           is_active: boolean;
           deposit_mode: 'none' | 'optional' | 'mandatory';
           deposit_percent: number | null;
-          deposit_charge_mp_fee: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -138,7 +136,6 @@ export interface Database {
           is_active: boolean;
           deposit_mode?: 'none' | 'optional' | 'mandatory';
           deposit_percent?: number | null;
-          deposit_charge_mp_fee?: boolean;
         };
         Update: Partial<{
           business_id: string;
@@ -150,7 +147,6 @@ export interface Database {
           is_active: boolean;
           deposit_mode: 'none' | 'optional' | 'mandatory';
           deposit_percent: number | null;
-          deposit_charge_mp_fee: boolean;
         }>;
       };
       business_hours: {
@@ -198,7 +194,7 @@ export interface Database {
           status: 'PENDING' | 'CONFIRMED' | 'REQUIRES_DEPOSIT' | 'REJECTED' | 'EXPIRED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW' | 'DEPOSIT_EXPIRED';
           expires_at: string | null;
           deposit_amount: number | null;
-          deposit_percent_snapshot: Array<{ service_id: string; percent: number | null; amount: number; charge_fee: boolean }> | null;
+          deposit_percent_snapshot: Array<{ service_id: string; percent: number | null; amount: number }> | null;
           deposit_channel: 'mp' | 'transfer' | null;
           payment_status: 'none' | 'pending' | 'paid' | 'manual_transfer' | 'refunded' | 'expired';
           deposit_paid_at: string | null;

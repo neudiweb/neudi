@@ -11,11 +11,12 @@ interface Props {
 }
 
 /**
- * Sección "Pagos" de Configuración (fase A1 — plan-pagos.md §6.1):
+ * Sección "Pagos" de Configuración (fase A1 — plan-pagos.md §6.1, modelo v6):
  * - Tarjeta "Mercado Pago": conectar Access Token (Edge fn mp-validate),
- *   badge conectado, desconectar, toggle "acepto MP" + % de comisión editable.
- * - Tarjeta "Señas": toggle transferencia + alias/CBU + toggle descuento
- *   por transferencia con % default = comisión MP (editable).
+ *   badge conectado, desconectar, toggle "acepto MP".
+ * - Tarjeta "Señas": toggle transferencia + alias/CBU + toggle de descuento
+ *   por transferencia (solo informativo: nunca cambia el monto cobrado con MP
+ *   ni aparece en la reserva pública).
  * Solo OWNER/ADMIN gestionan; el resto ve el estado en solo lectura.
  * Responsive ≥460px y 100% vía tokens de tema (clases ed-*).
  */
@@ -24,13 +25,11 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
 
   // Formulario de pagos
   const [mpEnabled, setMpEnabled] = React.useState(business.mp_enabled);
-  const [mpFeePercent, setMpFeePercent] = React.useState(String(business.mp_fee_percent ?? 8));
   const [transferEnabled, setTransferEnabled] = React.useState(business.deposit_transfer_enabled);
   const [alias, setAlias] = React.useState(business.payment_alias ?? '');
   const [cbu, setCbu] = React.useState(business.payment_cbu ?? '');
   const [discountEnabled, setDiscountEnabled] = React.useState(business.deposit_transfer_discount_enabled);
   const [discountPercent, setDiscountPercent] = React.useState(String(business.deposit_transfer_discount_percent ?? 8));
-  const [discountTouched, setDiscountTouched] = React.useState(false);
 
   const [saving, setSaving] = React.useState(false);
   const [saveMsg, setSaveMsg] = React.useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -57,13 +56,11 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
   // Sincroniza el form si cambia el negocio (switcher de negocios)
   React.useEffect(() => {
     setMpEnabled(business.mp_enabled);
-    setMpFeePercent(String(business.mp_fee_percent ?? 8));
     setTransferEnabled(business.deposit_transfer_enabled);
     setAlias(business.payment_alias ?? '');
     setCbu(business.payment_cbu ?? '');
     setDiscountEnabled(business.deposit_transfer_discount_enabled);
     setDiscountPercent(String(business.deposit_transfer_discount_percent ?? 8));
-    setDiscountTouched(false);
     setSaveMsg(null);
     setConnectMsg(null);
     setToken('');
@@ -116,28 +113,17 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
     setConnectMsg({ kind: 'ok', text: 'Cuenta desconectada.' });
   };
 
-  const handleToggleDiscount = (value: boolean) => {
-    setDiscountEnabled(value);
-    // Al activarse, carga por default el % de comisión MP (decisión v4 #15)
-    if (value && !discountTouched) {
-      const fee = parseFloat(mpFeePercent.replace(',', '.'));
-      if (!Number.isNaN(fee) && fee > 0) setDiscountPercent(String(fee));
-    }
-  };
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
     setSaveMsg(null);
 
-    const fee = parseFloat(mpFeePercent.replace(',', '.'));
     const disc = parseFloat(discountPercent.replace(',', '.'));
 
     const { error } = await (supabase as any).rpc('set_business_payment_settings', {
       p_business_id: businessId,
       p_mp_enabled: mpEnabled,
-      p_mp_fee_percent: Number.isNaN(fee) ? null : fee,
       p_transfer_enabled: transferEnabled,
       p_alias: alias.trim() || null,
       p_cbu: cbu.trim() || null,
@@ -199,7 +185,8 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
 
             {canManage && (
               <>
-                {/* Toggle acepto MP + aviso de comisión (decisión #11) */}
+                {/* Toggle acepto MP (modelo v6: no hay % de comisión configurable;
+                    la comisión de MP la descuenta MP sola de lo que recibís) */}
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-semibold" style={{ color: 'var(--ed-ink)' }}>
@@ -218,43 +205,6 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
                     aria-checked={mpEnabled}
                     aria-label="Acepto pagos con Mercado Pago"
                   />
-                </div>
-
-                {mpEnabled && (
-                  <div
-                    className="rounded-xl px-4 py-3 text-xs leading-relaxed"
-                    style={{
-                      color: 'var(--color-warning-ink, #92400e)',
-                      background: 'color-mix(in srgb, var(--color-warning-fill, #f59e0b) 12%, transparent)',
-                      border: '1px solid color-mix(in srgb, var(--color-warning-fill, #f59e0b) 30%, transparent)',
-                    }}
-                  >
-                    ⚠️ Mercado Pago cobra una comisión por cada cobro (varía según el medio de pago y tu
-                    provincia; con el dinero disponible al instante es aproximadamente 6,6% + IVA ≈ 8%).
-                    El "%" de abajo es tu estimación para el recargo que se suma al precio de las señas
-                    cuando el servicio lo lleva. Verificala en tu panel de MP.
-                  </div>
-                )}
-
-                {/* % de comisión */}
-                <div>
-                  <label htmlFor="mpFeePercent" className="ed-section-label">% de comisión MP</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="mpFeePercent"
-                      type="text"
-                      inputMode="decimal"
-                      value={mpFeePercent}
-                      onChange={(e) => setMpFeePercent(e.target.value)}
-                      className="ed-input"
-                      style={{ maxWidth: '120px' }}
-                    />
-                    <span className="text-sm" style={{ color: 'var(--ed-muted)' }}>%</span>
-                  </div>
-                  <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
-                    Si lo ponés en 0% nunca se suma recargo (la comisión igual te la descuenta MP de lo
-                    que recibís). Este % solo afecta a las señas, nunca al plan de Neudi.
-                  </p>
                 </div>
 
                 <div style={hairline} />
@@ -429,21 +379,22 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-semibold" style={{ color: 'var(--ed-ink)' }}>
-                      Ofrecer descuento por transferencia
+                      Mostrar descuento por transferencia (informativo)
                     </p>
                     <p className="text-xs mt-0.5 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
-                      El cliente que transfiere ve un precio menor que pagando con Mercado Pago — él elige.
-                      Si lo desactivás, ambos canales muestran el mismo precio.
+                      Sirve como guía cuando el cliente paga por transferencia: se muestra solo en tu
+                      agenda, al abrir el turno. Nunca cambia el monto que cobra Mercado Pago ni aparece
+                      en la página pública de reserva.
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleToggleDiscount(!discountEnabled)}
+                    onClick={() => setDiscountEnabled(!discountEnabled)}
                     data-on={discountEnabled}
                     className="ed-switch shrink-0"
                     role="switch"
                     aria-checked={discountEnabled}
-                    aria-label="Ofrecer descuento por transferencia"
+                    aria-label="Mostrar descuento por transferencia"
                   />
                 </div>
 
@@ -456,15 +407,15 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
                         type="text"
                         inputMode="decimal"
                         value={discountPercent}
-                        onChange={(e) => { setDiscountPercent(e.target.value); setDiscountTouched(true); }}
+                        onChange={(e) => setDiscountPercent(e.target.value)}
                         className="ed-input"
                         style={{ maxWidth: '120px' }}
                       />
                       <span className="text-sm" style={{ color: 'var(--ed-muted)' }}>%</span>
                     </div>
                     <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
-                      Por defecto traemos la comisión que cobra MP para que el descuento le gane al recargo.
-                      Subilo o bajalo según lo que quieras ofrecer.
+                      El porcentaje que querés ofrecer como guía al cliente. Es solo informativo: el
+                      monto a cobrar no cambia.
                     </p>
                   </div>
                 )}
