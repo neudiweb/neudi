@@ -23,7 +23,7 @@ IDs fijos del proyecto Supabase usados en las pruebas:
   - `0970f53d-…` — escenario `hold_expired`
   - spa-cio: `532d61e2-…`
 - Cliente de test: "TEST E2E MP" `41f56d55-…`
-- Servicio de test (Neudiweb): "Yoga y meditación" `47b57b01-…` ($28.000, seña 10% obligatoria, charge_mp_fee=true)
+- Servicio de test (Neudiweb): "Yoga y meditación" `47b57b01-…` ($28.000, seña 10% obligatoria)
 
 ## Cómo correr cada prueba
 
@@ -66,25 +66,35 @@ Casos y resultado esperado (todos **verificados 2026-12-11**):
 | 8 | Hold vencido (seña REQUIRES_DEPOSIT con hold expirado) | 410 `hold_expired` |
 | 9 | Negocio con `mp_enabled=false` | 400 `mp_disabled` |
 | 10 | Negocio sin conexión MP (`business_mp_configs` inexistente) | 400 `mp_not_connected` |
-| 11 | Seña OK (turno requiere seña, hold vigente) | 200 + `init_point`, monto = seña + recargo |
+| 11 | Seña OK (turno requiere seña, hold vigente) | 200 + `init_point`, monto = seña exacta |
 | 12 | Total/resto OK | 200 + `init_point`, monto correcto |
 
-## 2. Matemática de comisión (recargo MP)
+## 2. Matemática de cobro (modelo v6 "precio real")
 
 Reglas de negocio (verificadas en `mp-create-preference/index.ts`):
 
-- El recargo (`mp_fee_percent`, default **8%**) se aplica **solo a la seña**,
-  y solo a los servicios del turno con `deposit_charge_mp_fee = true`.
-- Al **resto** del turno **nunca** se le suma recargo.
-- La **suscripción** a Neudi **no lleva recargo** (precio fijo del producto,
+- **No existe recargo de comisión.** El precio del servicio ES el precio real
+  que paga el cliente. La comisión de MP la descuenta MP sola de lo que recibe
+  el negocio; Neudi nunca la suma al cobro. El dueño proyecta impuestos y
+  comisiones con la calculadora de precios (pestaña Servicios) y ajusta el
+  precio él mismo.
+- Los montos se toman **exactos** del snapshot del turno
+  (`deposit_percent_snapshot` = `{ service_id, percent, amount }`, ya sin la
+  clave `charge_fee` desde la migración 031) y de `appointment_services.price`.
+- La **suscripción** a Neudi tampoco lleva recargo (precio fijo del producto,
   hoy $29.273 ARS).
 - Ejemplo real: servicio $28.000, seña 10% = $2.800 →
-  - Pagar seña: $2.800 × 1,08 = **$3.024**
-  - Pagar total (seña impaga): $3.024 + $25.200 = **$28.224**
-  - Pagar resto (seña ya paga): **$25.200** (sin recargo)
+  - Pagar seña: **$2.800** (exacta)
+  - Pagar total (seña impaga): $2.800 + $25.200 = **$28.000**
+  - Pagar resto (seña ya paga): **$25.200**
+
+> Los turnos creados ANTES del modelo v6 pueden tener `charge_fee: true` en el
+> snapshot viejo: los lectores lo toleran e ignoran (el monto esperado se
+> calcula igual con los importes exactos).
 
 Cómo verificar: llamar `mp-create-preference` y revisar el `transaction_amount`
-de la preferencia devuelta / el monto que muestra el checkout.
+de la preferencia devuelta / el monto que muestra el checkout. Debe coincidir
+con el importe EXACTO del snapshot (sin ningún recargo).
 
 ## 3. Pago de seña (checkout real)
 
