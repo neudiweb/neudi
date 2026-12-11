@@ -252,44 +252,81 @@ Deno.serve(async (req) => {
     const returnUrl = (outcome: string) =>
       `${origin}${APP_BASE_PATH}/${biz.slug}?appointment=${appt.id}&payment=${outcome}`;
 
-    const prefRes = await fetch(MP_PREFERENCES, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        items: [
-          {
-            id: appt.id,
-            title: prefTitle,
-            category_id: "services",
-            quantity: 1,
-            unit_price: amount,
-            currency_id: "ARS",
-          },
-        ],
-        external_reference: externalReference,
-        notification_url: `${SUPABASE_URL}/functions/v1/mp-webhook?biz=${biz.id}`,
-        back_urls: {
-          success: returnUrl("success"),
-          pending: returnUrl("pending"),
-          failure: returnUrl("failure"),
+    const prefBody: Record<string, unknown> = {
+      items: [
+        {
+          id: appt.id,
+          title: prefTitle,
+          category_id: "services",
+          quantity: 1,
+          unit_price: amount,
+          currency_id: "ARS",
         },
-        auto_return: "approved",
-        expires: true,
-        expiration_date_from: new Date().toISOString(),
-        // Seña: con hold expira con el hold; sin hold (seña opcional en un
-        // turno PENDING) 24h de ventana. Total: siempre 24h (el hold no aplica).
-        expiration_date_to: scope === "total"
-          ? new Date(Date.now() + 24 * 3600_000).toISOString()
-          : (appt.hold_expires_at ?? new Date(Date.now() + 24 * 3600_000).toISOString()),
-      }),
+      ],
+      external_reference: externalReference,
+      notification_url: `${SUPABASE_URL}/functions/v1/mp-webhook?biz=${biz.id}`,
+      back_urls: {
+        success: returnUrl("success"),
+        pending: returnUrl("pending"),
+        failure: returnUrl("failure"),
+      },
+      auto_return: "approved",
+      expires: true,
+      expiration_date_from: new Date().toISOString(),
+      // Seña: con hold expira con el hold; sin hold (seña opcional en un
+      // turno PENDING) 24h de ventana. Total: siempre 24h (el hold no aplica).
+      expiration_date_to: scope === "total"
+        ? new Date(Date.now() + 24 * 3600_000).toISOString()
+        : (appt.hold_expires_at ?? new Date(Date.now() + 24 * 3600_000).toISOString()),
+    };
+
+    const mpHeaders = {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    };
+
+    let prefRes = await fetch(MP_PREFERENCES, {
+      method: "POST",
+      headers: mpHeaders,
+      body: JSON.stringify(prefBody),
     });
+
+    // MP llegó a rechazar la preferencia con invalid_auto_return
+    // ("auto_return invalid. back_url.success must be defined") aunque la
+    // success URL exista — glitch de validación de MP (2026-12-11: cuatro
+    // rechazos seguidos desde la app y el mismo payload funcionando minutos
+    // después). Reintentamos una vez sin auto_return: el pago se concilia
+    // igual por el webhook; lo único que se pierde es el regreso automático
+    // a la app después de pagar.
+    if (!prefRes.ok) {
+      const detail = await prefRes.text().catch(() => "");
+      let isAutoReturnGlitch = false;
+      try {
+        isAutoReturnGlitch = JSON.parse(detail)?.error === "invalid_auto_return";
+      } catch {
+        // El detalle no era JSON: no hay glitch conocido que reintentar.
+      }
+      if (isAutoReturnGlitch) {
+        console.warn(
+          "MP rechazó auto_return; reintentando sin auto_return. success enviada:",
+          (prefBody.back_urls as Record<string, string>).success,
+        );
+        delete prefBody.auto_return;
+        prefRes = await fetch(MP_PREFERENCES, {
+          method: "POST",
+          headers: mpHeaders,
+          body: JSON.stringify(prefBody),
+        });
+      }
+    }
 
     if (!prefRes.ok) {
       const detail = await prefRes.text().catch(() => "");
-      console.error("MP preferences respondió", prefRes.status, detail.slice(0, 300));
+      console.error(
+        "MP preferences respondió", prefRes.status, detail.slice(0, 300),
+        "| scope:", scope, "amount:", amount,
+        "success enviada:", (prefBody.back_urls as Record<string, string>).success,
+      );
       return json({
         error: "mp_error",
         message: "Mercado Pago no pudo crear el pago. Intentá de nuevo en unos minutos.",
