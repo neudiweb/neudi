@@ -396,6 +396,7 @@ export function AgendaPage() {
           appointment={selectedAppointment}
           bizTimezone={bizTimezone}
           businessId={businessId}
+          businessName={business?.name ?? null}
           mpEnabled={business?.mp_enabled ?? false}
           mpFeePercent={business?.mp_fee_percent ?? null}
           onClose={() => setSelectedAppointment(null)}

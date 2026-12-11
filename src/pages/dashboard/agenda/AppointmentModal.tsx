@@ -6,6 +6,7 @@ import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index'
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { createDepositPaymentLink, markDepositPaidByTransfer } from '@/services/appointmentService';
+import { buildGoogleCalendarUrl } from '@/utils/googleCalendar';
 import { ApStatusBadge } from './shared';
 
 interface AppointmentModalProps {
@@ -13,6 +14,8 @@ interface AppointmentModalProps {
   bizTimezone: string;
   /** Id del negocio (para comprobar la conexión de Mercado Pago). */
   businessId?: string | null;
+  /** Nombre del negocio (para el evento de Google Calendar). */
+  businessName?: string | null;
   /** Si el negocio aceptó cobros con Mercado Pago. */
   mpEnabled?: boolean;
   /** % de comisión MP del negocio (para mostrar montos exactos con recargo). */
@@ -52,6 +55,7 @@ export function AppointmentModal({
   appointment,
   bizTimezone,
   businessId,
+  businessName,
   mpEnabled = false,
   mpFeePercent = null,
   onClose,
@@ -248,6 +252,24 @@ export function AppointmentModal({
   const phone = (appointment.clientPhone || '').replace(/[^0-9+]/g, '');
   const whatsappMessage = `Hola ${appointment.clientName}, recordá que el día ${formatDate(appointment.date, bizTimezone)} a las ${appointment.time} tenés turno para: ${appointment.serviceNames}. ¡Te esperamos!`;
   const whatsappHref = `https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage)}`;
+
+  // Link plantilla de Google Calendar: abre el evento precargado y el usuario
+  // aprieta "Guardar". Es una COPIA del turno (si se reagenda o cancela en
+  // Neudi, el evento de Google no se modifica). Solo tiene sentido mientras
+  // el turno esté previsto a darse.
+  const googleCalendarUrl = buildGoogleCalendarUrl({
+    title: `${appointment.clientName} — ${appointment.serviceNames}`,
+    date: appointment.date,
+    time: appointment.time,
+    endTime: appointment.endTime,
+    timeZone: bizTimezone,
+    details: [
+      appointment.clientPhone ? `Tel: ${appointment.clientPhone}` : null,
+      businessName ? `Negocio: ${businessName}` : null,
+      'Turno creado con Neudi',
+    ].filter(Boolean).join(' · '),
+  });
+  const canAddToCalendar = ['pending', 'confirmed', 'requires_deposit'].includes(appointment.status);
 
   // Estado de la seña: ¿el turno TIENE seña? ¿sigue impaga? ¿el hold sigue vivo?
   const hasDeposit = appointment.depositAmount != null && appointment.depositAmount > 0;
@@ -650,6 +672,26 @@ export function AppointmentModal({
 
         {/* Actions */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
+          {canAddToCalendar && (
+            <a
+              href={googleCalendarUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ap-today-btn"
+              title="Se abre Google Calendar con el turno precargado. Es una copia: si lo reagendás o cancelás en Neudi, el evento de Google no se modifica."
+              style={{ width: '100%', padding: '13px 18px', fontSize: 14, justifyContent: 'center', textDecoration: 'none' }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+                <line x1="12" y1="14" x2="12" y2="18" />
+                <line x1="10" y1="16" x2="14" y2="16" />
+              </svg>
+              Agregar a Google Calendar
+            </a>
+          )}
           {(appointment.status === 'pending' || appointment.status === 'confirmed') && (
             <button onClick={() => onReschedule(appointment)} className="ap-today-btn" style={{ width: '100%', padding: '13px 18px', fontSize: 14 }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
