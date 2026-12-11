@@ -80,32 +80,15 @@ export function LoginPage() {
     setResetError('');
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/check-email`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-        },
-        body: JSON.stringify({ email: resetEmail.trim() }),
-      });
-
-      const data = await response.json();
-      setIsResetting(false);
-
-      if (!response.ok || data.error) {
-        setResetError('No se pudo verificar el email.');
-        return;
-      }
-
-      if (!data.exists) {
-        setResetError('Ese email no está registrado en Neudi.');
-        return;
-      }
-
+      // Pedimos el enlace de recuperación directamente a Supabase.
+      // (antes se llamaba a una función `check-email` que nunca se desplegó
+      // en el proyecto y devolvía 404, cortando el flujo con "Error de red").
+      // Supabase, además, responde igual sin revelar si el email existe o no.
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(resetEmail.trim(), {
         redirectTo: `${window.location.origin}/neudi/reset-password`,
       });
+
+      setIsResetting(false);
 
       if (resetError) {
         setResetError('No se pudo enviar el correo de recuperación.');
@@ -149,7 +132,7 @@ export function LoginPage() {
                   Email enviado
                 </h3>
                 <p className={`text-sm leading-relaxed mb-6 ${isDark ? 'text-accent-200/60' : 'text-zinc-500'}`}>
-                  Te enviamos un enlace para recuperar tu contraseña a <strong className={`font-semibold ${isDark ? 'text-accent-200' : 'text-zinc-700'}`}>{resetEmail}</strong>. Revisá tu bandeja de entrada.
+                  Si <strong className={`font-semibold ${isDark ? 'text-accent-200' : 'text-zinc-700'}`}>{resetEmail}</strong> está registrado en Neudi, te enviamos un enlace para recuperar tu contraseña. Revisá tu bandeja de entrada (y la carpeta de spam).
                 </p>
                 <button
                   onClick={() => { setShowResetModal(false); setResetSent(false); setResetError(''); }}
