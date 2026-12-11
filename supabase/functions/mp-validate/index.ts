@@ -143,5 +143,5 @@ Deno.serve(async (req) => {
     ok: true,
     mp_user_id: String(mpUser.id),
     nickname: mpUser.nickname ?? null,
-  }, req);
+  }, 200, req);
 });
