@@ -47,6 +47,8 @@ interface AuthContextValue extends AuthState {
   /** Recarga el estado de sesión desde la BD (p. ej. tras recibir una invitación). */
   reloadAuth: () => Promise<AuthState>;
   login: (email: string, password: string) => Promise<{ error?: string }>;
+  /** Login/registro con cuenta Google (OAuth vía Supabase). */
+  loginWithGoogle: () => Promise<{ error?: string }>;
   register: (
     name: string,
     email: string,
@@ -240,6 +242,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return {};
     } catch (err) {
       setState((prev) => ({ ...prev, isLoading: false }));
+      return { error: 'Error de red. Verificá tu conexión.' };
+    }
+  };
+
+  const loginWithGoogle = async (): Promise<{ error?: string }> => {
+    try {
+      // Supabase redirige a Google; al volver, el cliente procesa la sesión
+      // desde la URL (detectSessionInUrl: true) y onAuthStateChange actualiza
+      // el estado → PublicGuard lleva al dashboard o al onboarding.
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/neudi/login`,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+
+      if (error) {
+        console.log('[AuthContext] Google OAuth error:', error);
+        return { error: 'No pudimos conectar con Google. Intentá de nuevo.' };
+      }
+      return {};
+    } catch {
       return { error: 'Error de red. Verificá tu conexión.' };
     }
   };
@@ -442,6 +467,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     role: currentBusiness?.role,
     reloadAuth,
     login,
+    loginWithGoogle,
     register,
     createBusiness,
     switchBusiness,

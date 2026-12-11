@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { GlowingCard, FloatingLogo, ShimmerButton, PulseDot } from '@/components/auth/AuthVisuals';
+import { GoogleSignInButton, OrDivider } from '@/components/auth/GoogleSignInButton';
 import { Modal } from '@/components/ui/Modal';
 
 /* ===========================
@@ -302,6 +303,17 @@ export function LoginPage() {
                 )}
 
                 {/* Form */}
+                <div
+                  style={{
+                    opacity: loaded ? 1 : 0,
+                    transform: loaded ? 'translateY(0)' : 'translateY(15px)',
+                    transition: 'all 0.6s ease 0.3s',
+                  }}
+                >
+                  <GoogleSignInButton label="Iniciar sesión con Google" />
+                  <OrDivider />
+                </div>
+
                 <form onSubmit={handleSubmit} className="space-y-4">
                   {/* Email */}
                   <div

@@ -6,6 +6,7 @@ import { LoadingSpinner } from '@/components/common/States';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Modal } from '@/components/ui/Modal';
 import { FloatingBadge, GlowingCard } from '@/components/auth/AuthVisuals';
+import { GoogleSignInButton, OrDivider } from '@/components/auth/GoogleSignInButton';
 import { VisualInput, VisualButton } from '@/components/common/VisualForm';
 import { isValidEmail } from '@/utils/validation';
 
@@ -425,6 +426,12 @@ export function RegisterPage() {
                             {error}
                           </div>
                         )}
+
+                        {/* Google */}
+                        <div className="mb-1">
+                          <GoogleSignInButton label="Crear cuenta con Google" />
+                          <OrDivider />
+                        </div>
 
                         {/* Form */}
                         <form onSubmit={handleSubmit} className="space-y-4">

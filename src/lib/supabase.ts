@@ -396,7 +396,11 @@ export const supabase = createClient<Database>(_url, _key, {
     autoRefreshToken: true,
     persistSession: true,
     storageKey: 'neudi-auth-token',
-    detectSessionInUrl: false,
+    // El login con Google (OAuth) vuelve a la app con la sesión en el hash
+    // de la URL; el cliente necesita procesarla. ResetPasswordPage sigue
+    // siendo compatible: también parsea el hash a mano y llama setSession,
+    // que es idempotente si el cliente ya procesó la sesión.
+    detectSessionInUrl: true,
   },
 });
 
