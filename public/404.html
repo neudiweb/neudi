@@ -8,11 +8,19 @@
     (function() {
       var path = window.location.pathname;
       var search = window.location.search;
+      var hash = window.location.hash;
       var baseUrl = "/neudi";
       var spaPath = path.replace(/^\/neudi\/?/, "/");
       if (spaPath === "") spaPath = "/";
       if (search.indexOf("_route=") !== -1) return;
-      window.location.replace(baseUrl + "/?_route=" + encodeURIComponent(spaPath));
+      // Conservar search y hash: el login de Google/Supabase vuelve con la
+      // sesion en el hash (#access_token=...) y hay que llevarla intacta
+      // a la app, si no se pierde y el usuario queda fuera del dashboard.
+      var extra = search.replace(/^\?/, "");
+      if (extra) extra = "&" + extra;
+      window.location.replace(
+        baseUrl + "/?_route=" + encodeURIComponent(spaPath) + extra + hash
+      );
     })();
   </script>
 </head>
