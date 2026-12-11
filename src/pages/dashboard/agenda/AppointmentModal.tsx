@@ -618,7 +618,7 @@ export function AppointmentModal({
                         </button>
                       )}
                     </div>
-                    {!mpReady && !mpLinkLoading && (
+                    {!mpReady && !mpChecking && !mpLinkLoading && (
                       <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>
                         Esta cuenta todavía no tiene Mercado Pago configurado. Conectá tu cuenta en Configuración → Pagos para poder cobrar online.
                       </p>
