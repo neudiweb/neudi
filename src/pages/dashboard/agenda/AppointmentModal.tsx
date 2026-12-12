@@ -446,12 +446,6 @@ export function AppointmentModal({
     ? depositSnapshot.reduce((s, i) => s + (Number(i.amount) || 0), 0)
     : (appointment.depositAmount ?? 0);
 
-  // "Cobrar seña": la seña exacta del snapshot.
-  const amountToChargeDeposit = Math.round(depositBase * 100) / 100;
-  // "Cobrar total/resto": lo que debe el turno — descuenta TODO pago previo
-  // de cualquier canal (idéntico al monto que cobra el servidor).
-  const amountToChargeTotal = owed;
-
   // El dueño puede registrar pagos manuales en cualquier turno con saldo,
   // incluso completados (se paga después de la presta).
   const canManualPayment =
@@ -721,7 +715,7 @@ export function AppointmentModal({
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
           <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        {confirmingTransfer ? 'Registrando…' : 'Pagó con transferencia'}
+        {confirmingTransfer ? 'Registrando…' : 'Transferencia'}
       </button>
       <button
         onClick={() => {
@@ -737,7 +731,7 @@ export function AppointmentModal({
           <circle cx="12" cy="12" r="2.5" />
           <path d="M6 12h.01M18 12h.01" strokeLinecap="round" />
         </svg>
-        Cobrar en efectivo
+        Efectivo
       </button>
       <button
         onClick={() => {
@@ -753,7 +747,7 @@ export function AppointmentModal({
           <path d="M2 10h20" />
           <path d="M6 15h4" strokeLinecap="round" />
         </svg>
-        Cobrar con Postnet
+        Postnet
       </button>
     </>
   );
@@ -831,15 +825,15 @@ export function AppointmentModal({
         </div>
 
         {/* Time — compacto: la fecha reemplaza al título "Horario" (centrada
-            arriba); abajo las horas a la izquierda y, a la derecha, el badge
-            de estado con la duración del turno debajo. "Hoy" aparece a la
-            izquierda de las horas cuando el turno es de hoy. */}
+            arriba) y todo lo demás va en UNA sola línea: las horas, la
+            duración y el badge de estado. "Hoy" aparece antes de las horas
+            cuando el turno es de hoy. */}
         <div className="ap-card" style={{ padding: '12px 14px' }}>
           <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 8, textAlign: 'center', textTransform: 'capitalize' }}>
             {new Date(appointment.date + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
               {appointment.date === todayStr && (
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ap-muted)', marginRight: 2 }}>Hoy</span>
               )}
@@ -849,14 +843,12 @@ export function AppointmentModal({
                 <path d="M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <span className="ap-mono" style={{ fontSize: 20, fontWeight: 700, color: 'var(--ap-ink)', lineHeight: 1, whiteSpace: 'nowrap' }}>{appointment.endTime}</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
-              <ApStatusBadge status={appointment.status} />
-              <span style={{ fontSize: 11, color: 'var(--ap-muted)' }}>
+              <span style={{ fontSize: 11, color: 'var(--ap-muted)', whiteSpace: 'nowrap' }}>
                 {appointment.totalDuration} min
                 {appointment.totalDuration >= 60 && ` (${Math.floor(appointment.totalDuration / 60)}h${appointment.totalDuration % 60 > 0 ? ` ${appointment.totalDuration % 60}m` : ''})`}
               </span>
             </div>
+            <span style={{ flexShrink: 0 }}><ApStatusBadge status={appointment.status} /></span>
           </div>
         </div>
 
@@ -1028,7 +1020,7 @@ export function AppointmentModal({
                             ? 'Generando link…'
                             : mpChecking
                               ? 'Comprobando Mercado Pago…'
-                              : `Cobrar seña · $${amountToChargeDeposit.toLocaleString('es-AR')}`}
+                              : 'Mercado Pago · Seña'}
                         </button>
                       )}
                       {canChargeTotal && (
@@ -1049,9 +1041,7 @@ export function AppointmentModal({
                             ? 'Generando link…'
                             : mpChecking
                               ? 'Comprobando Mercado Pago…'
-                              : depositUnpaid
-                                ? `Cobrar total · $${amountToChargeTotal.toLocaleString('es-AR')}`
-                                : `Cobrar resto · $${amountToChargeTotal.toLocaleString('es-AR')}`}
+                              : 'Mercado Pago'}
                         </button>
                       )}
                       {canManualPayment && manualPayButtons}
