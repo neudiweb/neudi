@@ -679,9 +679,9 @@ export function AppointmentModal({
         padding: '5px 9px',
         borderRadius: 9,
         cursor: 'pointer',
-        border: '1px solid var(--color-accent-fill)',
-        // Sin relleno verde al tildarlo: queda igual que los demás selectores
-        // (solo la línea fina del color del tema lo remarca).
+        // Sin remarcado verde: misma línea suave que el resto de los cuadros
+        // y el check del tilde con el color por defecto del navegador.
+        border: '1px solid var(--ap-hairline)',
         background: 'transparent',
       }}
     >
@@ -689,7 +689,7 @@ export function AppointmentModal({
         type="checkbox"
         checked={applyDiscount}
         onChange={(e) => setApplyDiscount(e.target.checked)}
-        style={{ width: 13, height: 13, accentColor: 'var(--color-accent-ink)', flexShrink: 0 }}
+        style={{ width: 13, height: 13, flexShrink: 0 }}
       />
       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ap-ink)', flex: 1 }}>
         Aplicar descuento del {Number(transferDiscountPercent)}%
