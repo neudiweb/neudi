@@ -671,9 +671,10 @@ export function AppointmentModal({
         display: 'flex',
         alignItems: 'center',
         gap: 7,
-        marginTop: 10,
-        // Un poquito más angosto que el ancho completo del bloque: el modal
-        // mide hasta 440px y el selector queda contenido en 320px.
+        // Centrado bajo los botones: un poquito más angosto que el ancho
+        // completo del bloque (el modal mide hasta 440px) y centrado para
+        // que no quede chueco.
+        margin: '10px auto 0',
         maxWidth: 320,
         padding: '5px 9px',
         borderRadius: 9,
