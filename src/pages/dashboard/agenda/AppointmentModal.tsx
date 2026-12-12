@@ -671,18 +671,11 @@ export function AppointmentModal({
         display: 'flex',
         alignItems: 'center',
         gap: 7,
-        // Centrado bajo los botones: un poquito más angosto que el ancho
-        // completo del bloque (el modal mide hasta 440px) y centrado para
-        // que no quede chueco.
-        margin: '10px auto 0',
+        // Pegado a la izquierda, sin bordes ni relleno resaltado: es solo el
+        // check con su texto (y el monto cuando está tildado).
+        margin: '10px 0 0',
         maxWidth: 320,
-        padding: '5px 9px',
-        borderRadius: 9,
         cursor: 'pointer',
-        // Sin remarcado verde: misma línea suave que el resto de los cuadros
-        // y el check del tilde con el color por defecto del navegador.
-        border: '1px solid var(--ap-hairline)',
-        background: 'transparent',
       }}
     >
       <input
