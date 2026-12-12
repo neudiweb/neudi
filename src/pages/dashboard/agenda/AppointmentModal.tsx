@@ -659,20 +659,21 @@ export function AppointmentModal({
     </div>
   );
 
-  // Check del descuento de configuración (Configuración → Pagos): va ABAJO DE
-  // TODO en la sección de cobros, con una línea fina del color del tema que
-  // remarca el cuadro. Solo aparece si el negocio lo activó; viene tildado por
-  // defecto y se puede marcar/desmarcar. Aplica al registrar transferencias y
-  // efectivo (Postnet no lleva descuento).
+  // Check del descuento de configuración (Configuración → Pagos): va al final
+  // de la sección de cobros (debajo de los botones), con el texto aclaratorio
+  // justo debajo y una línea fina del color del tema que remarca el cuadro.
+  // Solo aparece si el negocio lo activó; viene tildado por defecto y se puede
+  // marcar/desmarcar. Aplica al registrar transferencias y efectivo (Postnet no
+  // lleva descuento).
   const discountCheckbox = transferDiscountActive && (
     <label
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 8,
+        gap: 7,
         marginTop: 10,
-        padding: '8px 10px',
-        borderRadius: 10,
+        padding: '5px 9px',
+        borderRadius: 9,
         cursor: 'pointer',
         border: '1px solid var(--color-accent-fill)',
         background: discountApplied
@@ -684,13 +685,13 @@ export function AppointmentModal({
         type="checkbox"
         checked={applyDiscount}
         onChange={(e) => setApplyDiscount(e.target.checked)}
-        style={{ width: 15, height: 15, accentColor: 'var(--color-accent-ink)', flexShrink: 0 }}
+        style={{ width: 13, height: 13, accentColor: 'var(--color-accent-ink)', flexShrink: 0 }}
       />
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-ink)', flex: 1 }}>
+      <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ap-ink)', flex: 1 }}>
         Aplicar descuento del {Number(transferDiscountPercent)}%
       </span>
       {applyDiscount && (
-        <span className="ap-mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--ap-ink)' }}>
+        <span className="ap-mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--ap-ink)' }}>
           ${amountWithDiscount.toLocaleString('es-AR')}
         </span>
       )}
@@ -1044,12 +1045,12 @@ export function AppointmentModal({
                       )}
                       {canManualPayment && manualPayButtons}
                     </div>
+                    {canManualPayment && discountCheckbox}
                     {canManualPayment && discountApplied && (
-                      <p style={{ marginTop: 8, fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center' }}>
+                      <p style={{ marginTop: 6, fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center' }}>
                         Transferencia y efectivo se registran con ${amountWithDiscount.toLocaleString('es-AR')} — el {Number(transferDiscountPercent)}% de descuento aplicado, el turno queda pago
                       </p>
                     )}
-                    {canManualPayment && discountCheckbox}
                     {!mpReady && !mpChecking && !mpLinkLoading && (
                       <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>
                         Esta cuenta todavía no tiene Mercado Pago configurado. Conectá tu cuenta en Configuración → Pagos para poder cobrar online.
@@ -1116,12 +1117,12 @@ export function AppointmentModal({
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {manualPayButtons}
                     </div>
+                    {discountCheckbox}
                     {discountApplied && (
-                      <p style={{ marginTop: 8, fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center' }}>
+                      <p style={{ marginTop: 6, fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center' }}>
                         Transferencia y efectivo se registran con ${amountWithDiscount.toLocaleString('es-AR')} — el {Number(transferDiscountPercent)}% de descuento aplicado, el turno queda pago
                       </p>
                     )}
-                    {discountCheckbox}
                   </div>
                 )}
                 {transferError && (
