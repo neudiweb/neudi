@@ -94,6 +94,10 @@ export function AppointmentModal({
   const { role } = useAuth();
   const [confirmingTransfer, setConfirmingTransfer] = React.useState(false);
   const [transferError, setTransferError] = React.useState<string | null>(null);
+  // Check del descuento de configuración (Configuración → Pagos): solo se
+  // muestra si el negocio lo activó; por defecto viene TILDADO. Se aplica al
+  // registrar el pago tanto por transferencia como por efectivo.
+  const [applyDiscount, setApplyDiscount] = React.useState(true);
   const [holdNow, setHoldNow] = React.useState(() => Date.now());
 
   // Popup de cobro en efectivo: el dueño ingresa cuánto pagó el cliente y se
@@ -170,6 +174,7 @@ export function AppointmentModal({
     setCashDone(null);
     setPayHistory([]);
     setPayHistoryLoaded(false);
+    setApplyDiscount(true);
   }, [appointment.id]);
 
   // Datos de cobro del turno: snapshot de seña + historial de pagos.
@@ -417,12 +422,15 @@ export function AppointmentModal({
     payHistoryLoaded &&
     owed > 0;
 
-  // Monto a registrar por transferencia: con descuento configurado, el precio
-  // con descuento (el turno queda saldado igual — la plata real es la que
-  // recibió); sin descuento, lo que debe.
+  // Descuento de configuración (Configuración → Pagos): el check de la sección
+  // de cobros lo puede marcar/desmarcar (por defecto tildado). Si está activo,
+  // el pago se registra con el % aplicado — tanto en la transferencia como en
+  // el cobro en efectivo — y el turno queda saldado.
   const transferDiscountActive =
     transferDiscountEnabled && Number(transferDiscountPercent ?? 0) > 0;
-  const transferAmount = transferDiscountActive
+  const discountApplied = transferDiscountActive && applyDiscount;
+  // Monto que realmente se debe en este cobro (con descuento si está tildado).
+  const amountWithDiscount = discountApplied
     ? Math.round(owed * (1 - Number(transferDiscountPercent) / 100) * 100) / 100
     : owed;
 
@@ -430,8 +438,9 @@ export function AppointmentModal({
     setTransferError(null);
     setConfirmingTransfer(true);
     try {
-      const res = await recordManualPayment(appointment.id, 'transfer', transferAmount, {
+      const res = await recordManualPayment(appointment.id, 'transfer', amountWithDiscount, {
         settleFull: true,
+        amountDue: discountApplied ? amountWithDiscount : undefined,
       });
       if (!res.success) {
         setTransferError(res.error || 'No pudimos registrar la transferencia');
@@ -444,17 +453,25 @@ export function AppointmentModal({
     }
   };
 
-  // Monto escrito en el popup de efectivo (solo dígitos).
+  // Monto escrito en el popup de efectivo (solo dígitos). El vuelto y lo
+  // faltante se calculan contra el monto CON descuento (si el check está
+  // tildado), que es lo que el cliente tiene que entregar.
   const cashNum = cashAmount ? Number(cashAmount) : 0;
-  const cashChange = Math.max(0, cashNum - owed);
-  const cashShort = Math.max(0, owed - cashNum);
+  const cashChange = Math.max(0, cashNum - amountWithDiscount);
+  const cashShort = Math.max(0, amountWithDiscount - cashNum);
 
   const handleCashSubmit = async () => {
     if (cashNum <= 0) return;
     setCashError(null);
     setCashSaving(true);
     try {
-      const res = await recordManualPayment(appointment.id, 'cash', cashNum);
+      const res = await recordManualPayment(appointment.id, 'cash', cashNum, {
+        // Con el descuento tildado, si el cliente entrega al menos el monto con
+        // descuento el turno queda saldo (el servidor calcula el vuelto contra
+        // ese monto). Sin descuento, el comportamiento es el de siempre.
+        settleFull: discountApplied && cashNum >= amountWithDiscount,
+        amountDue: discountApplied ? amountWithDiscount : undefined,
+      });
       if (!res.success) {
         setCashError(res.error || 'No pudimos registrar el cobro');
         return;
@@ -718,7 +735,7 @@ export function AppointmentModal({
                       </span>
                     </div>
                     <p style={{ fontSize: 11, color: 'var(--ap-muted)', marginTop: 2 }}>
-                      Solo guía para vos: el monto cobrado con Mercado Pago no cambia.
+                      El monto cobrado con Mercado Pago no cambia; el descuento se aplica al registrar transferencias y cobros en efectivo (abajo).
                     </p>
                   </div>
                 )}
@@ -915,6 +932,42 @@ export function AppointmentModal({
                     ${owed.toLocaleString('es-AR')}
                   </span>
                 </div>
+                {/* Check del descuento de configuración: solo aparece si el
+                    negocio lo activó (Configuración → Pagos); viene tildado por
+                    defecto y se puede marcar/desmarcar. Aplica al registrar el
+                    pago por transferencia o por efectivo. */}
+                {transferDiscountActive && (
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 8,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                      border: '1px solid var(--ap-hairline)',
+                      background: discountApplied
+                        ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)'
+                        : 'transparent',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={applyDiscount}
+                      onChange={(e) => setApplyDiscount(e.target.checked)}
+                      style={{ width: 15, height: 15, accentColor: 'var(--color-accent-ink)', flexShrink: 0 }}
+                    />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-ink)', flex: 1 }}>
+                      Aplicar descuento del {Number(transferDiscountPercent)}%
+                    </span>
+                    {applyDiscount && (
+                      <span className="ap-mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--ap-ink)' }}>
+                        ${amountWithDiscount.toLocaleString('es-AR')}
+                      </span>
+                    )}
+                  </label>
+                )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <button
                     onClick={handleTransferPayment}
@@ -927,9 +980,9 @@ export function AppointmentModal({
                     </svg>
                     {confirmingTransfer ? 'Registrando…' : 'Pagó con transferencia'}
                   </button>
-                  {transferDiscountActive && (
+                  {discountApplied && (
                     <p style={{ fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center', marginTop: -2 }}>
-                      Se registran ${transferAmount.toLocaleString('es-AR')} con el {Number(transferDiscountPercent)}% de descuento por transferencia
+                      Se registran ${amountWithDiscount.toLocaleString('es-AR')} con el {Number(transferDiscountPercent)}% de descuento — el turno queda pago
                     </p>
                   )}
                   <button
@@ -1081,10 +1134,17 @@ export function AppointmentModal({
                   </svg>
                 </button>
               </div>
-              <p style={{ fontSize: 13, color: 'var(--ap-muted)', marginBottom: 12 }}>
+              <p style={{ fontSize: 13, color: 'var(--ap-muted)', marginBottom: discountApplied ? 4 : 12 }}>
                 {appointment.clientName} debe{' '}
                 <strong style={{ color: 'var(--ap-ink)' }}>${owed.toLocaleString('es-AR')}</strong>
               </p>
+              {discountApplied && (
+                <p style={{ fontSize: 13, color: 'var(--ap-muted)', marginBottom: 12 }}>
+                  Con el {Number(transferDiscountPercent)}% de descuento:{' '}
+                  <strong className="ap-mono" style={{ color: '#15803D' }}>${amountWithDiscount.toLocaleString('es-AR')}</strong>
+                  {' '}— el vuelto se calcula contra este monto
+                </p>
+              )}
 
               <label htmlFor="ap-cash-input" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ap-muted)', marginBottom: 6 }}>
                 ¿Cuánto pagó?

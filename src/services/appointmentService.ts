@@ -286,13 +286,15 @@ export interface ManualPaymentResult {
  * turno (total − seña pagada − pagos MP − pagos manuales previos) y el vuelto
  * en efectivo; admite pagos parciales. Con `settleFull` el turno queda saldado
  * igual (transferencias con descuento: se registra el monto recibido y se da
- * por pago el resto).
+ * por pago el resto). `amountDue` es el monto que realmente se debe en este
+ * cobro (con el descuento de configuración aplicado): el servidor calcula el
+ * vuelto y el "queda pago" contra ese monto en vez del total.
  */
 export async function recordManualPayment(
   appointmentId: string,
   method: 'cash' | 'transfer',
   amountPaid: number,
-  opts?: { settleFull?: boolean; note?: string }
+  opts?: { settleFull?: boolean; note?: string; amountDue?: number }
 ): Promise<ManualPaymentResult> {
   const { data, error } = await ((supabase as any).rpc('record_manual_payment', {
     p_appointment_id: appointmentId,
@@ -300,6 +302,7 @@ export async function recordManualPayment(
     p_amount_paid: amountPaid,
     p_settle_full: opts?.settleFull ?? false,
     p_note: opts?.note ?? null,
+    p_amount_due: opts?.amountDue ?? null,
   })) as {
     data: {
       success: boolean;
