@@ -680,9 +680,9 @@ export function AppointmentModal({
         borderRadius: 9,
         cursor: 'pointer',
         border: '1px solid var(--color-accent-fill)',
-        background: discountApplied
-          ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)'
-          : 'transparent',
+        // Sin relleno verde al tildarlo: queda igual que los demás selectores
+        // (solo la línea fina del color del tema lo remarca).
+        background: 'transparent',
       }}
     >
       <input
