@@ -399,6 +399,12 @@ export function AppointmentModal({
     .filter((p) => p.kind === 'cash' || p.kind === 'transfer' || p.kind === 'postnet')
     .reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const manualSettled = approvedPayments.some((p) => p.settled);
+  // Fecha local de hoy en YYYY-MM-DD: para mostrar "Hoy" junto a las horas
+  // cuando el turno es del día de hoy.
+  const todayStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
   const depositPaidForOwed =
     mpDepositPaid > 0 ? mpDepositPaid : (depositUnpaid ? 0 : (appointment.depositAmount ?? 0));
   const owed = manualSettled
@@ -800,8 +806,11 @@ export function AppointmentModal({
           >
             {appointment.clientName.charAt(0).toUpperCase()}
           </div>
-          <div className="min-w-0">
-            <p style={{ fontWeight: 700, fontSize: 17, color: 'var(--ap-ink)', lineHeight: 1.2 }} className="truncate">{appointment.clientName}</p>
+          <div className="min-w-0" style={{ flex: 1 }}>
+            <div className="flex items-center justify-between gap-2">
+              <p style={{ fontWeight: 700, fontSize: 17, color: 'var(--ap-ink)', lineHeight: 1.2 }} className="truncate">{appointment.clientName}</p>
+              <span style={{ flexShrink: 0 }}><ApStatusBadge status={appointment.status} /></span>
+            </div>
             <div className="flex items-center gap-2 mt-1">
               <a href={`tel:${appointment.clientPhone}`} style={{ fontSize: 13, color: 'var(--ap-muted)', fontWeight: 500 }}>
                 {appointment.clientPhone}
@@ -824,26 +833,24 @@ export function AppointmentModal({
           </div>
         </div>
 
-        {/* Time */}
-        <div className="ap-card" style={{ padding: '16px' }}>
-          <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 10 }}>Horario</p>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-            <div style={{ textAlign: 'center' }}>
-              <p className="ap-mono" style={{ fontSize: 24, fontWeight: 700, color: 'var(--ap-ink)', lineHeight: 1 }}>{appointment.time}</p>
-              <p style={{ fontSize: 11, color: 'var(--ap-muted)', marginTop: 4 }}>Inicio</p>
-            </div>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--ap-muted)', flexShrink: 0 }} aria-hidden="true">
+        {/* Time — compacto: la fecha reemplaza al título "Horario" (centrada
+            arriba) y las horas van en una sola fila, con "Hoy" a la izquierda
+            cuando el turno es de hoy. */}
+        <div className="ap-card" style={{ padding: '12px 14px' }}>
+          <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 8, textAlign: 'center', textTransform: 'capitalize' }}>
+            {new Date(appointment.date + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            {appointment.date === todayStr && (
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ap-muted)', marginRight: 2 }}>Hoy</span>
+            )}
+            <span className="ap-mono" style={{ fontSize: 20, fontWeight: 700, color: 'var(--ap-ink)', lineHeight: 1 }}>{appointment.time}</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--ap-muted)', flexShrink: 0 }} aria-hidden="true">
               <path d="M5 12h14" strokeLinecap="round" />
               <path d="M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <div style={{ textAlign: 'center' }}>
-              <p className="ap-mono" style={{ fontSize: 24, fontWeight: 700, color: 'var(--ap-ink)', lineHeight: 1 }}>{appointment.endTime}</p>
-              <p style={{ fontSize: 11, color: 'var(--ap-muted)', marginTop: 4 }}>Fin</p>
-            </div>
+            <span className="ap-mono" style={{ fontSize: 20, fontWeight: 700, color: 'var(--ap-ink)', lineHeight: 1 }}>{appointment.endTime}</span>
           </div>
-          <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--ap-muted)', marginTop: 12, textTransform: 'capitalize' }}>
-            {new Date(appointment.date + 'T00:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
-          </p>
         </div>
 
         {/* Service info */}
@@ -867,11 +874,8 @@ export function AppointmentModal({
           </div>
         </div>
 
-        {/* Status */}
-        <div className="ap-card" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <p className="ap-kicker" style={{ fontSize: 9 }}>Estado</p>
-          <ApStatusBadge status={appointment.status} />
-        </div>
+        {/* El estado va como badge junto al nombre del cliente (arriba), no
+            en una card propia: ahorra altura al modal. */}
 
         {/* Seña y cobros (MP + pagos manuales). Se muestra siempre que haya
             algo por cobrar, aunque el negocio no tenga Mercado Pago — y también
