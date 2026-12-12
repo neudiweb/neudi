@@ -557,7 +557,7 @@ export function AppointmentModal({
         cardType: postnetCardType,
       });
       if (!res.success) {
-        setPostnetError(res.error || 'No pudimos registrar el pago con Postnet');
+        setPostnetError(res.error || 'No pudimos registrar el pago con Posnet externo');
         return;
       }
       setPostnetDone({
@@ -671,9 +671,9 @@ export function AppointmentModal({
         display: 'flex',
         alignItems: 'center',
         gap: 7,
-        // Pegado a la izquierda, sin bordes ni relleno resaltado: es solo el
-        // check con su texto (y el monto cuando está tildado).
-        margin: '10px 0 0',
+        // Pegado a la izquierda (con unos píxeles de aire), sin bordes ni
+        // relleno resaltado: es solo el check con su texto.
+        margin: '10px 0 0 8px',
         maxWidth: 320,
         cursor: 'pointer',
       }}
@@ -703,9 +703,9 @@ export function AppointmentModal({
         onClick={handleTransferPayment}
         disabled={confirmingTransfer}
         className="ap-today-btn"
-        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: confirmingTransfer ? 0.6 : 1 }}
+        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13, whiteSpace: 'nowrap', opacity: confirmingTransfer ? 0.6 : 1 }}
       >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8, flexShrink: 0 }} aria-hidden="true">
           <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {confirmingTransfer ? 'Registrando…' : 'Transferencia'}
@@ -717,9 +717,9 @@ export function AppointmentModal({
           setCashPopupOpen(true);
         }}
         className="ap-today-btn"
-        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13 }}
+        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13, whiteSpace: 'nowrap' }}
       >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: 8 }} aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: 8, flexShrink: 0 }} aria-hidden="true">
           <rect x="2" y="6" width="20" height="12" rx="2" />
           <circle cx="12" cy="12" r="2.5" />
           <path d="M6 12h.01M18 12h.01" strokeLinecap="round" />
@@ -733,14 +733,14 @@ export function AppointmentModal({
           setPostnetPopupOpen(true);
         }}
         className="ap-today-btn"
-        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13 }}
+        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13, whiteSpace: 'nowrap' }}
       >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: 8 }} aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: 8, flexShrink: 0 }} aria-hidden="true">
           <rect x="2" y="5" width="20" height="14" rx="2" />
           <path d="M2 10h20" />
           <path d="M6 15h4" strokeLinecap="round" />
         </svg>
-        Postnet
+        Posnet externo
       </button>
     </>
   );
@@ -938,7 +938,7 @@ export function AppointmentModal({
                             : p.kind === 'transfer'
                               ? 'Transferencia'
                               : p.kind === 'postnet'
-                                ? `Postnet · ${p.card_type === 'debit' ? 'débito' : 'crédito'}`
+                                ? `Posnet externo · ${p.card_type === 'debit' ? 'débito' : 'crédito'}`
                                 : p.kind}
                       {p.created_at ? ` · ${new Date(p.created_at).toLocaleDateString('es-AR')}` : ''}
                       {Number(p.change ?? 0) > 0
@@ -1006,6 +1006,7 @@ export function AppointmentModal({
                             flex: '1 1 170px',
                             padding: '11px 16px',
                             fontSize: 13,
+                            whiteSpace: 'nowrap',
                             opacity: mpLinkLoading || !mpReady ? 0.55 : 1,
                             cursor: mpReady ? undefined : 'not-allowed',
                           }}
@@ -1027,6 +1028,7 @@ export function AppointmentModal({
                             flex: '1 1 170px',
                             padding: '11px 16px',
                             fontSize: 13,
+                            whiteSpace: 'nowrap',
                             opacity: mpLinkLoading || !mpReady ? 0.55 : 1,
                             cursor: mpReady ? undefined : 'not-allowed',
                           }}
@@ -1134,38 +1136,43 @@ export function AppointmentModal({
 
         {/* Actions */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
-          {canAddToCalendar && (
-            <a
-              href={googleCalendarUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ap-today-btn"
-              title="Se abre Google Calendar con el turno precargado. Es una copia: si lo reagendás o cancelás en Neudi, el evento de Google no se modifica."
-              style={{ width: '100%', padding: '13px 18px', fontSize: 14, justifyContent: 'center', textDecoration: 'none' }}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                <line x1="16" y1="2" x2="16" y2="6" />
-                <line x1="8" y1="2" x2="8" y2="6" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-                <line x1="12" y1="14" x2="12" y2="18" />
-                <line x1="10" y1="16" x2="14" y2="16" />
-              </svg>
-              Agregar a Google Calendar
-            </a>
-          )}
-          {(appointment.status === 'pending' || appointment.status === 'confirmed') && (
-            <button onClick={() => onReschedule(appointment)} className="ap-today-btn" style={{ width: '100%', padding: '13px 18px', fontSize: 14 }}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
-                <path d="M1 4v6v6M23 20v-6V4" />
-                <path d="M5.63 20.21a8 8 0 0 1 0-11.71" />
-                <path d="M18.37 20.21a8 8 0 0 0 0-11.71" />
-                <path d="M7.59 7.59A8 8 0 0 1 16.41 7.59" />
-                <path d="M16.41 16.41A8 8 0 0 1 7.59 16.41" />
-              </svg>
-              Reagendar turno
-            </button>
-          )}
+          {/* Fila de reagendar + Google Calendar: "Reagendar turno" ocupa 4/5
+              del ancho y el link de Calendar queda como botón redondo de solo
+              ícono al lado derecho (1/5). */}
+          <div style={{ display: 'flex', gap: 8 }}>
+            {(appointment.status === 'pending' || appointment.status === 'confirmed') && (
+              <button onClick={() => onReschedule(appointment)} className="ap-today-btn" style={{ flex: '4 1 0', justifyContent: 'center', padding: '13px 18px', fontSize: 14, whiteSpace: 'nowrap' }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', verticalAlign: '-2px', marginRight: 8 }} aria-hidden="true">
+                  <path d="M1 4v6v6M23 20v-6V4" />
+                  <path d="M5.63 20.21a8 8 0 0 1 0-11.71" />
+                  <path d="M18.37 20.21a8 8 0 0 0 0-11.71" />
+                  <path d="M7.59 7.59A8 8 0 0 1 16.41 7.59" />
+                  <path d="M16.41 16.41A8 8 0 0 1 7.59 16.41" />
+                </svg>
+                Reagendar turno
+              </button>
+            )}
+            {canAddToCalendar && (
+              <a
+                href={googleCalendarUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ap-today-btn"
+                aria-label="Agregar a Google Calendar"
+                title="Se abre Google Calendar con el turno precargado. Es una copia: si lo reagendás o cancelás en Neudi, el evento de Google no se modifica."
+                style={{ flex: '1 1 0', justifyContent: 'center', padding: '13px 0', textDecoration: 'none', borderRadius: 999 }}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }} aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                  <line x1="12" y1="14" x2="12" y2="18" />
+                  <line x1="10" y1="16" x2="14" y2="16" />
+                </svg>
+              </a>
+            )}
+          </div>
           {(appointment.status === 'pending' || appointment.status === 'requires_deposit') && (
             <>
               <button onClick={() => { onUpdateStatus(appointment.id, 'confirmed'); onClose(); }} className="ap-cta" style={{ width: '100%', justifyContent: 'center', padding: '13px 18px', fontSize: 14 }}>
@@ -1410,7 +1417,7 @@ export function AppointmentModal({
             <>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 }}>
                 <h3 id="ap-postnet-title" className="ap-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ap-ink)' }}>
-                  Cobrar con Postnet
+                  Cobrar con Posnet externo
                 </h3>
                 <button
                   onClick={closePostnetPopup}
