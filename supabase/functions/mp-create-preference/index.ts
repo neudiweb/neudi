@@ -14,10 +14,13 @@
 //   - "deposit" (default): cobra la SEÑA del turno. El monto se calcula
 //     SIEMPRE server-side a partir del snapshot de seña
 //     (deposit_percent_snapshot), importes exactos, sin recargos.
-//   - "total": cobra el TOTAL del turno (o el RESTO si la seña ya está paga).
-//     Monto = suma de appointment_services.price − lo ya abonado de la seña.
+//   - "total": cobra el TOTAL del turno (o el RESTO si ya pagó algo).
+//     Monto = suma de appointment_services.price − TODO pago previo de
+//     cualquier canal (señas/totales MP aprobados + pagos manuales; si no hubo
+//     MP de seña, cuenta la seña legacy paid/manual_transfer). Un pago manual
+//     'settled' (transferencia con descuento) saldea el turno: no se cobra.
 //     El total del turno sale del snapshot de precios en appointment_services,
-//     no se puede tocar desde el cliente.
+//     no se puede tocar desde el cliente. Mismo cálculo que record_manual_payment.
 //
 // Flujo:
 //   1. Valida el turno: existe, mp_enabled, config MP conectada, estado
@@ -203,16 +206,53 @@ Deno.serve(async (req) => {
         (sum, r) => sum + (Number(r.price) || 0), 0,
       );
 
-      const snapshot = (appt.deposit_percent_snapshot ?? []) as DepositItem[];
-      const depositBase = sumSnapshot(snapshot);
-
-      if (depositPaid) {
-        // La seña ya está paga: solo el resto.
-        amount = Math.round((grandTotal - Number(appt.deposit_amount ?? 0)) * 100) / 100;
-      } else {
-        // Seña impaga: se cobra la seña exacta + el resto del total (sin recargos).
-        amount = Math.round((depositBase + Math.max(0, grandTotal - depositBase)) * 100) / 100;
+      // Lo ya abonado por CUALQUIER vía — mismo cálculo que la RPC
+      // record_manual_payment: MP aprobados (seña + total/resto) + pagos
+      // manuales. Si no hubo MP de seña, cuenta la seña legacy
+      // (payment_status paid/manual_transfer con su deposit_amount).
+      const { data: mpRows, error: mpRowsError } = await supabaseAdmin
+        .from("mp_payments")
+        .select("kind, amount, status")
+        .eq("appointment_id", appt.id);
+      if (mpRowsError) {
+        console.error("Error leyendo pagos MP del turno:", mpRowsError.message);
+        return json({ error: "db_error" }, 500, req);
       }
+      const { data: manualRows, error: manualRowsError } = await supabaseAdmin
+        .from("manual_payments")
+        .select("amount_paid, settled")
+        .eq("appointment_id", appt.id);
+      if (manualRowsError) {
+        console.error("Error leyendo pagos manuales del turno:", manualRowsError.message);
+        return json({ error: "db_error" }, 500, req);
+      }
+
+      const mpDepositPaid = (mpRows ?? [])
+        .filter((r) => r.status === "approved" && r.kind === "deposit")
+        .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const mpTotalPaid = (mpRows ?? [])
+        .filter((r) => r.status === "approved" && r.kind === "total")
+        .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const manualPaid = (manualRows ?? []).reduce(
+        (s, r) => s + (Number(r.amount_paid) || 0), 0,
+      );
+      const settled = (manualRows ?? []).some((r) => r.settled);
+      const depositPaidAmount = mpDepositPaid > 0
+        ? mpDepositPaid
+        : (depositPaid ? Number(appt.deposit_amount ?? 0) : 0);
+
+      // Turno saldado a mano (p. ej. transferencia con descuento): no se cobra
+      // nada más por MP aunque la suma recibida sea menor al total.
+      if (settled) {
+        return json({
+          error: "already_paid",
+          message: "Este turno ya está pago.",
+        }, 409, req);
+      }
+
+      amount = Math.round(
+        Math.max(0, grandTotal - depositPaidAmount - mpTotalPaid - manualPaid) * 100,
+      ) / 100;
       if (!(amount > 0)) {
         return json({
           error: "no_balance",
