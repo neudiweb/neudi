@@ -149,12 +149,14 @@ Deno.serve(async (req) => {
     //    - deposit: REQUIRES_DEPOSIT (seña obligatoria, con hold) o PENDING con
     //      seña opcional (sin hold: el cliente puede pagar cuando quiera; el
     //      turno igual nace pendiente de confirmación).
-    //    - total: además de esos, DEPOSIT_EXPIRED y CONFIRMED (cobrar el resto
-    //      de un turno cuya seña ya está paga). El hold no aplica al total.
+    //    - total: además de esos, DEPOSIT_EXPIRED, CONFIRMED y COMPLETED
+    //      (cobrar el resto de un turno cuya seña ya está paga, o cobrar el
+    //      resto de un turno ya atendido — el cliente paga después). El hold
+    //      no aplica al total.
     const depositPaid = ["paid", "manual_transfer"].includes(appt.payment_status ?? "");
 
     if (scope === "total") {
-      if (!["REQUIRES_DEPOSIT", "PENDING", "DEPOSIT_EXPIRED", "CONFIRMED"].includes(appt.status)) {
+      if (!["REQUIRES_DEPOSIT", "PENDING", "DEPOSIT_EXPIRED", "CONFIRMED", "COMPLETED"].includes(appt.status)) {
         return json({
           error: "invalid_status",
           message: "Este turno no se puede cobrar.",

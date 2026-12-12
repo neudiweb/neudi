@@ -302,10 +302,12 @@ export function AppointmentModal({
     holdOk;
 
   // Cobrar el TOTAL (o el resto, si la seña ya está paga): incluye más estados
-  // que la seña (DEPOSIT_EXPIRED y CONFIRMED) y el hold no aplica.
+  // que la seña (DEPOSIT_EXPIRED, CONFIRMED y COMPLETED —el cliente se atendió
+  // y después paga el resto con el link de MP—) y el hold no aplica.
   const canChargeTotal =
-    ['requires_deposit', 'pending', 'deposit_expired', 'confirmed'].includes(appointment.status) &&
-    appointment.totalPrice > 0;
+    ['requires_deposit', 'pending', 'deposit_expired', 'confirmed', 'completed'].includes(
+      appointment.status,
+    ) && appointment.totalPrice > 0;
 
   // Montos a cobrar — importes exactos (modelo v6 "precio real": sin recargo
   // de comisión; el snapshot de seña trae los importes por servicio). Mismo

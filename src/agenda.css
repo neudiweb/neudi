@@ -416,6 +416,11 @@ button.ap-card {
 /* ------------------ Today button / chip ------------------ */
 .ap-daynav-collapsed .ap-today-btn { flex-shrink: 0; }
 .ap-today-btn {
+  /* flex para que el ícono SVG quede pegado al texto y centrado (los
+     botones de cobro / MP llevan ícono + label dentro). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 999px;
   border: 1px solid var(--ap-hairline);
   background: var(--ap-surface);
