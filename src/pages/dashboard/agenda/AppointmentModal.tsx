@@ -1000,8 +1000,10 @@ export function AppointmentModal({
                   <>
                     {canManualPayment && manualPaySummary}
                     {/* Todos los botones de cobro juntos: link de Mercado Pago
-                        + pagos manuales (transferencia, efectivo, Postnet). */}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        + pagos manuales (transferencia, efectivo, Postnet).
+                        Grilla 2 columnas: los 4 botones miden lo mismo de
+                        ancho; si solo hay menos, se reparten solas. */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
                       {canChargeDeposit && (
                         <button
                           onClick={() => handleSendPaymentLink('deposit')}
@@ -1115,7 +1117,7 @@ export function AppointmentModal({
                 {mpLink && canManualPayment && (
                   <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--ap-hairline-soft)' }}>
                     {manualPaySummary}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
                       {manualPayButtons}
                     </div>
                     {discountCheckbox}
