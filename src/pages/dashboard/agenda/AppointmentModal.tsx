@@ -647,54 +647,54 @@ export function AppointmentModal({
     }
   };
 
-  // Saldo pendiente + check de descuento: cabecera de la sección de pagos
-  // manuales. Se comparte entre el bloque sin link de MP (donde los botones
-  // manuales van JUNTO a los de MP) y el bloque con QR (va debajo del panel).
+  // Saldo pendiente: cabecera de la sección de pagos manuales. Se comparte
+  // entre el bloque sin link de MP (donde los botones manuales van JUNTO a los
+  // de MP) y el bloque con QR (va debajo del panel).
   const manualPaySummary = canManualPayment && (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
-        <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Saldo pendiente</span>
-        <span className="ap-mono" style={{ fontWeight: 700, fontSize: 15, color: 'var(--ap-ink)' }}>
-          ${owed.toLocaleString('es-AR')}
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+      <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Saldo pendiente</span>
+      <span className="ap-mono" style={{ fontWeight: 700, fontSize: 15, color: 'var(--ap-ink)' }}>
+        ${owed.toLocaleString('es-AR')}
+      </span>
+    </div>
+  );
+
+  // Check del descuento de configuración (Configuración → Pagos): va ABAJO DE
+  // TODO en la sección de cobros, con una línea fina del color del tema que
+  // remarca el cuadro. Solo aparece si el negocio lo activó; viene tildado por
+  // defecto y se puede marcar/desmarcar. Aplica al registrar transferencias y
+  // efectivo (Postnet no lleva descuento).
+  const discountCheckbox = transferDiscountActive && (
+    <label
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 10,
+        padding: '8px 10px',
+        borderRadius: 10,
+        cursor: 'pointer',
+        border: '1px solid var(--color-accent-fill)',
+        background: discountApplied
+          ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)'
+          : 'transparent',
+      }}
+    >
+      <input
+        type="checkbox"
+        checked={applyDiscount}
+        onChange={(e) => setApplyDiscount(e.target.checked)}
+        style={{ width: 15, height: 15, accentColor: 'var(--color-accent-ink)', flexShrink: 0 }}
+      />
+      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-ink)', flex: 1 }}>
+        Aplicar descuento del {Number(transferDiscountPercent)}%
+      </span>
+      {applyDiscount && (
+        <span className="ap-mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--ap-ink)' }}>
+          ${amountWithDiscount.toLocaleString('es-AR')}
         </span>
-      </div>
-      {/* Check del descuento de configuración: solo aparece si el negocio lo
-          activó (Configuración → Pagos); viene tildado por defecto y se puede
-          marcar/desmarcar. Aplica al registrar el pago por transferencia o por
-          efectivo (Postnet no lleva descuento). */}
-      {transferDiscountActive && (
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            marginBottom: 8,
-            padding: '8px 10px',
-            borderRadius: 10,
-            cursor: 'pointer',
-            border: '1px solid var(--ap-hairline)',
-            background: discountApplied
-              ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)'
-              : 'transparent',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={applyDiscount}
-            onChange={(e) => setApplyDiscount(e.target.checked)}
-            style={{ width: 15, height: 15, accentColor: 'var(--color-accent-ink)', flexShrink: 0 }}
-          />
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-ink)', flex: 1 }}>
-            Aplicar descuento del {Number(transferDiscountPercent)}%
-          </span>
-          {applyDiscount && (
-            <span className="ap-mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--ap-ink)' }}>
-              ${amountWithDiscount.toLocaleString('es-AR')}
-            </span>
-          )}
-        </label>
       )}
-    </>
+    </label>
   );
 
   // Botones de pago manual (transferencia, efectivo y Postnet externo): van
@@ -704,7 +704,7 @@ export function AppointmentModal({
       <button
         onClick={handleTransferPayment}
         disabled={confirmingTransfer}
-        className="ap-cta"
+        className="ap-today-btn"
         style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: confirmingTransfer ? 0.6 : 1 }}
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
@@ -1049,6 +1049,7 @@ export function AppointmentModal({
                         Transferencia y efectivo se registran con ${amountWithDiscount.toLocaleString('es-AR')} — el {Number(transferDiscountPercent)}% de descuento aplicado, el turno queda pago
                       </p>
                     )}
+                    {canManualPayment && discountCheckbox}
                     {!mpReady && !mpChecking && !mpLinkLoading && (
                       <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>
                         Esta cuenta todavía no tiene Mercado Pago configurado. Conectá tu cuenta en Configuración → Pagos para poder cobrar online.
@@ -1120,6 +1121,7 @@ export function AppointmentModal({
                         Transferencia y efectivo se registran con ${amountWithDiscount.toLocaleString('es-AR')} — el {Number(transferDiscountPercent)}% de descuento aplicado, el turno queda pago
                       </p>
                     )}
+                    {discountCheckbox}
                   </div>
                 )}
                 {transferError && (

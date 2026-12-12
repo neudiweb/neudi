@@ -421,7 +421,7 @@ function CashCloseSection({
                 <CashRow
                   label="Por cobrar"
                   value={formatMoney(Number(cc.pending))}
-                  sub="saldo de turnos con pago parcial"
+                  sub="turnos sin ningún pago registrado"
                   muted
                 />
               )}

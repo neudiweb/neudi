@@ -70,7 +70,9 @@ export interface BusinessCashClose {
   unverified_total: number;
   unverified_count: number;
   unverified_appointments: UnverifiedAppointment[];
-  /** Saldo restante de turnos con pago parcial. */
+  /** Total facturado de los turnos SIN ningún pago registrado (los que se
+   *  completaron solos por el cron). Los pagos parciales cuentan como
+   *  verificados: el dueño completó el turno y eligió el método de pago. */
   pending: number;
   /** Total del día sin contar los no verificados (= verificado + por cobrar). */
   total_sin_no_verificados: number;
