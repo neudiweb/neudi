@@ -1,14 +1,19 @@
 import * as React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useBusiness } from '@/hooks/useBusiness';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
 import { Modal } from '@/components/ui/Modal';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
+import { getTodayInTimezone, formatTimeInTimezone } from '@/utils/dateTime';
 import {
   type BusinessRevenue,
+  type BusinessCashClose,
   formatMoney,
   monthLabel,
   getBusinessRevenue,
+  getBusinessCashClose,
 } from '@/services/economyService';
 
 const compactMoney = new Intl.NumberFormat('es-AR', {
@@ -59,6 +64,10 @@ const HELP_CONTENT: Record<string, { title: string; body: string }> = {
   porServicio: {
     title: 'Por servicio',
     body: 'Facturación teórica y cantidad de reservas de cada servicio, ordenado de mayor a menor facturación. "Part." es su porcentaje del total.',
+  },
+  cierreCaja: {
+    title: 'Cierre de caja',
+    body: 'La plata de un día, discriminada por cómo se pagó: tarjeta de crédito, débito, otros pagos de Mercado Pago, efectivo (con lo que entregó el cliente y el vuelto que se dio) y transferencia. Agrupa por día de turno, así que si cargás un pago después, el cierre de ese día se actualiza solo. Si un turno se completó solo por el sistema y nadie registró pago, aparece discriminado como "no verificado": se suma al total pero no tenemos registro real de esa plata. En cuanto lo cobres desde la agenda, pasa a su categoría.',
   },
 };
 
@@ -188,14 +197,348 @@ function DonutChart({
   );
 }
 
+/** Fila del cierre de caja: etiqueta a la izquierda, monto a la derecha. */
+function CashRow({
+  label,
+  value,
+  sub,
+  muted,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  muted?: boolean;
+}) {
+  return (
+    <div
+      className="flex items-baseline justify-between gap-3 py-2.5"
+      style={{ borderTop: '1px solid var(--ed-hairline)' }}
+    >
+      <div className="min-w-0">
+        <p
+          className="text-sm font-medium truncate"
+          style={{ color: muted ? 'var(--ed-muted)' : 'var(--ed-ink-soft)' }}
+        >
+          {label}
+        </p>
+        {sub && (
+          <p className="text-xs mt-0.5" style={{ color: 'var(--ed-muted)' }}>
+            {sub}
+          </p>
+        )}
+      </div>
+      <p
+        className="text-sm font-semibold tabular-nums shrink-0"
+        style={{ color: 'var(--ed-ink)' }}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Cierre de caja del día: la plata de los turnos de ese día discriminada por
+ * forma de pago (crédito / débito / otros MP / efectivo con vuelto /
+ * transferencia), más los turnos que se completaron solos SIN pago
+ * registrado ("no verificados": se suman al total pero sin registro real).
+ * Lee mp_payments y manual_payments en vivo: al registrar un pago desde la
+ * agenda, este cierre se actualiza solo.
+ */
+function CashCloseSection({
+  day,
+  onDayChange,
+  timezone,
+  cashClose,
+  loading,
+  error,
+  onHelp,
+  onGoToAppointment,
+}: {
+  day: string; // 'YYYY-MM-DD'
+  onDayChange: (day: string) => void;
+  timezone: string;
+  cashClose: BusinessCashClose | null;
+  loading: boolean;
+  error: string | null;
+  onHelp: () => void;
+  onGoToAppointment: (appointmentId: string) => void;
+}) {
+  const todayStr = getTodayInTimezone(timezone);
+  const dayLabel = React.useMemo(() => {
+    const d = new Date(`${day}T12:00:00`);
+    if (Number.isNaN(d.getTime())) return day;
+    const label = d.toLocaleDateString('es-AR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }, [day]);
+
+  const amberTint = 'color-mix(in srgb, #f59e0b 12%, var(--ed-surface))';
+  const amberBorder = 'color-mix(in srgb, #f59e0b 40%, var(--ed-surface))';
+
+  const cc = cashClose;
+  const categories = cc
+    ? [
+        { label: 'Tarjeta crédito', cat: cc.credit },
+        { label: 'Tarjeta débito', cat: cc.debit },
+        { label: 'Otros pagos Mercado Pago', cat: cc.mp_other },
+        { label: 'Transferencia', cat: cc.transfer },
+      ].filter((c) => Number(c.cat.total) > 0)
+    : [];
+  const hasCash = !!cc && Number(cc.cash.net) !== 0;
+  const hasPending = !!cc && Number(cc.pending) > 0;
+  const hasUnverified = !!cc && cc.unverified_count > 0;
+  const isEmptyDay = !!cc && Number(cc.billed) === 0;
+
+  return (
+    <div
+      className="rounded-3xl border p-5 sm:p-6"
+      style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}
+    >
+      {/* Encabezado + selector de día */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="text-sm font-bold truncate" style={{ color: 'var(--ed-ink)' }}>
+            Cierre de caja
+          </h2>
+          <HelpButton label="Cierre de caja" onClick={onHelp} />
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="date"
+            value={day}
+            onChange={(e) => e.target.value && onDayChange(e.target.value)}
+            aria-label="Día del cierre de caja"
+            className="rounded-xl px-3 py-1.5 text-sm tabular-nums"
+            style={{
+              background: 'var(--ed-surface-hover)',
+              border: '1px solid var(--ed-hairline)',
+              color: 'var(--ed-ink)',
+            }}
+          />
+          {day !== todayStr && (
+            <button
+              type="button"
+              onClick={() => onDayChange(todayStr)}
+              className="rounded-xl px-3 py-1.5 text-sm font-semibold"
+              style={{
+                background: 'color-mix(in srgb, var(--color-accent-fill) 15%, var(--ed-surface))',
+                color: 'var(--color-accent-fill)',
+                border: '1px solid var(--ed-hairline)',
+              }}
+            >
+              Hoy
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="text-xs capitalize mb-4" style={{ color: 'var(--ed-muted)' }}>
+        {dayLabel} · agrupado por día del turno
+      </p>
+
+      {loading ? (
+        <div className="flex justify-center py-10">
+          <LoadingSpinner size="md" />
+        </div>
+      ) : error ? (
+        <p className="text-sm py-6 text-center" style={{ color: 'var(--ed-muted)' }}>
+          {error}
+        </p>
+      ) : !cc ? null : (
+        <>
+          {/* Resumen: las dos cifras pedidas */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-2xl p-4" style={{ background: 'var(--ed-surface-hover)' }}>
+              <p
+                className="text-[10px] font-bold uppercase tracking-widest"
+                style={{ color: 'var(--ed-muted)' }}
+              >
+                Saldo total del día
+              </p>
+              <p
+                className="text-xl font-bold tabular-nums mt-1"
+                style={{ color: 'var(--ed-ink)' }}
+              >
+                {formatMoney(Number(cc.billed))}
+              </p>
+              <p className="text-xs mt-1" style={{ color: 'var(--ed-muted)' }}>
+                todo lo facturado, verificado o no
+              </p>
+            </div>
+            <div className="rounded-2xl p-4" style={{ background: 'var(--ed-surface-hover)' }}>
+              <p
+                className="text-[10px] font-bold uppercase tracking-widest"
+                style={{ color: 'var(--ed-muted)' }}
+              >
+                Sin contar los no verificados
+              </p>
+              <p
+                className="text-xl font-bold tabular-nums mt-1"
+                style={{ color: 'var(--ed-ink)' }}
+              >
+                {formatMoney(Number(cc.total_sin_no_verificados))}
+              </p>
+              <p className="text-xs mt-1" style={{ color: 'var(--ed-muted)' }}>
+                {Number(cc.unverified_total) > 0
+                  ? `le saca ${formatMoney(Number(cc.unverified_total))} sin registro real`
+                  : 'ningún turno sin registro real'}
+              </p>
+            </div>
+          </div>
+
+          {isEmptyDay ? (
+            <p className="text-sm py-6 text-center" style={{ color: 'var(--ed-muted)' }}>
+              No hay turnos este día.
+            </p>
+          ) : (
+            <div className="mt-3">
+              {categories.length === 0 && !hasCash && (
+                <p className="text-sm py-4 text-center" style={{ color: 'var(--ed-muted)' }}>
+                  Todavía no se registró ningún pago para los turnos de este día.
+                </p>
+              )}
+              {categories.map((c) => (
+                <CashRow
+                  key={c.label}
+                  label={c.label}
+                  value={formatMoney(Number(c.cat.total))}
+                  sub={`${c.cat.count} ${c.cat.count === 1 ? 'turno' : 'turnos'}`}
+                />
+              ))}
+              {hasCash && (
+                <CashRow
+                  label="Efectivo"
+                  value={formatMoney(Number(cc.cash.net))}
+                  sub={`entregó ${formatMoney(Number(cc.cash.handed))} · vuelto ${formatMoney(
+                    Number(cc.cash.change),
+                  )} · ${cc.cash.count} ${cc.cash.count === 1 ? 'turno' : 'turnos'}`}
+                />
+              )}
+              {hasPending && (
+                <CashRow
+                  label="Por cobrar"
+                  value={formatMoney(Number(cc.pending))}
+                  sub="saldo de turnos con pago parcial"
+                  muted
+                />
+              )}
+            </div>
+          )}
+
+          {/* Completó solo, sin pago registrado */}
+          {hasUnverified && (
+            <div
+              className="rounded-2xl p-4 mt-4"
+              style={{ background: amberTint, border: `1px solid ${amberBorder}` }}
+            >
+              <div className="flex items-center gap-2">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="shrink-0"
+                  aria-hidden="true"
+                >
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <path d="M12 9v4M12 17h.01" />
+                </svg>
+                <p className="text-sm font-bold" style={{ color: 'var(--ed-ink)' }}>
+                  Completó solo, sin pago registrado
+                </p>
+              </div>
+              <p
+                className="text-xs mt-1.5 leading-relaxed"
+                style={{ color: 'var(--ed-ink-soft)' }}
+              >
+                {cc.unverified_count === 1
+                  ? '1 turno se completó solo, sin que nadie registre pago'
+                  : `${cc.unverified_count} turnos se completaron solos, sin que nadie registre pago`}
+                :{' '}
+                <strong style={{ color: 'var(--ed-ink)' }}>
+                  {formatMoney(Number(cc.unverified_total))}
+                </strong>
+                . Debería estar cobrado, pero no tenemos registro real.
+              </p>
+              <ul className="mt-3 space-y-1.5">
+                {cc.unverified_appointments.map((a) => (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      onClick={() => onGoToAppointment(a.id)}
+                      className="w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-opacity hover:opacity-80"
+                      style={{
+                        background: 'var(--ed-surface)',
+                        border: '1px solid var(--ed-hairline)',
+                      }}
+                    >
+                      <span
+                        className="text-sm font-semibold truncate"
+                        style={{ color: 'var(--ed-ink)' }}
+                      >
+                        {formatTimeInTimezone(a.start_at, timezone)} hs · {a.customer_name}
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className="text-sm font-bold tabular-nums"
+                          style={{ color: 'var(--ed-ink)' }}
+                        >
+                          {formatMoney(Number(a.total))}
+                        </span>
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          style={{ color: 'var(--ed-muted)' }}
+                          aria-hidden="true"
+                        >
+                          <path d="M9 18l6-6-6-6" />
+                        </svg>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs mt-2.5 leading-relaxed" style={{ color: 'var(--ed-ink-soft)' }}>
+                Tocá un turno para abrirlo en la agenda y registrar el pago: al hacerlo sale de esta lista y pasa a su
+                categoría — el cierre se actualiza solo.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function DashboardEconomy() {
-  const { businessId, role } = useAuth();
+  const { businessId, role, businessSlug } = useAuth();
   const canAccess = role === 'OWNER' || role === 'ADMIN';
+  const navigate = useNavigate();
+  const { timezone: bizTimezone } = useBusiness(businessSlug);
 
   const [revenue, setRevenue] = React.useState<BusinessRevenue | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [helpKey, setHelpKey] = React.useState<string | null>(null);
+
+  // Cierre de caja: día seleccionado (hoy por defecto en la timezone local).
+  const [cashDay, setCashDay] = React.useState(() => getTodayInTimezone());
+  const [cashClose, setCashClose] = React.useState<BusinessCashClose | null>(null);
+  const [cashLoading, setCashLoading] = React.useState(true);
+  const [cashError, setCashError] = React.useState<string | null>(null);
 
   // El gesto de "back" del sistema cierra el modal de ayuda.
   useModalBackGesture(helpKey !== null, () => setHelpKey(null));
@@ -213,6 +556,21 @@ export function DashboardEconomy() {
     })();
     return () => { cancelled = true; };
   }, [canAccess, businessId]);
+
+  // El cierre lee las tablas de pagos en vivo: se recarga al cambiar el día.
+  React.useEffect(() => {
+    if (!canAccess || !businessId) return;
+    let cancelled = false;
+    (async () => {
+      setCashLoading(true);
+      const { cashClose: data, error: err } = await getBusinessCashClose(businessId, cashDay);
+      if (cancelled) return;
+      setCashClose(data);
+      setCashError(err ?? null);
+      setCashLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [canAccess, businessId, cashDay]);
 
   // Gate: solo OWNER y ADMIN ven Economía (la RPC también lo valida en la BD).
   if (!canAccess) {
@@ -289,6 +647,8 @@ export function DashboardEconomy() {
             <strong style={{ color: 'var(--ed-ink)' }}>Facturación teórica + cobros reales:</strong> la
             facturación suma los precios de los turnos confirmados y completados. Lo <strong style={{ color: 'var(--ed-ink)' }}>cobrado</strong> es
             la plata que efectivamente recibiste (Mercado Pago + efectivo/transferencia que registres en cada turno).
+            El <strong style={{ color: 'var(--ed-ink)' }}>cierre de caja</strong> te muestra, día por día, cómo se
+            pagó y qué falta por registrar.
           </p>
         </div>
 
@@ -330,6 +690,18 @@ export function DashboardEconomy() {
                 onHelp={setHelpKey}
               />
             </div>
+
+            {/* Cierre de caja del día */}
+            <CashCloseSection
+              day={cashDay}
+              onDayChange={setCashDay}
+              timezone={bizTimezone}
+              cashClose={cashClose}
+              loading={cashLoading}
+              error={cashError}
+              onHelp={() => setHelpKey('cierreCaja')}
+              onGoToAppointment={(id) => navigate(`/dashboard/agenda?appointment=${id}`)}
+            />
 
             {/* Monthly chart */}
             <div

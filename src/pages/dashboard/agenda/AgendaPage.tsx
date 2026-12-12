@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/hooks/useBusiness';
 import { supabase } from '@/lib/supabase';
@@ -272,6 +273,29 @@ export function AgendaPage() {
       console.error('Error opening created appointment:', e);
     }
   };
+
+  // Deep-link desde Economía (cierre de caja): /dashboard/agenda?appointment=<id>
+  // abre directo el turno para poder registrarle el pago. Una sola vez por
+  // carga y se limpia el parámetro para que no reaparezca al cerrar el modal.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const deepLinkHandledRef = React.useRef(false);
+  React.useEffect(() => {
+    const id = searchParams.get('appointment');
+    if (!id || deepLinkHandledRef.current) return;
+    deepLinkHandledRef.current = true;
+    void openCreatedAppointment(id).finally(() => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('appointment');
+          return next;
+        },
+        { replace: true },
+      );
+    });
+    // openCreatedAppointment se redefine en cada render; el ref evita reabrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, bizTimezone]);
 
   const updateStatus = async (id: string, status: AppointmentStatusLower) => {
     try {
