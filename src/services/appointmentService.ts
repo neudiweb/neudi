@@ -267,7 +267,7 @@ export async function markDepositPaidByTransfer(
 
 export interface ManualPaymentResult {
   success: boolean;
-  /** Cuánto entregó el cliente (efectivo) o lo que recibiste (transferencia). */
+  /** Cuánto entregó el cliente (efectivo) o lo que recibiste (transferencia/postnet). */
   amountPaid?: number;
   /** Vuelto calculado por el servidor (solo efectivo). */
   change?: number;
@@ -281,20 +281,22 @@ export interface ManualPaymentResult {
 }
 
 /**
- * Registra un pago manual del turno (efectivo o transferencia) — RPC
- * record_manual_payment (solo OWNER/ADMIN). El servidor calcula cuánto debe el
- * turno (total − seña pagada − pagos MP − pagos manuales previos) y el vuelto
- * en efectivo; admite pagos parciales. Con `settleFull` el turno queda saldado
- * igual (transferencias con descuento: se registra el monto recibido y se da
- * por pago el resto). `amountDue` es el monto que realmente se debe en este
- * cobro (con el descuento de configuración aplicado): el servidor calcula el
- * vuelto y el "queda pago" contra ese monto en vez del total.
+ * Registra un pago manual del turno (efectivo, transferencia o Postnet externo)
+ * — RPC record_manual_payment (solo OWNER/ADMIN). El servidor calcula cuánto
+ * debe el turno (total − seña pagada − pagos MP − pagos manuales previos) y el
+ * vuelto en efectivo; admite pagos parciales. Con `settleFull` el turno queda
+ * saldado igual (transferencias con descuento: se registra el monto recibido y
+ * se da por pago el resto). `amountDue` es el monto que realmente se debe en
+ * este cobro (con el descuento de configuración aplicado): el servidor calcula
+ * el vuelto y el "queda pago" contra ese monto en vez del total. `cardType`
+ * es obligatorio solo para Postnet ('debit' | 'credit'): el cierre de caja
+ * discrimina la tarjeta en su categoría.
  */
 export async function recordManualPayment(
   appointmentId: string,
-  method: 'cash' | 'transfer',
+  method: 'cash' | 'transfer' | 'postnet',
   amountPaid: number,
-  opts?: { settleFull?: boolean; note?: string; amountDue?: number }
+  opts?: { settleFull?: boolean; note?: string; amountDue?: number; cardType?: 'debit' | 'credit' }
 ): Promise<ManualPaymentResult> {
   const { data, error } = await ((supabase as any).rpc('record_manual_payment', {
     p_appointment_id: appointmentId,
@@ -303,6 +305,7 @@ export async function recordManualPayment(
     p_settle_full: opts?.settleFull ?? false,
     p_note: opts?.note ?? null,
     p_amount_due: opts?.amountDue ?? null,
+    p_card_type: opts?.cardType ?? null,
   })) as {
     data: {
       success: boolean;

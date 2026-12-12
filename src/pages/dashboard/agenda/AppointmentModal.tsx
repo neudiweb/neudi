@@ -129,6 +129,29 @@ export function AppointmentModal({
   // "atrás" lo cierra primero (el de abajo no se entera).
   useModalBackGesture(cashPopupOpen, closeCashPopup);
 
+  // Popup de cobro con Postnet externo (procesador de tarjetas afuera de la
+  // app): el dueño ingresa cuánto pagó el cliente y si la tarjeta fue de
+  // DÉBITO o CRÉDITO — en el cierre de caja entra a esa categoría.
+  const [postnetPopupOpen, setPostnetPopupOpen] = React.useState(false);
+  const [postnetAmount, setPostnetAmount] = React.useState('');
+  const [postnetCardType, setPostnetCardType] = React.useState<'debit' | 'credit' | null>(null);
+  const [postnetSaving, setPostnetSaving] = React.useState(false);
+  const [postnetError, setPostnetError] = React.useState<string | null>(null);
+  const [postnetDone, setPostnetDone] = React.useState<{
+    remaining: number;
+    fullyPaid: boolean;
+  } | null>(null);
+
+  const closePostnetPopup = React.useCallback(() => {
+    setPostnetPopupOpen(false);
+    setPostnetAmount('');
+    setPostnetCardType(null);
+    setPostnetError(null);
+    setPostnetDone(null);
+  }, []);
+
+  useModalBackGesture(postnetPopupOpen, closePostnetPopup);
+
   // Link de pago MP (Checkout PRO) para la seña / el total del turno.
   const [mpLink, setMpLink] = React.useState<string | null>(null);
   const [mpLinkLoading, setMpLinkLoading] = React.useState(false);
@@ -154,6 +177,8 @@ export function AppointmentModal({
       change?: number | string | null;
       /** Pago que saldó el turno (p. ej. transferencia con descuento). */
       settled?: boolean;
+      /** Tipo de tarjeta (solo pagos Postnet: 'debit' | 'credit'). */
+      card_type?: string | null;
       created_at: string | null;
     }>
   >([]);
@@ -175,6 +200,11 @@ export function AppointmentModal({
     setCashAmount('');
     setCashError(null);
     setCashDone(null);
+    setPostnetPopupOpen(false);
+    setPostnetAmount('');
+    setPostnetCardType(null);
+    setPostnetError(null);
+    setPostnetDone(null);
     setPayHistory([]);
     setPayHistoryLoaded(false);
     setApplyDiscount(true);
@@ -366,7 +396,7 @@ export function AppointmentModal({
     .filter((p) => p.kind === 'total')
     .reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const manualPaid = approvedPayments
-    .filter((p) => p.kind === 'cash' || p.kind === 'transfer')
+    .filter((p) => p.kind === 'cash' || p.kind === 'transfer' || p.kind === 'postnet')
     .reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const manualSettled = approvedPayments.some((p) => p.settled);
   const depositPaidForOwed =
@@ -511,6 +541,51 @@ export function AppointmentModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [cashPopupOpen, cashSaving, closeCashPopup]);
 
+  // Postnet: lo que el cliente pagó con la tarjeta del procesador externo.
+  // No lleva descuento (el descuento de configuración es para transferencia y
+  // efectivo); el servidor valida débito/crédito y calcula el saldo.
+  const postnetNum = postnetAmount ? Number(postnetAmount) : 0;
+  const postnetShort = Math.max(0, owed - postnetNum);
+
+  const handlePostnetSubmit = async () => {
+    if (postnetNum <= 0 || !postnetCardType || postnetSaving) return;
+    setPostnetError(null);
+    setPostnetSaving(true);
+    try {
+      const res = await recordManualPayment(appointment.id, 'postnet', postnetNum, {
+        settleFull: postnetNum >= owed,
+        cardType: postnetCardType,
+      });
+      if (!res.success) {
+        setPostnetError(res.error || 'No pudimos registrar el pago con Postnet');
+        return;
+      }
+      setPostnetDone({
+        remaining: Number(res.remaining ?? 0),
+        fullyPaid: !!res.fullyPaid,
+      });
+      void reloadPayHistory();
+    } finally {
+      setPostnetSaving(false);
+    }
+  };
+
+  // "Listo" después de un cobro Postnet exitoso.
+  const closePostnetAfterSuccess = () => {
+    closePostnetPopup();
+    onRefetch?.();
+    onClose();
+  };
+
+  React.useEffect(() => {
+    if (!postnetPopupOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !postnetSaving) closePostnetPopup();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [postnetPopupOpen, postnetSaving, closePostnetPopup]);
+
   // Estado de la conexión de Mercado Pago del negocio. Si no está conectada,
   // el botón se muestra bloqueado con el motivo en rojo (no dejamos generar
   // un link que va a fallar).
@@ -571,6 +646,106 @@ export function AppointmentModal({
       // Sin portapapeles disponible: el QR y el link de WhatsApp siguen sirviendo.
     }
   };
+
+  // Saldo pendiente + check de descuento: cabecera de la sección de pagos
+  // manuales. Se comparte entre el bloque sin link de MP (donde los botones
+  // manuales van JUNTO a los de MP) y el bloque con QR (va debajo del panel).
+  const manualPaySummary = canManualPayment && (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+        <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Saldo pendiente</span>
+        <span className="ap-mono" style={{ fontWeight: 700, fontSize: 15, color: 'var(--ap-ink)' }}>
+          ${owed.toLocaleString('es-AR')}
+        </span>
+      </div>
+      {/* Check del descuento de configuración: solo aparece si el negocio lo
+          activó (Configuración → Pagos); viene tildado por defecto y se puede
+          marcar/desmarcar. Aplica al registrar el pago por transferencia o por
+          efectivo (Postnet no lleva descuento). */}
+      {transferDiscountActive && (
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 8,
+            padding: '8px 10px',
+            borderRadius: 10,
+            cursor: 'pointer',
+            border: '1px solid var(--ap-hairline)',
+            background: discountApplied
+              ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)'
+              : 'transparent',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={applyDiscount}
+            onChange={(e) => setApplyDiscount(e.target.checked)}
+            style={{ width: 15, height: 15, accentColor: 'var(--color-accent-ink)', flexShrink: 0 }}
+          />
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-ink)', flex: 1 }}>
+            Aplicar descuento del {Number(transferDiscountPercent)}%
+          </span>
+          {applyDiscount && (
+            <span className="ap-mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--ap-ink)' }}>
+              ${amountWithDiscount.toLocaleString('es-AR')}
+            </span>
+          )}
+        </label>
+      )}
+    </>
+  );
+
+  // Botones de pago manual (transferencia, efectivo y Postnet externo): van
+  // siempre juntos, en una fila que se acomoda sola en pantallas angostas.
+  const manualPayButtons = (
+    <>
+      <button
+        onClick={handleTransferPayment}
+        disabled={confirmingTransfer}
+        className="ap-cta"
+        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: confirmingTransfer ? 0.6 : 1 }}
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {confirmingTransfer ? 'Registrando…' : 'Pagó con transferencia'}
+      </button>
+      <button
+        onClick={() => {
+          setCashError(null);
+          setCashDone(null);
+          setCashPopupOpen(true);
+        }}
+        className="ap-today-btn"
+        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13 }}
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: 8 }} aria-hidden="true">
+          <rect x="2" y="6" width="20" height="12" rx="2" />
+          <circle cx="12" cy="12" r="2.5" />
+          <path d="M6 12h.01M18 12h.01" strokeLinecap="round" />
+        </svg>
+        Cobrar en efectivo
+      </button>
+      <button
+        onClick={() => {
+          setPostnetError(null);
+          setPostnetDone(null);
+          setPostnetPopupOpen(true);
+        }}
+        className="ap-today-btn"
+        style={{ flex: '1 1 150px', justifyContent: 'center', padding: '11px 16px', fontSize: 13 }}
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: 8 }} aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="M2 10h20" />
+          <path d="M6 15h4" strokeLinecap="round" />
+        </svg>
+        Cobrar con Postnet
+      </button>
+    </>
+  );
 
   return (
     <>
@@ -765,7 +940,9 @@ export function AppointmentModal({
                             ? 'Efectivo'
                             : p.kind === 'transfer'
                               ? 'Transferencia'
-                              : p.kind}
+                              : p.kind === 'postnet'
+                                ? `Postnet · ${p.card_type === 'debit' ? 'débito' : 'crédito'}`
+                                : p.kind}
                       {p.created_at ? ` · ${new Date(p.created_at).toLocaleDateString('es-AR')}` : ''}
                       {Number(p.change ?? 0) > 0
                         ? ` · vuelto $${Number(p.change).toLocaleString('es-AR')}`
@@ -813,25 +990,28 @@ export function AppointmentModal({
                 El cliente no pagó la seña a tiempo. Podés reactivar el turno confirmando el pago por transferencia.
               </div>
             )}
-            {(canChargeDeposit || canChargeTotal) && (
+            {(canChargeDeposit || canChargeTotal || canManualPayment) && (
               <div style={{ marginTop: 12 }}>
                 {!mpLink ? (
                   <>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {canManualPayment && manualPaySummary}
+                    {/* Todos los botones de cobro juntos: link de Mercado Pago
+                        + pagos manuales (transferencia, efectivo, Postnet). */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {canChargeDeposit && (
                         <button
                           onClick={() => handleSendPaymentLink('deposit')}
                           disabled={mpLinkLoading || !mpReady}
                           className="ap-today-btn"
                           style={{
-                            width: '100%',
+                            flex: '1 1 170px',
                             padding: '11px 16px',
                             fontSize: 13,
                             opacity: mpLinkLoading || !mpReady ? 0.55 : 1,
                             cursor: mpReady ? undefined : 'not-allowed',
                           }}
                         >
-                          <MpLogo size={15} style={{ marginRight: 6 }} />
+                          <MpLogo size={18} style={{ marginRight: 6 }} />
                           {mpLinkLoading
                             ? 'Generando link…'
                             : mpChecking
@@ -845,14 +1025,14 @@ export function AppointmentModal({
                           disabled={mpLinkLoading || !mpReady}
                           className="ap-today-btn"
                           style={{
-                            width: '100%',
+                            flex: '1 1 170px',
                             padding: '11px 16px',
                             fontSize: 13,
                             opacity: mpLinkLoading || !mpReady ? 0.55 : 1,
                             cursor: mpReady ? undefined : 'not-allowed',
                           }}
                         >
-                          <MpLogo size={15} style={{ marginRight: 6 }} />
+                          <MpLogo size={18} style={{ marginRight: 6 }} />
                           {mpLinkLoading
                             ? 'Generando link…'
                             : mpChecking
@@ -862,7 +1042,13 @@ export function AppointmentModal({
                                 : `Cobrar resto · $${amountToChargeTotal.toLocaleString('es-AR')}`}
                         </button>
                       )}
+                      {canManualPayment && manualPayButtons}
                     </div>
+                    {canManualPayment && discountApplied && (
+                      <p style={{ marginTop: 8, fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center' }}>
+                        Transferencia y efectivo se registran con ${amountWithDiscount.toLocaleString('es-AR')} — el {Number(transferDiscountPercent)}% de descuento aplicado, el turno queda pago
+                      </p>
+                    )}
                     {!mpReady && !mpChecking && !mpLinkLoading && (
                       <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>
                         Esta cuenta todavía no tiene Mercado Pago configurado. Conectá tu cuenta en Configuración → Pagos para poder cobrar online.
@@ -920,93 +1106,27 @@ export function AppointmentModal({
                     </div>
                   </div>
                 )}
-                {mpLinkError && (
-                  <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{mpLinkError}</p>
-                )}
-              </div>
-            )}
-            {/* Pagos manuales: siempre que quede saldo, el dueño puede
-                confirmar una transferencia o cobrar en efectivo (con vuelto). */}
-            {canManualPayment && (
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--ap-hairline-soft)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
-                  <span style={{ fontSize: 13, color: 'var(--ap-muted)' }}>Saldo pendiente</span>
-                  <span className="ap-mono" style={{ fontWeight: 700, fontSize: 15, color: 'var(--ap-ink)' }}>
-                    ${owed.toLocaleString('es-AR')}
-                  </span>
-                </div>
-                {/* Check del descuento de configuración: solo aparece si el
-                    negocio lo activó (Configuración → Pagos); viene tildado por
-                    defecto y se puede marcar/desmarcar. Aplica al registrar el
-                    pago por transferencia o por efectivo. */}
-                {transferDiscountActive && (
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      marginBottom: 8,
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      cursor: 'pointer',
-                      border: '1px solid var(--ap-hairline)',
-                      background: discountApplied
-                        ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)'
-                        : 'transparent',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={applyDiscount}
-                      onChange={(e) => setApplyDiscount(e.target.checked)}
-                      style={{ width: 15, height: 15, accentColor: 'var(--color-accent-ink)', flexShrink: 0 }}
-                    />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ap-ink)', flex: 1 }}>
-                      Aplicar descuento del {Number(transferDiscountPercent)}%
-                    </span>
-                    {applyDiscount && (
-                      <span className="ap-mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--ap-ink)' }}>
-                        ${amountWithDiscount.toLocaleString('es-AR')}
-                      </span>
+                {/* Con el link/QR generado, los pagos manuales quedan debajo
+                    del panel (misma fila de botones: transferencia + efectivo
+                    + Postnet). */}
+                {mpLink && canManualPayment && (
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--ap-hairline-soft)' }}>
+                    {manualPaySummary}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {manualPayButtons}
+                    </div>
+                    {discountApplied && (
+                      <p style={{ marginTop: 8, fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center' }}>
+                        Transferencia y efectivo se registran con ${amountWithDiscount.toLocaleString('es-AR')} — el {Number(transferDiscountPercent)}% de descuento aplicado, el turno queda pago
+                      </p>
                     )}
-                  </label>
+                  </div>
                 )}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <button
-                    onClick={handleTransferPayment}
-                    disabled={confirmingTransfer}
-                    className="ap-cta"
-                    style={{ width: '100%', justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: confirmingTransfer ? 0.6 : 1 }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
-                      <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    {confirmingTransfer ? 'Registrando…' : 'Pagó con transferencia'}
-                  </button>
-                  {discountApplied && (
-                    <p style={{ fontSize: 11, color: 'var(--ap-muted)', textAlign: 'center', marginTop: -2 }}>
-                      Se registran ${amountWithDiscount.toLocaleString('es-AR')} con el {Number(transferDiscountPercent)}% de descuento — el turno queda pago
-                    </p>
-                  )}
-                  <button
-                    onClick={() => {
-                      setCashError(null);
-                      setCashDone(null);
-                      setCashPopupOpen(true);
-                    }}
-                    className="ap-today-btn"
-                    style={{ width: '100%', justifyContent: 'center', padding: '11px 16px', fontSize: 13 }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ marginRight: 8 }} aria-hidden="true">
-                      <rect x="2" y="6" width="20" height="12" rx="2" />
-                      <circle cx="12" cy="12" r="2.5" />
-                      <path d="M6 12h.01M18 12h.01" strokeLinecap="round" />
-                    </svg>
-                    Cobrar en efectivo
-                  </button>
-                </div>
                 {transferError && (
                   <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{transferError}</p>
+                )}
+                {mpLinkError && (
+                  <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{mpLinkError}</p>
                 )}
               </div>
             )}
@@ -1256,6 +1376,180 @@ export function AppointmentModal({
               )}
               <button
                 onClick={closeCashAfterSuccess}
+                className="ap-cta"
+                style={{ width: '100%', justifyContent: 'center', padding: '12px 16px', fontSize: 14, marginTop: 16 }}
+              >
+                Listo
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+
+    {/* Popup de cobro con Postnet externo — tarjeta de débito o crédito cobrada
+        por el procesador del negocio (fuera de la app). El dueño confirma cuánto
+        pagó y en qué tipo de tarjeta; en el cierre de caja entra a Débito o
+        Crédito. No lleva descuento (el descuento es solo transferencia/efectivo). */}
+    {postnetPopupOpen && (
+      <div
+        className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ap-postnet-title"
+      >
+        <div
+          className="absolute inset-0"
+          style={{ background: 'rgba(18, 12, 8, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}
+          onClick={postnetSaving ? undefined : closePostnetPopup}
+        />
+        <div
+          className="ap-card relative w-full"
+          style={{ maxWidth: 360, padding: '18px 20px 20px', boxShadow: 'var(--ap-shadow-lg)' }}
+        >
+          {!postnetDone ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 }}>
+                <h3 id="ap-postnet-title" className="ap-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ap-ink)' }}>
+                  Cobrar con Postnet
+                </h3>
+                <button
+                  onClick={closePostnetPopup}
+                  disabled={postnetSaving}
+                  aria-label="Cerrar"
+                  className="ap-navbtn"
+                  style={{ width: 32, height: 32, opacity: postnetSaving ? 0.5 : 1 }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </div>
+              <p style={{ fontSize: 13, color: 'var(--ap-muted)', marginBottom: 12 }}>
+                {appointment.clientName} debe{' '}
+                <strong style={{ color: 'var(--ap-ink)' }}>${owed.toLocaleString('es-AR')}</strong>
+              </p>
+
+              <label htmlFor="ap-postnet-input" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ap-muted)', marginBottom: 6 }}>
+                ¿Cuánto pagó con la tarjeta?
+              </label>
+              <input
+                id="ap-postnet-input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus
+                value={postnetAmount}
+                onChange={(e) => {
+                  setPostnetAmount(e.target.value.replace(/\D/g, '').slice(0, 9));
+                  setPostnetError(null);
+                }}
+                placeholder="$ 0"
+                className="ap-mono"
+                style={{
+                  width: '100%',
+                  padding: '12px 14px',
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: 'var(--ap-ink)',
+                  background: 'transparent',
+                  border: '1px solid var(--ap-hairline)',
+                  borderRadius: 12,
+                  outline: 'none',
+                }}
+              />
+
+              {/* Débito / Crédito — obligatorio: el cierre de caja discrimina
+                  la tarjeta en su categoría. */}
+              <div role="group" aria-label="Tipo de tarjeta" style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                {(['debit', 'credit'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setPostnetCardType(t)}
+                    aria-pressed={postnetCardType === t}
+                    className={postnetCardType === t ? 'ap-cta' : 'ap-today-btn'}
+                    style={{ flex: 1, justifyContent: 'center', padding: '10px 14px', fontSize: 13, fontWeight: 700 }}
+                  >
+                    {t === 'debit' ? 'Débito' : 'Crédito'}
+                  </button>
+                ))}
+              </div>
+
+              {/* Faltante / justo en vivo mientras escribe */}
+              {postnetNum > 0 && (
+                <p
+                  style={{
+                    marginTop: 10,
+                    fontSize: 15,
+                    fontWeight: 700,
+                    color: postnetShort > 0 ? '#B45309' : '#15803D',
+                  }}
+                >
+                  {postnetShort > 0
+                    ? `Falta: $${postnetShort.toLocaleString('es-AR')}`
+                    : 'Queda justo ✓'}
+                </p>
+              )}
+              {postnetNum > 0 && postnetShort > 0 && (
+                <p style={{ marginTop: 4, fontSize: 11, color: 'var(--ap-muted)' }}>
+                  Se registra como pago parcial: el turno sigue con saldo pendiente.
+                </p>
+              )}
+              {postnetError && (
+                <p style={{ marginTop: 8, fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{postnetError}</p>
+              )}
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+                <button
+                  onClick={closePostnetPopup}
+                  disabled={postnetSaving}
+                  className="ap-today-btn"
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: postnetSaving ? 0.5 : 1 }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handlePostnetSubmit}
+                  disabled={postnetNum <= 0 || !postnetCardType || postnetSaving}
+                  className="ap-cta"
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: postnetNum <= 0 || !postnetCardType || postnetSaving ? 0.55 : 1 }}
+                >
+                  {postnetSaving ? 'Registrando…' : 'Confirmar cobro'}
+                </button>
+              </div>
+            </>
+          ) : (
+            /* Estado de éxito */
+            <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>
+              <div
+                aria-hidden="true"
+                style={{
+                  width: 52, height: 52, borderRadius: '50%', margin: '0 auto',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: 'color-mix(in srgb, #16A34A 14%, transparent)',
+                  color: '#15803D',
+                }}
+              >
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <h3 id="ap-postnet-title" className="ap-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ap-ink)', marginTop: 12 }}>
+                {postnetDone.fullyPaid ? '¡Cobro registrado!' : 'Pago parcial registrado'}
+              </h3>
+              {postnetDone.remaining > 0 ? (
+                <p style={{ marginTop: 8, fontSize: 14, color: 'var(--ap-ink)' }}>
+                  Queda un saldo pendiente de{' '}
+                  <strong className="ap-mono">${postnetDone.remaining.toLocaleString('es-AR')}</strong>
+                </p>
+              ) : (
+                <p style={{ marginTop: 8, fontSize: 14, color: 'var(--ap-ink)' }}>
+                  El turno quedó pago con tarjeta {postnetCardType === 'credit' ? 'de crédito' : 'de débito'}.
+                </p>
+              )}
+              <button
+                onClick={closePostnetAfterSuccess}
                 className="ap-cta"
                 style={{ width: '100%', justifyContent: 'center', padding: '12px 16px', fontSize: 14, marginTop: 16 }}
               >
