@@ -152,6 +152,10 @@ const HELP_CONTENT: Record<string, { title: string; body: string }> = {
     title: 'Impuestos estimados',
     body: 'Cuánto pagarías de impuesto sobre la facturación del período, según los porcentajes que cargás una vez en Configuración → Mis impuestos. "IVA incluido" (ej. IVA 21%) se saca DE DENTRO del precio: sobre $10.000 son $1.736. "Sobre el total" (ej. tasa municipal 2%) se aplica ENCIMA: sobre $10.000 son $200. Son estimaciones: tus impuestos reales dependen de tu situación fiscal.',
   },
+  ganancia: {
+    title: 'Ganancia total',
+    body: 'La facturación del período ya restada de los impuestos estimados. "Sin impuesto" es la facturación tal cual la muestra la app; "Con impuesto" es lo que te quedaría después de restarle los impuestos que cargaste en Configuración → Mis impuestos. Se calcula solo, sobre el período que elijas.',
+  },
 };
 
 function HelpButton({ label, onClick }: { label: string; onClick: () => void }) {
@@ -768,7 +772,7 @@ function PeriodCard({
       <div className="flex items-center justify-between gap-2 mt-3 pt-2.5" style={{ borderTop: '1px solid var(--ed-hairline)' }}>
         <span className="text-xs" style={{ color: 'var(--ed-muted)' }}>
           {totals.turnos} {totals.turnos === 1 ? 'turno' : 'turnos'}
-          {totals.unverified > 0 && ` · ${formatMoney(totals.unverified)} sin registro`}
+          {totals.unverified > 0 && ` · ${formatMoney(totals.unverified)} sin registro de pago`}
         </span>
       </div>
       {taxLines.length > 0 && (
@@ -791,6 +795,62 @@ function PeriodCard({
             <span className="tabular-nums" style={{ color: 'var(--ed-ink)' }}>{formatMoney(taxTotal)}</span>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Tarjeta "Ganancia total": la facturación con y sin impuestos restados. */
+function ProfitCard({
+  billed,
+  taxTotal,
+  periodLabel,
+}: {
+  billed: number;
+  taxTotal: number;
+  periodLabel: string;
+}) {
+  const withTax = billed - taxTotal;
+  return (
+    <div
+      className="rounded-2xl p-4 sm:p-5 min-w-0"
+      style={{
+        background: 'var(--ed-surface)',
+        border: '1px solid var(--ed-hairline)',
+      }}
+    >
+      <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--ed-muted)' }}>
+        {periodLabel}
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="rounded-xl p-3.5" style={{ background: 'var(--ed-surface-hover)' }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+            Sin impuesto
+          </p>
+          <p className="text-lg font-bold tabular-nums mt-1" style={{ color: 'var(--ed-ink)' }}>
+            {formatMoney(billed)}
+          </p>
+          <p className="text-xs mt-1" style={{ color: 'var(--ed-muted)' }}>
+            la facturación tal cual
+          </p>
+        </div>
+        <div className="rounded-xl p-3.5" style={{ background: 'var(--ed-surface-hover)' }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+            Con impuesto
+          </p>
+          <p className="text-lg font-bold tabular-nums mt-1" style={{ color: 'var(--ed-ink)' }}>
+            {formatMoney(withTax)}
+          </p>
+          <p className="text-xs mt-1" style={{ color: 'var(--ed-muted)' }}>
+            facturación − {formatMoney(taxTotal)} de impuestos
+          </p>
+        </div>
+      </div>
+      {taxTotal <= 0 && (
+        <p className="text-xs mt-2.5" style={{ color: 'var(--ed-muted)' }}>
+          Cargá tus porcentajes en <strong style={{ color: 'var(--ed-ink-soft)' }}>Configuración → Mis impuestos</strong>{' '}
+          y acá vas a ver la ganancia ya restada de impuestos, automática.
+        </p>
       )}
     </div>
   );
@@ -1031,6 +1091,31 @@ export function DashboardEconomy() {
                 </p>
               )}
 
+              {/* Ganancia total (con / sin impuesto) por período */}
+              <div className="mt-4">
+                <div className="flex items-center gap-2 mb-2.5">
+                  <p className="ed-section-label" style={{ margin: 0 }}>Ganancia total</p>
+                  <HelpButton label="Ganancia total" onClick={() => setHelpKey('ganancia')} />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <ProfitCard
+                    billed={dayTotals.billed}
+                    taxTotal={buildTaxLines(dayTotals.billed, taxes).reduce((s, t) => s + t.amount, 0)}
+                    periodLabel="Hoy"
+                  />
+                  <ProfitCard
+                    billed={weekTotals.billed}
+                    taxTotal={buildTaxLines(weekTotals.billed, taxes).reduce((s, t) => s + t.amount, 0)}
+                    periodLabel="Semana"
+                  />
+                  <ProfitCard
+                    billed={monthTotals.billed}
+                    taxTotal={buildTaxLines(monthTotals.billed, taxes).reduce((s, t) => s + t.amount, 0)}
+                    periodLabel="Mes"
+                  />
+                </div>
+              </div>
+
               {/* Detalle del período + descargas */}
               <div
                 className="rounded-3xl border p-5 sm:p-6 mt-4"
@@ -1176,7 +1261,7 @@ export function DashboardEconomy() {
                             </p>
                             <p className="text-xs" style={{ color: 'var(--ed-muted)' }}>
                               {d.appointments_count} {Number(d.appointments_count) === 1 ? 'turno' : 'turnos'}
-                              {unverified > 0 && ` · ${formatMoney(unverified)} sin registro`}
+                              {unverified > 0 && ` · ${formatMoney(unverified)} sin registro de pago`}
                             </p>
                           </div>
                           <div className="text-right shrink-0">
