@@ -383,7 +383,9 @@ export function DashboardServices() {
     </button>
   );
 
-  const GridCard = ({ service }: { service: ServiceItem }) => (
+  const GridCard = ({ service }: { service: ServiceItem }) => {
+    const b = priceBreakdown(service.price);
+    return (
     <div
       className="ed-card"
       style={{ padding: 0, overflow: 'hidden', opacity: service.is_active ? 1 : 0.6 }}
@@ -434,10 +436,31 @@ export function DashboardServices() {
 
         <div className="flex items-end justify-between mb-5">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--ed-muted)', fontFamily: 'var(--ed-font-mono)' }}>Precio</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--ed-muted)', fontFamily: 'var(--ed-font-mono)' }}>Precio real</p>
             <p className="text-2xl font-bold tracking-tight" style={{ color: 'var(--ed-ink)', fontFamily: 'var(--ed-font-display)' }}>
               {formatPrice(service.price)}
             </p>
+            {(b.taxTotal > 0 || b.discPct > 0) && (
+              <div className="text-[11px] mt-1 space-y-0.5" style={{ color: 'var(--ed-muted)' }}>
+                {b.taxTotal > 0 && (
+                  <p>
+                    sin impuestos:{' '}
+                    <span className="font-semibold tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>
+                      {formatPrice(b.sinImpuestos)}
+                    </span>
+                  </p>
+                )}
+                {b.discPct > 0 && (
+                  <p>
+                    en efectivo:{' '}
+                    <span className="font-semibold tabular-nums" style={{ color: 'var(--color-accent-ink, var(--color-accent-700))' }}>
+                      {formatPrice(b.cashPrice)}
+                    </span>
+                    {' '}· −{b.discPct}%
+                  </p>
+                )}
+              </div>
+            )}
             <div className="mt-1.5">
               <DepositChip service={service} />
             </div>
@@ -485,7 +508,8 @@ export function DashboardServices() {
         )}
       </div>
     </div>
-  );
+    );
+  };
 
   /** Desglose de precios (vista lista): precio real, sin impuestos y en
    *  efectivo (con el descuento de Configuración → Pagos si está activo). */
@@ -493,6 +517,9 @@ export function DashboardServices() {
     const b = priceBreakdown(service.price);
     return (
       <div className="text-right">
+        <p className="text-[10px] font-bold uppercase tracking-widest mb-0.5" style={{ color: 'var(--ed-muted)' }}>
+          Precio real
+        </p>
         <p className="text-lg font-bold" style={{ color: 'var(--ed-ink)', fontFamily: 'var(--ed-font-display)' }}>
           {formatPrice(service.price)}
         </p>
