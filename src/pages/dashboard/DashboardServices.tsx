@@ -327,6 +327,18 @@ export function DashboardServices() {
     />
   );
 
+  /** Estado del servicio: verde "Disponible" / gris "No disponible".
+   *  En la vista lista se puede abreviar ("Disp"). */
+  const StatusText = ({ service, short }: { service: ServiceItem; short?: boolean }) => (
+    <span
+      className="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap"
+      style={{ color: service.is_active ? 'var(--color-accent-ink, #15803d)' : 'var(--ed-muted)' }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'currentColor' }} />
+      {service.is_active ? (short ? 'Disp' : 'Disponible') : 'No disponible'}
+    </span>
+  );
+
   const EditButton = ({ service, className }: { service: ServiceItem; className?: string }) => (
     <button
       onClick={() => openEdit(service)}
@@ -426,13 +438,9 @@ export function DashboardServices() {
               >
                 {service.name}
               </h3>
-              {!service.is_active && (
-                <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
-                  Desactivado
-                </span>
-              )}
             </div>
           </div>
+          <StatusText service={service} />
         </div>
 
         {service.description && (
@@ -577,11 +585,9 @@ export function DashboardServices() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>{service.name}</h3>
-                {!service.is_active && (
-                  <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
-                    Desactivado
-                  </span>
-                )}
+                <span className="flex-shrink-0">
+                  <StatusText service={service} short />
+                </span>
               </div>
               {service.description && (
                 <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ed-muted)' }}>{service.description}</p>
@@ -640,11 +646,9 @@ export function DashboardServices() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>{service.name}</h3>
-                {!service.is_active && (
-                  <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
-                    Desactivado
-                  </span>
-                )}
+                <span className="flex-shrink-0">
+                  <StatusText service={service} short />
+                </span>
               </div>
               {service.description && (
                 <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ed-muted)' }}>{service.description}</p>
