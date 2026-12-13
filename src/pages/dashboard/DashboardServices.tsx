@@ -327,15 +327,14 @@ export function DashboardServices() {
     />
   );
 
-  /** Estado del servicio: verde "Disponible" / gris "No disponible".
-   *  En la vista lista se puede abreviar ("Disp"). */
-  const StatusText = ({ service, short }: { service: ServiceItem; short?: boolean }) => (
+  /** Estado del servicio: verde "Disponible" / gris "No disponible". */
+  const StatusText = ({ service }: { service: ServiceItem }) => (
     <span
       className="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap"
       style={{ color: service.is_active ? 'var(--color-accent-ink, #15803d)' : 'var(--ed-muted)' }}
     >
       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'currentColor' }} />
-      {service.is_active ? (short ? 'Disp' : 'Disponible') : 'No disponible'}
+      {service.is_active ? 'Disponible' : 'No disponible'}
     </span>
   );
 
@@ -586,7 +585,7 @@ export function DashboardServices() {
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>{service.name}</h3>
                 <span className="flex-shrink-0">
-                  <StatusText service={service} short />
+                  <StatusText service={service} />
                 </span>
               </div>
               {service.description && (
@@ -647,7 +646,7 @@ export function DashboardServices() {
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold truncate" style={{ color: 'var(--ed-ink)' }}>{service.name}</h3>
                 <span className="flex-shrink-0">
-                  <StatusText service={service} short />
+                  <StatusText service={service} />
                 </span>
               </div>
               {service.description && (
