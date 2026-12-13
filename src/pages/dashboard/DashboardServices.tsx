@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
 import { DropdownSelect } from '@/components/common/DropdownSelect';
 import { PriceCalculator } from '@/components/dashboard/PriceCalculator';
+import { getBusinessTaxes, estimateTaxAmount, type BusinessTax } from '@/services/economyService';
 import { formatPrice } from '@/utils/dateTime';
 
 interface ServiceItem {
@@ -35,7 +36,7 @@ export function DashboardServices() {
   const { businessSlug, role } = useAuth();
   // Los empleados (STAFF) pueden ver los servicios pero no modificarlos.
   const canEdit = role === 'OWNER' || role === 'ADMIN';
-  const { businessId } = useBusiness(businessSlug);
+  const { business, businessId } = useBusiness(businessSlug);
   const [services, setServices] = React.useState<ServiceItem[]>([]);
   const [showForm, setShowForm] = React.useState(false);
   const [showSuccess, setShowSuccess] = React.useState(false);
@@ -61,6 +62,34 @@ export function DashboardServices() {
   // este precio" completa el campo Precio).
   const [showPriceCalc, setShowPriceCalc] = React.useState(false);
   const [priceCalcFromForm, setPriceCalcFromForm] = React.useState(false);
+  // Impuestos del negocio (Configuración → Mis impuestos) para mostrar en la
+  // vista lista el precio real, sin impuestos y en efectivo (con descuento).
+  const [taxes, setTaxes] = React.useState<BusinessTax[]>([]);
+
+  React.useEffect(() => {
+    if (!businessId) return;
+    let cancelled = false;
+    (async () => {
+      const { taxes: data } = await getBusinessTaxes(businessId);
+      if (!cancelled) setTaxes(data);
+    })();
+    return () => { cancelled = true; };
+  }, [businessId]);
+
+  /**
+   * Desglose de precios de un servicio para la vista lista:
+   *   - precio real: el que está colocado;
+   *   - sin impuestos: al que queda restándole los impuestos de Mis impuestos;
+   *   - en efectivo: con el descuento de Configuración → Pagos (solo
+   *     transferencia/efectivo; Posnet no lo lleva).
+   */
+  const priceBreakdown = React.useCallback((price: number) => {
+    const taxTotal = taxes.reduce((s, t) => s + estimateTaxAmount(price, t), 0);
+    const discountOn = business?.deposit_transfer_discount_enabled === true;
+    const discPct = discountOn ? Number(business?.deposit_transfer_discount_percent ?? 0) : 0;
+    const cashPrice = discountOn && discPct > 0 ? Math.round(price * (1 - discPct / 100)) : price;
+    return { taxTotal, sinImpuestos: Math.round(price - taxTotal), cashPrice, discPct: discountOn ? discPct : 0 };
+  }, [taxes, business]);
 
   const fetchServices = React.useCallback(async (bizId: string) => {
     if (!bizId) return;
@@ -458,6 +487,34 @@ export function DashboardServices() {
     </div>
   );
 
+  /** Desglose de precios (vista lista): precio real, sin impuestos y en
+   *  efectivo (con el descuento de Configuración → Pagos si está activo). */
+  const PriceBreakdown = ({ service }: { service: ServiceItem }) => {
+    const b = priceBreakdown(service.price);
+    return (
+      <div className="text-right">
+        <p className="text-lg font-bold" style={{ color: 'var(--ed-ink)', fontFamily: 'var(--ed-font-display)' }}>
+          {formatPrice(service.price)}
+        </p>
+        {(b.taxTotal > 0 || b.discPct > 0) && (
+          <div className="text-[11px] mt-0.5 space-y-0.5">
+            {b.taxTotal > 0 && (
+              <p style={{ color: 'var(--ed-muted)' }}>
+                sin impuestos: <span className="font-semibold tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>{formatPrice(b.sinImpuestos)}</span>
+              </p>
+            )}
+            {b.discPct > 0 && (
+              <p style={{ color: 'var(--ed-muted)' }}>
+                en efectivo: <span className="font-semibold tabular-nums" style={{ color: 'var(--color-accent-ink, var(--color-accent-700))' }}>{formatPrice(b.cashPrice)}</span>
+                {' '}· −{b.discPct}%
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const ListRow = ({ service }: { service: ServiceItem }) => (
     <div
       className="ed-card"
@@ -497,7 +554,7 @@ export function DashboardServices() {
 
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <p className="text-lg font-bold" style={{ color: 'var(--ed-ink)', fontFamily: 'var(--ed-font-display)' }}>{formatPrice(service.price)}</p>
+              <PriceBreakdown service={service} />
               <div
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
                 style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
@@ -554,9 +611,7 @@ export function DashboardServices() {
           </div>
 
           <div className="flex items-center gap-4 flex-shrink-0">
-            <div className="text-right">
-              <p className="text-lg font-bold" style={{ color: 'var(--ed-ink)', fontFamily: 'var(--ed-font-display)' }}>{formatPrice(service.price)}</p>
-            </div>
+            <PriceBreakdown service={service} />
             <div
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
               style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
