@@ -32,10 +32,11 @@ const serviceIcon = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0 2-2h-2" /><rect x="9" y="5" width="6" height="3" rx="1" /></svg>
 );
 
-/** "120" → "2:00 hs", "90" → "1:30 hs", "45" → "0:45 hs". */
+/** "120" → "2:00 hs", "90" → "1:30 hs"; menos de 1 h → "0:30 min". */
 function durationToHours(min: number): string {
   const h = Math.floor(min / 60);
   const m = min % 60;
+  if (h === 0) return `0:${String(m).padStart(2, '0')} min`;
   return `${h}:${String(m).padStart(2, '0')} hs`;
 }
 
@@ -484,7 +485,7 @@ export function DashboardServices() {
               <DepositChip service={service} />
             </div>
           </div>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-col items-center gap-1">
             <div
               className="flex items-center gap-2 px-3 py-2 rounded-xl"
               style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)' }}
@@ -528,15 +529,6 @@ export function DashboardServices() {
             service={service}
             className="inline-flex items-center justify-center w-11 h-11 rounded-xl transition-transform active:scale-95"
           />
-        </div>
-        )}
-
-        {/* Switch abajo de Editar / borrar, con el estado escrito al lado */}
-        {canEdit && (
-        <div
-          className="flex items-center justify-end pt-3 mt-3"
-          style={{ borderTop: '1px solid var(--ed-hairline)' }}
-        >
           <LabeledToggle service={service} />
         </div>
         )}
@@ -613,10 +605,10 @@ export function DashboardServices() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-5">
+            <div className="flex items-center gap-5">
               <PriceBreakdown service={service} />
-              <div className="flex flex-col items-start gap-0.5">
+              <div className="flex flex-col items-center gap-0.5">
                 <div
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
                   style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
@@ -633,20 +625,16 @@ export function DashboardServices() {
               </div>
             </div>
 
-            <div className="flex flex-col items-end gap-2">
-              {canEdit && (
-              <div className="flex items-center gap-1">
-                <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
-                <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
-              </div>
-              )}
+            <div className="flex items-center gap-1.5">
+              {canEdit && <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />}
+              {canEdit && <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />}
               {canEdit && <LabeledToggle service={service} />}
             </div>
           </div>
         </div>
 
         {/* Desktop: single row */}
-        <div className="hidden sm:flex sm:items-center sm:gap-4">
+        <div className="hidden sm:flex sm:items-center sm:gap-6">
           <div className="flex items-center gap-3.5 flex-1 min-w-0">
             <div
               className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center"
@@ -676,9 +664,9 @@ export function DashboardServices() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4 flex-shrink-0">
+          <div className="flex items-center gap-6 flex-shrink-0">
             <PriceBreakdown service={service} />
-            <div className="flex flex-col items-end gap-0.5">
+            <div className="flex flex-col items-center gap-0.5">
               <div
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
                 style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
@@ -696,11 +684,9 @@ export function DashboardServices() {
           </div>
 
           {canEdit && (
-          <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-            <div className="flex items-center gap-1.5">
-              <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
-              <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
-            </div>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
+            <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
             <LabeledToggle service={service} />
           </div>
           )}
