@@ -32,6 +32,13 @@ const serviceIcon = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0 2-2h-2" /><rect x="9" y="5" width="6" height="3" rx="1" /></svg>
 );
 
+/** "120" → "2:00 hs", "90" → "1:30 hs", "45" → "0:45 hs". */
+function durationToHours(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${h}:${String(m).padStart(2, '0')} hs`;
+}
+
 export function DashboardServices() {
   const { businessSlug, role } = useAuth();
   // Los empleados (STAFF) pueden ver los servicios pero no modificarlos.
@@ -319,6 +326,19 @@ export function DashboardServices() {
     />
   );
 
+  /** Switch con su estado escrito a la izquierda ("Encendido" / "Apagado"). */
+  const LabeledToggle = ({ service }: { service: ServiceItem }) => (
+    <div className="flex items-center gap-2">
+      <span
+        className="text-xs font-semibold"
+        style={{ color: service.is_active ? 'var(--color-accent-ink, var(--color-accent-700))' : 'var(--ed-muted)' }}
+      >
+        {service.is_active ? 'Encendido' : 'Apagado'}
+      </span>
+      <Toggle service={service} />
+    </div>
+  );
+
   const EditButton = ({ service, className }: { service: ServiceItem; className?: string }) => (
     <button
       onClick={() => openEdit(service)}
@@ -425,7 +445,6 @@ export function DashboardServices() {
               )}
             </div>
           </div>
-          {canEdit && <Toggle service={service} />}
         </div>
 
         {service.description && (
@@ -465,15 +484,20 @@ export function DashboardServices() {
               <DepositChip service={service} />
             </div>
           </div>
-          <div
-            className="flex items-center gap-2 px-3 py-2 rounded-xl"
-            style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)' }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--ed-muted)' }}>
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 3" strokeLinecap="round" />
-            </svg>
-            <span className="text-sm font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>{service.durationMinutes} min</span>
+          <div className="flex flex-col items-end gap-1">
+            <div
+              className="flex items-center gap-2 px-3 py-2 rounded-xl"
+              style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)' }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--ed-muted)' }}>
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 3" strokeLinecap="round" />
+              </svg>
+              <span className="text-sm font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>{service.durationMinutes} min</span>
+            </div>
+            <span className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--ed-muted)' }}>
+              {durationToHours(service.durationMinutes)}
+            </span>
           </div>
         </div>
 
@@ -504,6 +528,16 @@ export function DashboardServices() {
             service={service}
             className="inline-flex items-center justify-center w-11 h-11 rounded-xl transition-transform active:scale-95"
           />
+        </div>
+        )}
+
+        {/* Switch abajo de Editar / borrar, con el estado escrito al lado */}
+        {canEdit && (
+        <div
+          className="flex items-center justify-end pt-3 mt-3"
+          style={{ borderTop: '1px solid var(--ed-hairline)' }}
+        >
+          <LabeledToggle service={service} />
         </div>
         )}
       </div>
@@ -582,27 +616,32 @@ export function DashboardServices() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <PriceBreakdown service={service} />
-              <div
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-                style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 3" strokeLinecap="round" />
-                </svg>
-                {service.durationMinutes} min
+              <div className="flex flex-col items-start gap-0.5">
+                <div
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                  style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 3" strokeLinecap="round" />
+                  </svg>
+                  {service.durationMinutes} min
+                </div>
+                <span className="text-[10px] font-semibold tabular-nums" style={{ color: 'var(--ed-muted)' }}>
+                  {durationToHours(service.durationMinutes)}
+                </span>
               </div>
             </div>
 
-            {canEdit && (
-            <div className="flex items-center gap-2">
-              <Toggle service={service} />
+            <div className="flex flex-col items-end gap-2">
+              {canEdit && (
               <div className="flex items-center gap-1">
                 <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
                 <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
               </div>
+              )}
+              {canEdit && <LabeledToggle service={service} />}
             </div>
-            )}
           </div>
         </div>
 
@@ -639,24 +678,30 @@ export function DashboardServices() {
 
           <div className="flex items-center gap-4 flex-shrink-0">
             <PriceBreakdown service={service} />
-            <div
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-              style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 7v5l3 3" strokeLinecap="round" />
-              </svg>
-              {service.durationMinutes} min
+            <div className="flex flex-col items-end gap-0.5">
+              <div
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 3" strokeLinecap="round" />
+                </svg>
+                {service.durationMinutes} min
+              </div>
+              <span className="text-[10px] font-semibold tabular-nums" style={{ color: 'var(--ed-muted)' }}>
+                {durationToHours(service.durationMinutes)}
+              </span>
             </div>
           </div>
 
-          {canEdit && <Toggle service={service} />}
-
           {canEdit && (
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
-            <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
+          <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+            <div className="flex items-center gap-1.5">
+              <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
+              <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
+            </div>
+            <LabeledToggle service={service} />
           </div>
           )}
         </div>
