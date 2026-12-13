@@ -876,17 +876,17 @@ export function DashboardServices() {
                   }}
                   role="note"
                 >
-                  La única comisión que se cobra es la de <strong>Mercado Pago</strong>, y MP la
-                  descuenta sola de lo que recibís: no se la sumás al cliente. El resto de la
-                  calculadora es para que proyectes impuestos y comisiones dentro del precio del
-                  servicio y lleves tus cuentas al día si estás tributando.
+                  La única comisión que se cobra es la de <strong>Mercado Pago</strong> cuando el
+                  cliente paga a través de Mercado Pago. El resto de la calculadora es para que
+                  proyectes impuestos y comisiones dentro del precio del servicio y lleves tus
+                  cuentas al día si estás tributando.
                   <button
                     type="button"
                     onClick={() => { setPriceCalcFromForm(true); setShowPriceCalc(true); }}
                     className="ml-1 font-semibold underline"
                     style={{ color: 'var(--ed-danger, #e11d48)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 'inherit' }}
                   >
-                    Abrir calculadora
+                    Abrir calculadora de impuestos
                   </button>
                 </div>
 
@@ -1052,6 +1052,7 @@ export function DashboardServices() {
           open={showPriceCalc}
           onClose={() => { setShowPriceCalc(false); setPriceCalcFromForm(false); }}
           initialPrice={priceCalcFromForm ? formPrice : undefined}
+          businessId={businessId ?? undefined}
           onUsePrice={
             priceCalcFromForm
               ? (price) => {

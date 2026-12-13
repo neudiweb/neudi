@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
+import { getBusinessTaxes, saveBusinessTax, type BusinessTax } from '@/services/economyService';
 
 /**
  * Calculadora de precios (modelo v6 "precio real", plan-pagos.md v6).
@@ -36,6 +37,9 @@ interface PriceCalculatorProps {
   onUsePrice?: (price: number) => void;
   /** Precio inicial para el modo "Precio del servicio" (ej. el del formulario). */
   initialPrice?: number;
+  /** Si se pasa, carga los impuestos de Configuración → Mis impuestos y
+   *  permite guardarlos (globales o solo para este servicio). */
+  businessId?: string;
 }
 
 type Mode = 'gross' | 'net';
@@ -54,7 +58,7 @@ function parseNum(raw: string): number | null {
 
 const fmtMoney = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
 
-export function PriceCalculator({ open, onClose, onUsePrice, initialPrice }: PriceCalculatorProps) {
+export function PriceCalculator({ open, onClose, onUsePrice, initialPrice, businessId }: PriceCalculatorProps) {
   const [mode, setMode] = React.useState<Mode>('gross');
   const [grossPrice, setGrossPrice] = React.useState('');
   const [netAmount, setNetAmount] = React.useState('');
@@ -62,10 +66,18 @@ export function PriceCalculator({ open, onClose, onUsePrice, initialPrice }: Pri
   const [mpFeePct, setMpFeePct] = React.useState('0');
   const [extras, setExtras] = React.useState<ExtraRow[]>([]);
   const nextId = React.useRef(1);
+  // Impuestos cargados en Configuración → Mis impuestos (para precargar y
+  // guardar desde acá).
+  const [configTaxes, setConfigTaxes] = React.useState<BusinessTax[]>([]);
+  const [saveToConfig, setSaveToConfig] = React.useState(true);
+  const [savingTaxes, setSavingTaxes] = React.useState(false);
+  const [saveMsg, setSaveMsg] = React.useState<string | null>(null);
 
   useModalBackGesture(open, onClose);
 
-  // Al abrir, resetea a valores por defecto (IVA 21% incluido, comisión 0%).
+  // Al abrir, resetea a valores por defecto (IVA 21% incluido, comisión 0%)
+  // y carga los impuestos de Configuración (el de tipo "IVA incluido" va al
+  // campo IVA; los demás quedan como filas de impuestos).
   React.useEffect(() => {
     if (!open) return;
     setMode('gross');
@@ -74,7 +86,24 @@ export function PriceCalculator({ open, onClose, onUsePrice, initialPrice }: Pri
     setIvaPct('21');
     setMpFeePct('0');
     setExtras([]);
-  }, [open, initialPrice]);
+    setSaveMsg(null);
+    setConfigTaxes([]);
+    if (!businessId) return;
+    let cancelled = false;
+    (async () => {
+      const { taxes } = await getBusinessTaxes(businessId);
+      if (cancelled) return;
+      setConfigTaxes(taxes);
+      const ivaTax = taxes.find((t) => t.calc_kind === 'iva_incluido');
+      if (ivaTax) setIvaPct(String(ivaTax.pct));
+      setExtras(
+        taxes
+          .filter((t) => t.calc_kind !== 'iva_incluido')
+          .map((t) => ({ id: nextId.current++, name: t.name, pct: String(t.pct) })),
+      );
+    })();
+    return () => { cancelled = true; };
+  }, [open, initialPrice, businessId]);
 
   if (!open) return null;
 
@@ -124,6 +153,54 @@ export function PriceCalculator({ open, onClose, onUsePrice, initialPrice }: Pri
     setExtras((rows) => rows.filter((r) => r.id !== id));
   };
 
+  /**
+   * Guarda los impuestos de la calculadora en Configuración → Mis impuestos
+   * (solo si saveToConfig está activo). El campo IVA se guarda como
+   * "iva_incluido"; cada fila extra como "adicional". Si un impuesto ya
+    * existe con el mismo nombre se actualiza (la BD es unique por nombre).
+   */
+  const handleSaveTaxes = async () => {
+    if (!businessId || savingTaxes) return;
+    setSavingTaxes(true);
+    setSaveMsg(null);
+    const items: Array<{ name: string; pct: number; calc_kind: string }> = [];
+    const iva = parseNum(ivaPct) ?? 0;
+    if (iva > 0) items.push({ name: 'IVA', pct: iva, calc_kind: 'iva_incluido' });
+    for (const row of extras) {
+      const pct = parseNum(row.pct) ?? 0;
+      const name = row.name.trim();
+      if (!name || pct === 0) continue;
+      items.push({ name, pct, calc_kind: 'adicional' });
+    }
+    let failed = false;
+    let firstError: string | null = null;
+    for (const item of items) {
+      // Si ya existe un impuesto con ese nombre, lo actualizamos en vez de
+      // insertar (nombre unique en la BD).
+      const existing = configTaxes.find((t) => t.name.toLowerCase() === item.name.toLowerCase());
+      const { success, error } = await saveBusinessTax(businessId, {
+        id: existing?.id,
+        name: item.name,
+        pct: item.pct,
+        calc_kind: item.calc_kind,
+      });
+      if (!success) {
+        failed = true;
+        firstError = error ?? 'No se pudo guardar.';
+        break;
+      }
+    }
+    setSavingTaxes(false);
+    if (failed) {
+      setSaveMsg(firstError);
+      return;
+    }
+    // Refresca la lista local para que una segunda edición no duplique.
+    const { taxes } = await getBusinessTaxes(businessId);
+    setConfigTaxes(taxes);
+    setSaveMsg(items.length > 0 ? 'Impuestos guardados en Configuración ✓' : 'Nada para guardar (revisá los porcentajes).');
+  };
+
   const segBtn = (active: boolean): React.CSSProperties => ({
     flex: 1,
     padding: '8px 10px',
@@ -162,7 +239,7 @@ export function PriceCalculator({ open, onClose, onUsePrice, initialPrice }: Pri
             </div>
             <div>
               <h3 className="text-base font-semibold ed-display" style={{ color: 'var(--ed-ink)' }}>
-                Calculadora de precios
+                Calculadora de impuestos
               </h3>
               <p className="text-[11px]" style={{ color: 'var(--ed-muted)' }}>
                 Incluí impuestos y comisiones en el precio del servicio
@@ -420,6 +497,53 @@ export function PriceCalculator({ open, onClose, onUsePrice, initialPrice }: Pri
                 ? 'Ingresá el precio que vas a cobrar para ver el desglose.'
                 : 'Ingresá el monto neto que querés recibir para calcular el precio.'}
             </p>
+          )}
+
+          {/* Guardar impuestos en Configuración → Mis impuestos (opcional) */}
+          {businessId && (
+            <div
+              className="rounded-2xl p-4"
+              style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)' }}
+            >
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveToConfig}
+                  onChange={(e) => setSaveToConfig(e.target.checked)}
+                  className="mt-0.5"
+                  aria-label="Guardar impuestos en Mis impuestos"
+                />
+                <span>
+                  <span className="block text-sm font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>
+                    Guardar impuestos en Mis impuestos
+                  </span>
+                  <span className="block text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--ed-muted)' }}>
+                    Guarda el IVA y los impuestos de esta calculadora en Configuración → Mis impuestos
+                    (se usan después en Economía). Desmarcalo si esto es solo para este servicio.
+                  </span>
+                </span>
+              </label>
+              {saveToConfig && (
+                <button
+                  type="button"
+                  onClick={handleSaveTaxes}
+                  disabled={savingTaxes}
+                  className="ed-btn w-full mt-3"
+                  style={{ fontSize: 12 }}
+                >
+                  {savingTaxes ? 'Guardando…' : 'Guardar impuestos'}
+                </button>
+              )}
+              {saveMsg && (
+                <p
+                  className="text-[11px] mt-2 font-semibold"
+                  style={{ color: saveMsg.includes('✓') ? 'var(--color-accent-ink, #15803d)' : 'var(--ed-danger, #e11d48)' }}
+                  role="status"
+                >
+                  {saveMsg}
+                </p>
+              )}
+            </div>
           )}
 
           {/* Acciones */}

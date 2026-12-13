@@ -912,6 +912,8 @@ export function DashboardEconomy() {
   const [reportError, setReportError] = React.useState<string | null>(null);
   // Período elegido para el detalle día a día + descargas.
   const [period, setPeriod] = React.useState<PeriodKey>('month');
+  // Sección visible de Economía: Contabilidad / Estadísticas / Cierre de caja.
+  const [ecoTab, setEcoTab] = React.useState<'contabilidad' | 'estadisticas' | 'cierre'>('contabilidad');
 
   // Cierre de caja: día seleccionado (hoy por defecto en la timezone local).
   const [cashDay, setCashDay] = React.useState(() => getTodayInTimezone());
@@ -1060,7 +1062,41 @@ export function DashboardEconomy() {
           </p>
         </div>
 
-        {/* ============ SECCIÓN 1: CONTABILIDAD ============ */}
+        {/* Switch de secciones: Contabilidad / Estadísticas / Cierre de caja */}
+        <div
+          className="flex items-center gap-1 rounded-2xl p-1 mb-6 w-full sm:w-fit"
+          style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)' }}
+          role="tablist"
+          aria-label="Sección de Economía"
+        >
+          {(
+            [
+              ['contabilidad', 'Contabilidad'],
+              ['estadisticas', 'Estadísticas'],
+              ['cierre', 'Cierre de caja'],
+            ] as Array<['contabilidad' | 'estadisticas' | 'cierre', string]>
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={ecoTab === key}
+              onClick={() => setEcoTab(key)}
+              className="flex-1 sm:flex-none rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all"
+              style={{
+                background: ecoTab === key ? 'var(--ed-surface)' : 'transparent',
+                color: ecoTab === key ? 'var(--color-accent-fill)' : 'var(--ed-muted)',
+                border: ecoTab === key ? '1px solid var(--ed-hairline)' : '1px solid transparent',
+                boxShadow: ecoTab === key ? 'var(--ed-shadow-sm, 0 1px 2px rgba(0,0,0,0.06))' : 'none',
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* ============ SECCIÓN: CONTABILIDAD ============ */}
+        {ecoTab === 'contabilidad' && (
         <div className="mb-8">
           <div className="flex items-center gap-2 mb-3">
             <p className="ed-section-label">Contabilidad</p>
@@ -1281,25 +1317,30 @@ export function DashboardEconomy() {
                 )}
               </div>
 
-              {/* Cierre de caja del día */}
-              <div className="mt-4">
-                <CashCloseSection
-                  day={cashDay}
-                  onDayChange={setCashDay}
-                  timezone={bizTimezone}
-                  cashClose={cashClose}
-                  loading={cashLoading}
-                  error={cashError}
-                  onHelp={() => setHelpKey('cierreCaja')}
-                  onGoToAppointment={(id) => navigate(`/dashboard/agenda?appointment=${id}`)}
-                  onRefunded={() => setCashReloadKey((k) => k + 1)}
-                />
-              </div>
             </>
           )}
         </div>
+        )}
 
-        {/* ============ SECCIÓN 2: ESTADÍSTICAS ============ */}
+        {/* ============ SECCIÓN: CIERRE DE CAJA ============ */}
+        {ecoTab === 'cierre' && (
+          <div className="mb-8">
+            <CashCloseSection
+              day={cashDay}
+              onDayChange={setCashDay}
+              timezone={bizTimezone}
+              cashClose={cashClose}
+              loading={cashLoading}
+              error={cashError}
+              onHelp={() => setHelpKey('cierreCaja')}
+              onGoToAppointment={(id) => navigate(`/dashboard/agenda?appointment=${id}`)}
+              onRefunded={() => setCashReloadKey((k) => k + 1)}
+            />
+          </div>
+        )}
+
+        {/* ============ SECCIÓN: ESTADÍSTICAS ============ */}
+        {ecoTab === 'estadisticas' && (
         <div>
           <p className="ed-section-label mb-3">Estadísticas</p>
 
@@ -1496,6 +1537,7 @@ export function DashboardEconomy() {
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Modal de ayuda */}
