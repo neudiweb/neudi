@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { supabase, type Customer, type Appointment } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAccess } from '@/hooks/useAccess';
+import { NoAccess } from '@/components/common/NoAccess';
 import { useBusiness } from '@/hooks/useBusiness';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
@@ -47,8 +49,9 @@ function getVisitBadge(completedVisits: number) {
 
 export function DashboardClients() {
   const { businessSlug, role } = useAuth();
-  // Los empleados (STAFF) solo pueden buscar clientes, no borrarlos.
-  const canDelete = role === 'OWNER' || role === 'ADMIN';
+  const access = useAccess();
+  // Solo lectura: pueden buscar clientes, no borrarlos.
+  const canDelete = access.canEdit('clients');
   const { businessId } = useBusiness(businessSlug);
   const [clients, setClients] = React.useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -245,6 +248,10 @@ export function DashboardClients() {
   }, [filtered]);
 
   const totalVisits = clients.reduce((sum, c) => sum + c.totalVisits, 0);
+
+  if (!access.canSee('clients')) {
+    return <NoAccess sectionLabel="de Clientes" currentTab="clients" />;
+  }
 
   return (
     <DashboardLayout currentTab="clients">

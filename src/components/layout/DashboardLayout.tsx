@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { canSeeSection } from '@/lib/permissions';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { BusinessSwitcher } from '@/components/dashboard/BusinessSwitcher';
 import { guardedNavigate } from '@/lib/navGuard';
@@ -93,7 +94,7 @@ const settingsTab = {
 };
 
 export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLayoutProps) {
-  const { user, logout, role } = useAuth();
+  const { user, logout, role, sectionAccess } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
@@ -170,10 +171,9 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
   const currentBusiness = user?.businesses?.find((b) => b.businessId === user.businessId);
   const brandLetter = (currentBusiness?.name ?? '').trim().charAt(0).toUpperCase() || 'N';
 
-  // Economía solo se muestra a OWNER y ADMIN (la página también valida el rol).
-  const visibleTabs = tabs.filter(
-    (tab) => tab.id !== 'economy' || role === 'OWNER' || role === 'ADMIN'
-  );
+  // El menú respeta los permisos por sección (042): una sección en
+  // "hidden" no aparece; el OWNER siempre ve todo.
+  const visibleTabs = tabs.filter((tab) => canSeeSection(sectionAccess, role, tab.id));
   // Equipo y Economía quedan al final de la lista (arriba de Configuración),
   // separados del menú principal por una línea fina.
   const MAIN_TAB_IDS = ['agenda', 'services', 'clients', 'hours'];

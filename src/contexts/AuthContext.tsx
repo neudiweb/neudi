@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { supabase, type Profile, type BusinessMember } from '@/lib/supabase';
+import type { SectionAccess } from '@/lib/permissions';
 import { generateSlug } from '@/utils/validation';
 
 export interface UserBusiness {
@@ -11,6 +12,10 @@ export interface UserBusiness {
   productCode: string;
   productName: string | null;
   role: 'OWNER' | 'ADMIN' | 'STAFF';
+  /** Título/cargo del miembro (solo display; migración 042). */
+  memberTitle: string | null;
+  /** Niveles de acceso por sección (migración 042); null/{} = todo full. */
+  sectionAccess: SectionAccess | null;
   /** Acceso al producto del negocio (fuente de verdad: business_product_access). */
   hasAccess: boolean;
   accessStatus: 'trial' | 'active' | 'grace' | 'expired' | 'cancelled' | null;
@@ -44,6 +49,10 @@ interface AuthContextValue extends AuthState {
   businesses: UserBusiness[];
   /** Rol del usuario en el negocio activo. */
   role?: 'OWNER' | 'ADMIN' | 'STAFF';
+  /** Niveles de acceso por sección del miembro en el negocio activo (042). */
+  sectionAccess: SectionAccess | null;
+  /** Título/cargo del miembro en el negocio activo (solo display). */
+  memberTitle: string | null;
   /** Recarga el estado de sesión desde la BD (p. ej. tras recibir una invitación). */
   reloadAuth: () => Promise<AuthState>;
   login: (email: string, password: string) => Promise<{ error?: string }>;
@@ -63,7 +72,7 @@ interface AuthContextValue extends AuthState {
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
 
-/** Shape devuelto por la RPC get_user_businesses (v3: + campos de acceso). */
+/** Shape devuelto por la RPC get_user_businesses (v4: + permisos por sección). */
 interface RawUserBusiness {
   business_id: string;
   name: string;
@@ -78,6 +87,8 @@ interface RawUserBusiness {
   valid_until?: string | null;
   access_status?: string | null;
   price_ars?: number | string | null;
+  member_title?: string | null;
+  section_access?: Record<string, 'full' | 'read' | 'hidden'> | null;
 }
 
 function mapRawBusiness(b: RawUserBusiness): UserBusiness {
@@ -89,6 +100,8 @@ function mapRawBusiness(b: RawUserBusiness): UserBusiness {
     productCode: b.product_code ?? 'agenda',
     productName: b.product_name ?? null,
     role: b.role,
+    memberTitle: b.member_title ?? null,
+    sectionAccess: b.section_access ?? null,
     // Sin columna has_access (RPC vieja) caemos al plan histórico.
     hasAccess: b.has_access ?? b.plan === 'PRO',
     accessStatus: (b.access_status as UserBusiness['accessStatus']) ?? null,
@@ -465,6 +478,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     businessId: state.user?.businessId ?? '',
     businesses: state.user?.businesses ?? [],
     role: currentBusiness?.role,
+    sectionAccess: currentBusiness?.sectionAccess ?? null,
+    memberTitle: currentBusiness?.memberTitle ?? null,
     reloadAuth,
     login,
     loginWithGoogle,

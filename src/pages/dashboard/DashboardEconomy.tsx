@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAccess } from '@/hooks/useAccess';
 import { useBusiness } from '@/hooks/useBusiness';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
@@ -895,7 +896,8 @@ const ICON_DL = (
 
 export function DashboardEconomy() {
   const { businessId, role, businessSlug } = useAuth();
-  const canAccess = role === 'OWNER' || role === 'ADMIN';
+  const access = useAccess();
+  const canAccess = access.canSee('economy');
   const navigate = useNavigate();
   const { business, timezone: bizTimezone } = useBusiness(businessSlug);
   const businessName = business?.name ?? 'mi negocio';

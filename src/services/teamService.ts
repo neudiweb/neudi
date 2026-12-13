@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase';
+import type { SectionAccess } from '@/lib/permissions';
+import { mirrorRole } from '@/lib/permissions';
 
 export type BusinessRole = 'OWNER' | 'ADMIN' | 'STAFF';
 
@@ -7,6 +9,9 @@ export interface TeamMember {
   full_name: string;
   email: string;
   role: BusinessRole;
+  member_title: string | null;
+  member_phone: string | null;
+  section_access: SectionAccess | null;
   created_at: string;
 }
 
@@ -41,9 +46,54 @@ function mapRpcError(message: string | undefined): string {
       return 'No se puede quitar el acceso al único propietario.';
     case 'NOT_MEMBER':
       return 'Esa persona ya no es miembro.';
+    case 'INVALID_SECTION':
+      return 'Hay una sección con un nivel de acceso inválido.';
+    case 'CANNOT_MODIFY_OWNER':
+      return 'No se puede modificar al propietario.';
     default:
       return 'No se pudo completar la operación. Intentá de nuevo.';
   }
+}
+
+/** Lista de equipo enriquecida (título, teléfono y permisos). Solo OWNER. */
+export async function getTeamMembersV2(
+  businessId: string
+): Promise<{ members: TeamMember[]; error?: string }> {
+  const { data, error } = await (supabase as any).rpc('get_team_members_v2', {
+    p_business_id: businessId,
+  });
+  if (error) return { members: [], error: mapRpcError(error.message) };
+  return { members: (data as TeamMember[]) ?? [] };
+}
+
+/**
+ * Crea o actualiza un miembro (solo OWNER): nombre/título/teléfono/
+ * permisos por sección. El rol espejo (ADMIN/STAFF) se calcula de los
+ * permisos: full en alguna sección → ADMIN, todo read/hidden → STAFF.
+ */
+export async function upsertTeamMember(
+  businessId: string,
+  opts: {
+    email?: string;
+    userId?: string;
+    fullName?: string;
+    memberTitle?: string;
+    memberPhone?: string;
+    sectionAccess: SectionAccess;
+  }
+): Promise<{ error?: string }> {
+  const { error } = await (supabase as any).rpc('upsert_team_member', {
+    p_business_id: businessId,
+    p_email: opts.email?.trim() ?? '',
+    p_user_id: opts.userId ?? null,
+    p_full_name: opts.fullName?.trim() ?? '',
+    p_member_title: opts.memberTitle?.trim() ?? '',
+    p_member_phone: opts.memberPhone?.trim() ?? '',
+    p_section_access: opts.sectionAccess ?? {},
+    p_role: mirrorRole(opts.sectionAccess),
+  });
+  if (error) return { error: mapRpcError(error.message) };
+  return {};
 }
 
 export async function getTeamMembers(

@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAccess } from '@/hooks/useAccess';
+import { NoAccess } from '@/components/common/NoAccess';
 import { useBusiness } from '@/hooks/useBusiness';
 import { supabase } from '@/lib/supabase';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -60,6 +62,7 @@ function getStoredVariant(): Variant {
 
 export function AgendaPage() {
   const { businessSlug } = useAuth();
+  const access = useAccess();
   const { business, businessId, timezone: bizTimezone } = useBusiness(businessSlug);
 
   const [variant, setVariantState] = React.useState<Variant>(() => {
@@ -341,6 +344,10 @@ export function AgendaPage() {
     onClearFilters,
     weekDays,
   };
+
+  if (!access.canSee('agenda')) {
+    return <NoAccess sectionLabel="de la Agenda" currentTab="agenda" />;
+  }
 
   return (
     <DashboardLayout currentTab="agenda">

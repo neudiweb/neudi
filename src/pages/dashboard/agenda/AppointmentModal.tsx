@@ -5,6 +5,7 @@ import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { formatDate } from '@/utils/dateTime';
 import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAccess } from '@/hooks/useAccess';
 import { supabase } from '@/lib/supabase';
 import { createDepositPaymentLink, recordManualPayment, updateAppointmentServices, type ServiceOverlapConflict } from '@/services/appointmentService';
 import { buildGoogleCalendarUrl } from '@/utils/googleCalendar';
@@ -101,6 +102,7 @@ export function AppointmentModal({
   useModalBackGesture(true, onClose);
 
   const { role } = useAuth();
+  const access = useAccess();
   const [confirmingTransfer, setConfirmingTransfer] = React.useState(false);
   const [transferError, setTransferError] = React.useState<string | null>(null);
   // Check del descuento de configuración (Configuración → Pagos): solo se
@@ -650,7 +652,7 @@ export function AppointmentModal({
   // El dueño puede registrar pagos manuales en cualquier turno con saldo,
   // incluso completados (se paga después de la presta).
   const canManualPayment =
-    (role === 'OWNER' || role === 'ADMIN') &&
+    access.canEdit('agenda') &&
     ['pending', 'requires_deposit', 'deposit_expired', 'confirmed', 'completed'].includes(appointment.status) &&
     appointment.totalPrice > 0 &&
     payHistoryLoaded &&

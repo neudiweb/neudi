@@ -2,6 +2,8 @@ import * as React from 'react';
 import { supabase, type BusinessHour } from '@/lib/supabase';
 import { DropdownSelect } from '@/components/common/DropdownSelect';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAccess } from '@/hooks/useAccess';
+import { NoAccess } from '@/components/common/NoAccess';
 import { useBusiness } from '@/hooks/useBusiness';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
@@ -77,8 +79,9 @@ const DEFAULT_RANGE: TimeRangeState = {
 
 export function DashboardHours() {
   const { businessSlug, role } = useAuth();
-  // Los empleados (STAFF) pueden ver los horarios pero no modificarlos.
-  const canEdit = role === 'OWNER' || role === 'ADMIN';
+  const access = useAccess();
+  // Solo lectura: ven los horarios pero no los modifican.
+  const canEdit = access.canEdit('hours');
   const { businessId } = useBusiness(businessSlug);
   const [dayHours, setDayHours] = React.useState<Map<number, DayHoursState>>(new Map());
   const dayHoursRef = React.useRef<Map<number, DayHoursState>>(new Map());
@@ -407,6 +410,10 @@ export function DashboardHours() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  if (!access.canSee('hours')) {
+    return <NoAccess sectionLabel="de Horarios" currentTab="hours" />;
   }
 
   return (

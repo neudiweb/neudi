@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { supabase, type Service } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAccess } from '@/hooks/useAccess';
+import { NoAccess } from '@/components/common/NoAccess';
 import { useBusiness } from '@/hooks/useBusiness';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
@@ -42,8 +44,9 @@ function durationToHours(min: number): string {
 
 export function DashboardServices() {
   const { businessSlug, role } = useAuth();
-  // Los empleados (STAFF) pueden ver los servicios pero no modificarlos.
-  const canEdit = role === 'OWNER' || role === 'ADMIN';
+  const access = useAccess();
+  // Solo lectura: ven los servicios pero no los modifican.
+  const canEdit = access.canEdit('services');
   const { business, businessId } = useBusiness(businessSlug);
   const [services, setServices] = React.useState<ServiceItem[]>([]);
   const [showForm, setShowForm] = React.useState(false);
@@ -690,6 +693,10 @@ export function DashboardServices() {
       </div>
     </div>
   );
+
+  if (!access.canSee('services')) {
+    return <NoAccess sectionLabel="de Servicios" currentTab="services" />;
+  }
 
   return (
     <DashboardLayout currentTab="services">

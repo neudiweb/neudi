@@ -6,15 +6,23 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
+import { HelpButton, HelpModal, HelpItem } from '@/components/common/HelpHint';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
+import { useAccess } from '@/hooks/useAccess';
+import { NoAccess } from '@/components/common/NoAccess';
+import {
+  MANAGEABLE_SECTIONS,
+  RESTRICTED_SECTIONS,
+  accessSummary,
+  type SectionAccess,
+  type SectionLevel,
+} from '@/lib/permissions';
 import {
   type TeamMember,
-  type BusinessRole,
   roleLabel,
   getTeamMembers,
-  addTeamMemberByEmail,
-  updateTeamMemberRole,
+  getTeamMembersV2,
+  upsertTeamMember,
   removeTeamMember,
 } from '@/services/teamService';
 
@@ -32,74 +40,276 @@ function getAvatarGradient(name: string): string {
   return avatarGradients[idx];
 }
 
-function RoleBadge({ role }: { role: BusinessRole }) {
-  const styles: Record<BusinessRole, React.CSSProperties> = {
-    OWNER: { background: 'var(--ed-accent-tint)', color: 'var(--color-accent-ink)' },
-    ADMIN: { background: 'rgba(59,130,246,0.12)', color: 'rgb(37,99,235)' },
-    STAFF: { background: 'var(--ed-surface-hover)', color: 'var(--ed-muted)' },
+/** Default sensato: agenda completa, secciones principales en lectura,
+ *  Economía oculta. Equipo y Configuración en lectura (nunca total). */
+function defaultAccess(): SectionAccess {
+  return {
+    agenda: 'full',
+    services: 'read',
+    clients: 'read',
+    hours: 'read',
+    economy: 'hidden',
+    team: 'read',
+    settings: 'read',
   };
+}
+
+const LEVEL_OPTIONS: { value: SectionLevel; label: string }[] = [
+  { value: 'full', label: 'Acceso total' },
+  { value: 'read', label: 'Solo lectura' },
+  { value: 'hidden', label: 'Oculto / sin acceso' },
+];
+
+const LEVEL_DOT: Record<SectionLevel, string> = {
+  full: '#16a34a',
+  read: '#d97706',
+  hidden: 'var(--ed-muted)',
+};
+
+function LevelSelect({
+  value,
+  onChange,
+  allowFull,
+  ariaLabel,
+}: {
+  value: SectionLevel;
+  onChange: (v: SectionLevel) => void;
+  allowFull: boolean;
+  ariaLabel: string;
+}) {
+  const options = allowFull ? LEVEL_OPTIONS : LEVEL_OPTIONS.filter((o) => o.value !== 'full');
   return (
-    <span
-      className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide"
-      style={styles[role]}
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as SectionLevel)}
+      aria-label={ariaLabel}
+      className="w-full text-xs font-medium rounded-lg px-2.5 py-2 cursor-pointer"
+      style={{
+        background: 'var(--ed-surface)',
+        border: '1px solid var(--ed-hairline)',
+        color: 'var(--ed-ink-soft)',
+      }}
     >
-      {roleLabel(role)}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>{o.label}</option>
+      ))}
+    </select>
+  );
+}
+
+function AccessSummaryChips({ access }: { access: SectionAccess | null }) {
+  const s = accessSummary(access);
+  return (
+    <span className="inline-flex items-center gap-2 text-[11px] font-medium">
+      <span style={{ color: '#16a34a' }}>{s.full} total</span>
+      <span style={{ color: 'var(--ed-hairline)' }}>·</span>
+      <span style={{ color: '#d97706' }}>{s.read} lectura</span>
+      <span style={{ color: 'var(--ed-hairline)' }}>·</span>
+      <span style={{ color: 'var(--ed-muted)' }}>{s.hidden} oculto</span>
     </span>
   );
 }
 
 /**
- * Controles de gestión de miembro (cambio de rol + quitar), solo para el
- * OWNER. Se renderiza dos veces: a la derecha de la fila desde `sm`, y en
- * una fila propia abajo en móvil, para no apretar nada a 360px.
+ * Formulario de alta/edición de miembro: email, nombre y teléfono
+ * opcionales, título de rol libre (con sugerencias de los ya cargados)
+ * y la tabla de secciones con el nivel de acceso por fila.
  */
-function MemberActions({
+function MemberForm({
   member,
-  onRoleChange,
-  onRemove,
-  className,
+  existingTitles,
+  onSubmit,
+  onCancel,
+  submitting,
+  error,
 }: {
-  member: TeamMember;
-  onRoleChange: (member: TeamMember, newRole: 'ADMIN' | 'STAFF') => void;
-  onRemove: (member: TeamMember) => void;
-  className?: string;
+  member: TeamMember | null;
+  existingTitles: string[];
+  onSubmit: (data: {
+    email: string;
+    fullName: string;
+    memberTitle: string;
+    memberPhone: string;
+    sectionAccess: SectionAccess;
+  }) => void;
+  onCancel: () => void;
+  submitting: boolean;
+  error: string;
 }) {
+  const isEdit = member !== null;
+  const [email, setEmail] = React.useState(member?.email ?? '');
+  const [fullName, setFullName] = React.useState(member?.full_name ?? '');
+  const [memberTitle, setMemberTitle] = React.useState(member?.member_title ?? '');
+  const [memberPhone, setMemberPhone] = React.useState(member?.member_phone ?? '');
+  const [levels, setLevels] = React.useState<SectionAccess>(() => {
+    if (member?.section_access && Object.keys(member.section_access).length > 0) {
+      return { ...defaultAccess(), ...member.section_access };
+    }
+    return defaultAccess();
+  });
+
+  useModalBackGesture(true, onCancel);
+
+  const setLevel = (section: string, v: SectionLevel) =>
+    setLevels((prev) => ({ ...prev, [section]: v }));
+
   return (
-    <div className={className}>
-      <select
-        value={member.role === 'OWNER' ? 'ADMIN' : member.role}
-        onChange={(e) => onRoleChange(member, e.target.value as 'ADMIN' | 'STAFF')}
-        className="flex-1 sm:flex-none min-w-0 text-xs font-medium rounded-xl px-2.5 py-2 cursor-pointer transition-colors"
-        style={{
-          background: 'var(--ed-surface-hover)',
-          border: '1px solid var(--ed-hairline)',
-          color: 'var(--ed-ink-soft)',
-        }}
-        aria-label={`Cambiar rol de ${member.full_name}`}
-      >
-        <option value="ADMIN">Administrador</option>
-        <option value="STAFF">Empleado</option>
-      </select>
-      <button
-        type="button"
-        onClick={() => onRemove(member)}
-        className="flex items-center justify-center w-9 h-9 rounded-xl transition-colors shrink-0"
-        style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-muted)' }}
-        aria-label={`Quitar a ${member.full_name} del negocio`}
-        title="Quitar del negocio"
-        onMouseEnter={(e) => { e.currentTarget.style.color = '#BE123C'; e.currentTarget.style.background = 'rgba(244,63,94,0.10)'; e.currentTarget.style.borderColor = 'rgba(244,63,94,0.32)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ed-muted)'; e.currentTarget.style.background = 'var(--ed-surface-hover)'; e.currentTarget.style.borderColor = 'var(--ed-hairline)'; }}
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" />
-        </svg>
-      </button>
-    </div>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit({
+          email: email.trim(),
+          fullName: fullName.trim(),
+          memberTitle: memberTitle.trim(),
+          memberPhone: memberPhone.trim(),
+          sectionAccess: levels,
+        });
+      }}
+      className="space-y-4"
+    >
+      {!isEdit && (
+        <Input
+          id="memberEmail"
+          type="email"
+          label="Email de la persona"
+          placeholder="persona@email.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          required
+        />
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Input
+          id="memberFullName"
+          type="text"
+          label="Nombre y apellido (opcional)"
+          placeholder="Ej: Jorge Eneuendorf"
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+        />
+        <Input
+          id="memberPhone"
+          type="tel"
+          label="Teléfono (opcional)"
+          placeholder="Ej: 11 2345 6789"
+          value={memberPhone}
+          onChange={(e) => setMemberPhone(e.target.value)}
+        />
+      </div>
+
+      <div>
+        <label htmlFor="memberTitle" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--ed-ink)' }}>
+          Nombre del rol <span className="font-normal" style={{ color: 'var(--ed-muted)' }}>(opcional)</span>
+        </label>
+        <input
+          id="memberTitle"
+          type="text"
+          list="existing-roles"
+          value={memberTitle}
+          onChange={(e) => setMemberTitle(e.target.value)}
+          placeholder="Ej: Recepción, Manicurista…"
+          className="w-full rounded-lg px-3 py-2.5 text-sm"
+          style={{
+            background: 'var(--ed-surface)',
+            border: '1px solid var(--ed-hairline)',
+            color: 'var(--ed-ink)',
+          }}
+        />
+        <datalist id="existing-roles">
+          {existingTitles.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        <p className="text-[11px] mt-1" style={{ color: 'var(--ed-muted)' }}>
+          Es solo un título para reconocer a la persona. Elegí uno ya cargado o escribi uno nuevo.
+        </p>
+      </div>
+
+      <div>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ed-ink)' }}>Acceso por sección</p>
+        <div
+          className="rounded-2xl border overflow-hidden"
+          style={{ borderColor: 'var(--ed-hairline)' }}
+        >
+          {MANAGEABLE_SECTIONS.map((section, idx) => (
+            <div
+              key={section.id}
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+              style={{
+                borderTop: idx === 0 ? 'none' : '1px solid var(--ed-hairline)',
+                background: 'var(--ed-surface)',
+              }}
+            >
+              <span className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--ed-ink)' }}>
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_DOT[levels[section.id] ?? 'full'] }} />
+                {section.label}
+              </span>
+              <div className="w-44 shrink-0">
+                <LevelSelect
+                  value={levels[section.id] ?? 'full'}
+                  onChange={(v) => setLevel(section.id, v)}
+                  allowFull
+                  ariaLabel={`Acceso a ${section.label}`}
+                />
+              </div>
+            </div>
+          ))}
+          {RESTRICTED_SECTIONS.map((section) => (
+            <div
+              key={section.id}
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+              style={{ borderTop: '1px solid var(--ed-hairline)', background: 'var(--ed-surface-hover)' }}
+            >
+              <span className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--ed-ink)' }}>
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_DOT[levels[section.id] ?? 'read'] }} />
+                {section.label}
+              </span>
+              <div className="w-44 shrink-0">
+                <LevelSelect
+                  value={levels[section.id] ?? 'read'}
+                  onChange={(v) => setLevel(section.id, v)}
+                  allowFull={false}
+                  ariaLabel={`Acceso a ${section.label}`}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
+          Equipo y Configuración solo pueden ser de solo lectura u ocultos: los modifica únicamente el propietario.
+        </p>
+      </div>
+
+      {error && (
+        <p className="text-sm" style={{ color: 'var(--color-danger-600, #BE123C)' }}>{error}</p>
+      )}
+
+      <div className="flex gap-3 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 px-4 py-2.5 rounded-2xl text-sm font-semibold transition-colors active:scale-[0.97]"
+          style={{
+            color: 'var(--ed-ink-soft)',
+            background: 'var(--ed-surface-hover)',
+            border: '2px solid var(--ed-hairline)',
+          }}
+        >
+          Cancelar
+        </button>
+        <Button type="submit" disabled={submitting} className="flex-1">
+          {submitting ? <LoadingSpinner size="sm" /> : isEdit ? 'Guardar cambios' : 'Agregar'}
+        </Button>
+      </div>
+    </form>
   );
 }
 
 export function DashboardTeam() {
   const { user, businessId, role } = useAuth();
+  const access = useAccess();
   const isOwner = role === 'OWNER';
 
   const [members, setMembers] = React.useState<TeamMember[]>([]);
@@ -107,11 +317,10 @@ export function DashboardTeam() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
 
-  const [showAddModal, setShowAddModal] = React.useState(false);
-  const [addEmail, setAddEmail] = React.useState('');
-  const [addRole, setAddRole] = React.useState<'ADMIN' | 'STAFF'>('STAFF');
-  const [addSubmitting, setAddSubmitting] = React.useState(false);
-  const [addError, setAddError] = React.useState('');
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [editingMember, setEditingMember] = React.useState<TeamMember | null>(null);
+  const [formSubmitting, setFormSubmitting] = React.useState(false);
+  const [formError, setFormError] = React.useState('');
 
   const [memberToRemove, setMemberToRemove] = React.useState<TeamMember | null>(null);
   const [removing, setRemoving] = React.useState(false);
@@ -120,47 +329,62 @@ export function DashboardTeam() {
   const fetchMembers = React.useCallback(async () => {
     if (!businessId) return;
     setLoading(true);
-    const { members: list, error } = await getTeamMembers(businessId);
+    // La lista enriquecida (título/teléfono/permisos) es solo del OWNER.
+    const { members: list, error } = isOwner
+      ? await getTeamMembersV2(businessId)
+      : await getTeamMembers(businessId);
     setMembers(list);
     setLoadError(error ?? null);
     setLoading(false);
-  }, [businessId]);
+  }, [businessId, isOwner]);
 
   React.useEffect(() => {
     void fetchMembers();
   }, [fetchMembers]);
 
-  useModalBackGesture(showAddModal, () => setShowAddModal(false));
+  useModalBackGesture(formOpen, () => setFormOpen(false));
 
-  const handleAddMember = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!businessId) return;
-    if (!addEmail.trim()) {
-      setAddError('Ingresá el email de la persona.');
-      return;
-    }
-    setAddSubmitting(true);
-    setAddError('');
-    const { error } = await addTeamMemberByEmail(businessId, addEmail, addRole);
-    setAddSubmitting(false);
-    if (error) {
-      setAddError(error);
-      return;
-    }
-    setShowAddModal(false);
-    setAddEmail('');
-    setAddRole('STAFF');
-    void fetchMembers();
+  const openAdd = () => {
+    setEditingMember(null);
+    setFormError('');
+    setFormOpen(true);
   };
 
-  const handleRoleChange = async (member: TeamMember, newRole: 'ADMIN' | 'STAFF') => {
+  const openEdit = (member: TeamMember) => {
+    setEditingMember(member);
+    setFormError('');
+    setFormOpen(true);
+  };
+
+  const handleSubmit = async (data: {
+    email: string;
+    fullName: string;
+    memberTitle: string;
+    memberPhone: string;
+    sectionAccess: SectionAccess;
+  }) => {
     if (!businessId) return;
-    setActionError(null);
-    const { error } = await updateTeamMemberRole(businessId, member.user_id, newRole);
-    if (error) {
-      setActionError(error);
+    if (!editingMember && !data.email) {
+      setFormError('Ingresá el email de la persona.');
       return;
     }
+    setFormSubmitting(true);
+    setFormError('');
+    const { error } = await upsertTeamMember(businessId, {
+      email: editingMember ? undefined : data.email,
+      userId: editingMember?.user_id,
+      fullName: data.fullName,
+      memberTitle: data.memberTitle,
+      memberPhone: data.memberPhone,
+      sectionAccess: data.sectionAccess,
+    });
+    setFormSubmitting(false);
+    if (error) {
+      setFormError(error);
+      return;
+    }
+    setFormOpen(false);
+    setEditingMember(null);
     void fetchMembers();
   };
 
@@ -181,6 +405,15 @@ export function DashboardTeam() {
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
 
+  const existingTitles = React.useMemo(
+    () => Array.from(new Set(members.map((m) => m.member_title).filter((t): t is string => !!t))),
+    [members]
+  );
+
+  if (!access.canSee('team')) {
+    return <NoAccess sectionLabel="de Equipo" currentTab="team" />;
+  }
+
   return (
     <DashboardLayout currentTab="team">
       <div className="max-w-3xl mx-auto">
@@ -189,7 +422,7 @@ export function DashboardTeam() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold" style={{ color: 'var(--ed-ink)' }}>Equipo</h1>
-              <HelpButton label="Roles del equipo" onClick={() => setHelpOpen(true)} />
+              <HelpButton label="Permisos del equipo" onClick={() => setHelpOpen(true)} />
             </div>
             <p className="text-sm mt-1" style={{ color: 'var(--ed-muted)' }}>
               Personas que forman parte de tu negocio.
@@ -198,7 +431,7 @@ export function DashboardTeam() {
           {isOwner && (
             <button
               type="button"
-              onClick={() => { setShowAddModal(true); setAddError(''); }}
+              onClick={openAdd}
               className="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold text-white transition-all active:scale-[0.97] shrink-0"
               style={{ background: 'var(--color-accent-fill)' }}
             >
@@ -259,35 +492,90 @@ export function DashboardTeam() {
                             <span className="ml-1.5 text-[11px] font-medium" style={{ color: 'var(--ed-muted)' }}>(vos)</span>
                           )}
                         </p>
-                        <RoleBadge role={member.role} />
+                        <span
+                          className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide"
+                          style={
+                            member.role === 'OWNER'
+                              ? { background: 'var(--ed-accent-tint)', color: 'var(--color-accent-ink)' }
+                              : { background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)' }
+                          }
+                        >
+                          {member.member_title || roleLabel(member.role)}
+                        </span>
                       </div>
                       <p className="text-xs truncate mt-0.5" style={{ color: 'var(--ed-muted)' }}>
                         {member.email}
+                        {member.member_phone && <> · {member.member_phone}</>}
                       </p>
-                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--ed-muted)' }}>
-                        Miembro desde {formatDate(member.created_at)}
-                      </p>
+                      <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                        {member.role !== 'OWNER' && <AccessSummaryChips access={member.section_access} />}
+                        <span className="text-[11px]" style={{ color: 'var(--ed-muted)' }}>
+                          Miembro desde {formatDate(member.created_at)}
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Owner-only actions — a la derecha desde `sm` en adelante */}
+                    {/* Acciones del OWNER — a la derecha desde `sm` en adelante */}
                     {isOwner && !isSelf && (
-                      <MemberActions
-                        member={member}
-                        onRoleChange={handleRoleChange}
-                        onRemove={setMemberToRemove}
-                        className="hidden sm:flex items-center gap-2 shrink-0"
-                      />
+                      <div className="hidden sm:flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(member)}
+                          className="flex items-center justify-center w-9 h-9 rounded-xl transition-colors"
+                          style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-ink-soft)' }}
+                          aria-label={`Editar a ${member.full_name}`}
+                          title="Editar permisos"
+                        >
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMemberToRemove(member)}
+                          className="flex items-center justify-center w-9 h-9 rounded-xl transition-colors"
+                          style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-muted)' }}
+                          aria-label={`Quitar a ${member.full_name} del negocio`}
+                          title="Quitar del negocio"
+                          onMouseEnter={(e) => { e.currentTarget.style.color = '#BE123C'; e.currentTarget.style.background = 'rgba(244,63,94,0.10)'; e.currentTarget.style.borderColor = 'rgba(244,63,94,0.32)'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ed-muted)'; e.currentTarget.style.background = 'var(--ed-surface-hover)'; e.currentTarget.style.borderColor = 'var(--ed-hairline)'; }}
+                        >
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                            <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" />
+                          </svg>
+                        </button>
+                      </div>
                     )}
                   </div>
 
                   {/* En móvil los controles van en su propia fila para no apretar */}
                   {isOwner && !isSelf && (
-                    <MemberActions
-                      member={member}
-                      onRoleChange={handleRoleChange}
-                      onRemove={setMemberToRemove}
-                      className="flex sm:hidden items-center gap-2 mt-3"
-                    />
+                    <div className="flex sm:hidden items-center gap-2 mt-3 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(member)}
+                        className="flex items-center justify-center w-9 h-9 rounded-xl"
+                        style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-ink-soft)' }}
+                        aria-label={`Editar a ${member.full_name}`}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMemberToRemove(member)}
+                        className="flex items-center justify-center w-9 h-9 rounded-xl"
+                        style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-muted)' }}
+                        aria-label={`Quitar a ${member.full_name} del negocio`}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                          <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" />
+                        </svg>
+                      </button>
+                    </div>
                   )}
                 </div>
               );
@@ -304,26 +592,26 @@ export function DashboardTeam() {
         )}
       </div>
 
-      {/* Add member modal */}
-      {showAddModal && (
+      {/* Add / edit member modal */}
+      {formOpen && (
         <Modal
           shellClassName="fixed inset-0 z-50 flex items-center justify-center px-4"
           backdropClassName="absolute inset-0 bg-black/40 backdrop-blur-sm"
-          onBackdropClick={() => setShowAddModal(false)}
-          panelClassName="relative w-full max-w-md rounded-3xl border shadow-2xl p-6"
+          onBackdropClick={() => setFormOpen(false)}
+          panelClassName="relative w-full max-w-md rounded-3xl border shadow-2xl p-6 max-h-[90vh] overflow-y-auto"
           panelStyle={{ background: 'var(--ed-surface)', borderColor: 'var(--ed-hairline)' }}
-          testId="add-member-modal"
+          testId="member-form-modal"
           role="dialog"
           ariaModal
-          ariaLabelledby="add-member-title"
+          ariaLabelledby="member-form-title"
         >
           <div className="flex items-center justify-between mb-5">
-            <h3 id="add-member-title" className="text-lg font-bold" style={{ color: 'var(--ed-ink)' }}>
-              Agregar miembro
+            <h3 id="member-form-title" className="text-lg font-bold" style={{ color: 'var(--ed-ink)' }}>
+              {editingMember ? `Editar a ${editingMember.full_name}` : 'Agregar miembro'}
             </h3>
             <button
               type="button"
-              onClick={() => setShowAddModal(false)}
+              onClick={() => setFormOpen(false)}
               className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors"
               style={{ color: 'var(--ed-muted)' }}
               aria-label="Cerrar"
@@ -334,61 +622,21 @@ export function DashboardTeam() {
             </button>
           </div>
 
-          <form onSubmit={handleAddMember} className="space-y-4">
-            <Input
-              id="memberEmail"
-              type="email"
-              label="Email de la persona"
-              placeholder="empleado@email.com"
-              value={addEmail}
-              onChange={(e) => { setAddEmail(e.target.value); setAddError(''); }}
-              autoComplete="email"
-              error={addError || undefined}
-            />
+          <MemberForm
+            member={editingMember}
+            existingTitles={existingTitles}
+            onSubmit={(data) => void handleSubmit(data)}
+            onCancel={() => setFormOpen(false)}
+            submitting={formSubmitting}
+            error={formError}
+          />
 
-            <div>
-              <label htmlFor="memberRole" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--ed-ink)' }}>
-                Rol
-              </label>
-              <select
-                id="memberRole"
-                value={addRole}
-                onChange={(e) => setAddRole(e.target.value as 'ADMIN' | 'STAFF')}
-                className="w-full rounded-lg px-3 py-2.5 text-sm cursor-pointer"
-                style={{
-                  background: 'var(--ed-surface)',
-                  border: '1px solid var(--ed-hairline)',
-                  color: 'var(--ed-ink)',
-                }}
-              >
-                <option value="STAFF">Empleado — gestiona su agenda</option>
-                <option value="ADMIN">Administrador — además ve Economía</option>
-              </select>
-            </div>
-
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
+          {!editingMember && (
+            <p className="text-xs leading-relaxed mt-4" style={{ color: 'var(--ed-muted)' }}>
               La persona debe tener cuenta en Neudi con ese email. Si todavía no se registró,
               va a aparecer el aviso y podrás reintentar cuando cree su cuenta.
             </p>
-
-            <div className="flex gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="flex-1 px-4 py-2.5 rounded-2xl text-sm font-semibold transition-colors active:scale-[0.97]"
-                style={{
-                  color: 'var(--ed-ink-soft)',
-                  background: 'var(--ed-surface-hover)',
-                  border: '2px solid var(--ed-hairline)',
-                }}
-              >
-                Cancelar
-              </button>
-              <Button type="submit" disabled={addSubmitting} className="flex-1">
-                {addSubmitting ? <LoadingSpinner size="sm" /> : 'Agregar'}
-              </Button>
-            </div>
-          </form>
+          )}
         </Modal>
       )}
 
@@ -408,29 +656,34 @@ export function DashboardTeam() {
         />
       )}
 
-      {/* Ayuda: qué puede hacer cada rol */}
+      {/* Ayuda: niveles de acceso */}
       {helpOpen && (
-        <HelpModal title="¿Qué puede hacer cada rol?" onClose={() => setHelpOpen(false)} wide>
+        <HelpModal title="¿Cómo funcionan los accesos?" onClose={() => setHelpOpen(false)} wide>
           <ul className="space-y-3">
             <HelpItem term="Propietario (vos)">
-              Acceso total: administra el equipo (agrega, quita y cambia roles), ve
-              Economía y puede editar todo — servicios, horarios y clientes
-              (incluida la eliminación).
+              Acceso total a todo: administra el equipo, ve Economía y puede
+              editar todo — servicios, horarios y clientes (incluida la
+              eliminación).
             </HelpItem>
-            <HelpItem term="Administrador">
-              Gestiona la agenda, los servicios y los horarios, ve y borra
-              clientes, y ve Economía. No administra el equipo.
+            <HelpItem term="Acceso total">
+              La persona entra a esa sección y puede editar todo lo de ahí.
             </HelpItem>
-            <HelpItem term="Empleado">
-              Gestiona la agenda y los turnos. Servicios y horarios son de solo
-              lectura; clientes se buscan pero no se borran. No ve Economía.
+            <HelpItem term="Solo lectura">
+              Entra y ve la sección, pero no puede guardar, editar ni borrar nada.
+            </HelpItem>
+            <HelpItem term="Oculto / sin acceso">
+              La sección no le aparece en el menú y no puede entrar.
+            </HelpItem>
+            <HelpItem term="Nombre del rol">
+              Es un título libre para reconocer a la persona (ej. "Recepción",
+              "Manicurista"). No define ningún permiso: los permisos se eligen
+              sección por sección, persona por persona.
+            </HelpItem>
+            <HelpItem term="Equipo y Configuración">
+              Solo se les puede dar "solo lectura" u "oculto" — nunca acceso
+              total. Las modificaciones las hace únicamente el propietario.
             </HelpItem>
           </ul>
-          <HelpShot
-            src="equipo-roles.jpg"
-            alt="Modal para agregar un miembro, con el selector de rol: Empleado o Administrador"
-            caption="Al agregar a alguien, acá se elige su rol. El propietario no se asigna: es quien creó el negocio."
-          />
         </HelpModal>
       )}
     </DashboardLayout>

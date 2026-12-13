@@ -98,6 +98,9 @@ export interface Database {
           business_id: string;
           user_id: string;
           role: 'OWNER' | 'ADMIN' | 'STAFF';
+          member_title: string | null;
+          member_phone: string | null;
+          section_access: Record<string, 'full' | 'read' | 'hidden'> | null;
           created_at: string;
         };
         Insert: {

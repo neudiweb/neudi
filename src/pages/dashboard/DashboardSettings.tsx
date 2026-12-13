@@ -5,6 +5,8 @@ import { PaymentsSettings } from '@/components/dashboard/PaymentsSettings';
 import { PlanSettings } from '@/components/dashboard/PlanSettings';
 import { TaxesSettings } from '@/components/dashboard/TaxesSettings';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAccess } from '@/hooks/useAccess';
+import { NoAccess } from '@/components/common/NoAccess';
 import { useBusiness } from '@/hooks/useBusiness';
 import { supabase } from '@/lib/supabase';
 import {
@@ -19,6 +21,7 @@ type DeviceState = 'checking' | 'enabled' | 'off' | 'denied' | 'unsupported';
 export function DashboardSettings() {
   const [saved, setSaved] = React.useState(false);
   const { businessSlug, role } = useAuth();
+  const access = useAccess();
   const { business, businessId } = useBusiness(businessSlug);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -115,6 +118,10 @@ export function DashboardSettings() {
   };
 
   const iosHint = isIosNotInstalled();
+
+  if (!access.canSee('settings')) {
+    return <NoAccess sectionLabel="de Configuración" currentTab="settings" />;
+  }
 
   return (
     <DashboardLayout currentTab="settings">
