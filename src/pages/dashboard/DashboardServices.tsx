@@ -612,9 +612,13 @@ export function DashboardServices() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              {canEdit && <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />}
-              {canEdit && <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />}
+            <div className="flex flex-col items-end gap-1.5">
+              {canEdit && (
+              <div className="flex items-center gap-1.5">
+                <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
+                <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
+              </div>
+              )}
               {canEdit && <Toggle service={service} />}
             </div>
           </div>
