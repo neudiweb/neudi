@@ -30,6 +30,8 @@ interface AppointmentModalProps {
   onUpdateStatus: (id: string, status: AppointmentStatusLower) => void;
   /** Refresca la agenda después de confirmar una seña por transferencia. */
   onRefetch?: () => void;
+  /** Avisa que cambiaron los datos del cliente del turno (para reabrir el detalle). */
+  onClientEdited?: (appointmentId: string) => void;
 }
 
 const DEPOSIT_PAYMENT_LABELS: Record<string, string> = {
@@ -92,6 +94,7 @@ export function AppointmentModal({
   onReschedule,
   onUpdateStatus,
   onRefetch,
+  onClientEdited,
 }: AppointmentModalProps) {
   // System back gesture (Android / iOS swipe) closes the modal instead of
   // leaving the app; closing from the UI keeps the history stack in sync.
@@ -154,6 +157,58 @@ export function AppointmentModal({
   }, []);
 
   useModalBackGesture(postnetPopupOpen, closePostnetPopup);
+
+  // Popup de edición de datos del cliente que sacó el turno: nombre, teléfono
+  // y email. appointments guarda estos datos denormalizados, así que se
+  // actualizan con un UPDATE directo (el horario y los servicios NO cambian).
+  const [editClientOpen, setEditClientOpen] = React.useState(false);
+  const [editName, setEditName] = React.useState('');
+  const [editPhone, setEditPhone] = React.useState('');
+  const [editEmail, setEditEmail] = React.useState('');
+  const [editSaving, setEditSaving] = React.useState(false);
+  const [editError, setEditError] = React.useState<string | null>(null);
+
+  const openEditClient = React.useCallback(() => {
+    setEditName(appointment.clientName || '');
+    setEditPhone(appointment.clientPhone || '');
+    setEditEmail(appointment.clientEmail || '');
+    setEditError(null);
+    setEditClientOpen(true);
+  }, [appointment.clientName, appointment.clientPhone, appointment.clientEmail]);
+
+  const closeEditClient = React.useCallback(() => {
+    setEditClientOpen(false);
+    setEditError(null);
+  }, []);
+
+  useModalBackGesture(editClientOpen, closeEditClient);
+
+  const handleEditClientSave = async () => {
+    const name = editName.trim();
+    const phoneVal = editPhone.trim();
+    const emailVal = editEmail.trim();
+    if (!name) {
+      setEditError('El nombre no puede quedar vacío.');
+      return;
+    }
+    setEditSaving(true);
+    try {
+      const { error } = await ((supabase as any)
+        .from('appointments')
+        .update({ customer_name: name, customer_phone: phoneVal, customer_email: emailVal || null })
+        .eq('id', appointment.id)) as { error: string | null };
+      if (error) throw error;
+      setEditClientOpen(false);
+      // Refresca la agenda y vuelve a traer el detalle con los datos nuevos.
+      onRefetch?.();
+      onClientEdited?.(appointment.id);
+    } catch (e) {
+      console.error('Error editando datos del turno:', e);
+      setEditError('No se pudo guardar. Intentá de nuevo.');
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   // Link de pago MP (Checkout PRO) para la seña / el total del turno.
   const [mpLink, setMpLink] = React.useState<string | null>(null);
@@ -787,7 +842,29 @@ export function AppointmentModal({
             {appointment.clientName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <p style={{ fontWeight: 700, fontSize: 17, color: 'var(--ap-ink)', lineHeight: 1.2 }} className="truncate">{appointment.clientName}</p>
+            <div className="flex items-center gap-2 min-w-0">
+              <p style={{ fontWeight: 700, fontSize: 17, color: 'var(--ap-ink)', lineHeight: 1.2 }} className="truncate">{appointment.clientName}</p>
+              {/* Botón "Editar": corrige nombre/teléfono/email de quien sacó
+                  el turno. No toca el horario ni los servicios. */}
+              <button
+                type="button"
+                onClick={openEditClient}
+                aria-label="Editar datos del cliente"
+                title="Editar nombre, teléfono y email"
+                style={{
+                  flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5,
+                  padding: '4px 10px', fontSize: 12, fontWeight: 600,
+                  borderRadius: 999, cursor: 'pointer',
+                  background: 'color-mix(in srgb, var(--color-accent-fill) 12%, transparent)',
+                  color: 'var(--color-accent-ink)', border: 'none',
+                }}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Editar
+              </button>
+            </div>
             <div className="flex items-center gap-2 mt-1">
               <a href={`tel:${appointment.clientPhone}`} style={{ fontSize: 13, color: 'var(--ap-muted)', fontWeight: 500 }}>
                 {appointment.clientPhone}
@@ -1543,6 +1620,127 @@ export function AppointmentModal({
               </button>
             </div>
           )}
+        </div>
+      </div>
+    )}
+
+    {/* Popup de edición de datos del cliente — se apila ENCIMA del modal del
+        turno (z-60 > z-50; role="dialog" para que el gesto "atrás" y el ESC
+        cierren primero este). */}
+    {editClientOpen && (
+      <div
+        className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ap-edit-client-title"
+      >
+        <div
+          className="absolute inset-0"
+          style={{ background: 'rgba(18, 12, 8, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}
+          onClick={editSaving ? undefined : closeEditClient}
+        />
+        <div
+          className="ap-card relative w-full"
+          style={{ maxWidth: 380, padding: '18px 20px 20px', boxShadow: 'var(--ap-shadow-lg)' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+            <h3 id="ap-edit-client-title" className="ap-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ap-ink)' }}>
+              Editar datos del cliente
+            </h3>
+            <button
+              onClick={closeEditClient}
+              disabled={editSaving}
+              aria-label="Cerrar"
+              className="ap-navbtn"
+              style={{ width: 32, height: 32, opacity: editSaving ? 0.5 : 1 }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <p style={{ fontSize: 12, color: 'var(--ap-muted)', marginBottom: 14 }}>
+            Se actualiza solo este turno. El horario y los servicios quedan como están.
+          </p>
+
+          <label htmlFor="ap-edit-name" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ap-muted)', marginBottom: 6 }}>
+            Nombre *
+          </label>
+          <input
+            id="ap-edit-name"
+            type="text"
+            value={editName}
+            onChange={(e) => { setEditName(e.target.value); setEditError(null); }}
+            placeholder="Nombre y apellido"
+            autoComplete="off"
+            style={{
+              width: '100%', padding: '10px 12px', fontSize: 14, fontWeight: 600,
+              color: 'var(--ap-ink)', background: 'transparent',
+              border: '1px solid var(--ap-hairline)', borderRadius: 12, outline: 'none',
+              marginBottom: 10,
+            }}
+          />
+
+          <label htmlFor="ap-edit-phone" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ap-muted)', marginBottom: 6 }}>
+            Teléfono
+          </label>
+          <input
+            id="ap-edit-phone"
+            type="tel"
+            inputMode="tel"
+            value={editPhone}
+            onChange={(e) => { setEditPhone(e.target.value); setEditError(null); }}
+            placeholder="Ej: 11 1234-5678"
+            autoComplete="off"
+            style={{
+              width: '100%', padding: '10px 12px', fontSize: 14, fontWeight: 600,
+              color: 'var(--ap-ink)', background: 'transparent',
+              border: '1px solid var(--ap-hairline)', borderRadius: 12, outline: 'none',
+              marginBottom: 10,
+            }}
+          />
+
+          <label htmlFor="ap-edit-email" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ap-muted)', marginBottom: 6 }}>
+            Email
+          </label>
+          <input
+            id="ap-edit-email"
+            type="email"
+            value={editEmail}
+            onChange={(e) => { setEditEmail(e.target.value); setEditError(null); }}
+            placeholder="Ej: maria@email.com"
+            autoComplete="off"
+            style={{
+              width: '100%', padding: '10px 12px', fontSize: 14, fontWeight: 600,
+              color: 'var(--ap-ink)', background: 'transparent',
+              border: '1px solid var(--ap-hairline)', borderRadius: 12, outline: 'none',
+              marginBottom: 4,
+            }}
+          />
+
+          {editError && (
+            <p style={{ fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{editError}</p>
+          )}
+
+          <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+            <button
+              onClick={closeEditClient}
+              disabled={editSaving}
+              className="ap-today-btn"
+              style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: editSaving ? 0.5 : 1 }}
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleEditClientSave}
+              disabled={editSaving || !editName.trim()}
+              className="ap-cta"
+              style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: editSaving || !editName.trim() ? 0.55 : 1 }}
+            >
+              {editSaving ? 'Guardando…' : 'Guardar'}
+            </button>
+          </div>
         </div>
       </div>
     )}

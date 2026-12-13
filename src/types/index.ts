@@ -100,6 +100,7 @@ export interface SelectedAppointment {
   id: string;
   clientName: string;
   clientPhone: string;
+  clientEmail?: string;
   service: string;
   services: string[];
   serviceNames: string;

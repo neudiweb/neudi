@@ -230,7 +230,7 @@ export function AgendaPage() {
       const { data, error } = await supabase
         .from('appointments')
         .select(
-          `id, customer_name, customer_phone, start_at, end_at, status,
+          `id, customer_name, customer_phone, customer_email, start_at, end_at, status,
            deposit_amount, deposit_channel, payment_status, hold_expires_at, created_at, updated_at,
            appointment_services:appointment_services(service_id, service_name, price, duration_minutes)`
         )
@@ -252,6 +252,7 @@ export function AgendaPage() {
         id: apt.id,
         clientName: apt.customer_name,
         clientPhone: apt.customer_phone,
+        clientEmail: apt.customer_email ?? undefined,
         service: names,
         services: serviceNames,
         serviceNames: names,
@@ -428,6 +429,7 @@ export function AgendaPage() {
           onReschedule={openRescheduleModal}
           onUpdateStatus={updateStatus}
           onRefetch={refetchAgenda}
+          onClientEdited={openCreatedAppointment}
         />
       )}
 

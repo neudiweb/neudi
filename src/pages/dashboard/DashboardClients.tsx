@@ -7,6 +7,7 @@ import { LoadingSpinner } from '@/components/common/States';
 import { FloatingActionButtons } from '@/components/common/FloatingActionButtons';
 import { FloatingSearchBar } from '@/components/common/FloatingSearchBar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Button } from '@/components/ui/Button';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 
 interface Client {
@@ -55,6 +56,67 @@ export function DashboardClients() {
   const [loading, setLoading] = React.useState(true);
   const [clientToDelete, setClientToDelete] = React.useState<Client | null>(null);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
+
+  // Edición de datos del cliente (nombre/teléfono/email) — el lápiz al lado
+  // de la basura; lo mismo que puede borrar puede editar (OWNER/ADMIN).
+  const [clientToEdit, setClientToEdit] = React.useState<Client | null>(null);
+  const [editName, setEditName] = React.useState('');
+  const [editPhone, setEditPhone] = React.useState('');
+  const [editEmail, setEditEmail] = React.useState('');
+  const [editSaving, setEditSaving] = React.useState(false);
+  const [editError, setEditError] = React.useState<string | null>(null);
+
+  const openEditClient = React.useCallback((c: Client) => {
+    setEditName(c.name || '');
+    setEditPhone(c.phone || '');
+    setEditEmail(c.email || '');
+    setEditError(null);
+    setClientToEdit(c);
+  }, []);
+
+  const closeEditClient = React.useCallback(() => {
+    setClientToEdit(null);
+    setEditError(null);
+  }, []);
+
+  // El gesto "atrás" cierra primero el modal de edición (si está abierto).
+  useModalBackGesture(!!clientToEdit, closeEditClient);
+
+  const handleSaveClient = async () => {
+    if (!clientToEdit || !businessId || !canDelete) return;
+    const name = editName.trim();
+    if (!name) {
+      setEditError('El nombre no puede quedar vacío.');
+      return;
+    }
+    setEditSaving(true);
+    try {
+      const { error } = await ((supabase as any)
+        .from('customers')
+        .update({
+          name,
+          phone: editPhone.trim(),
+          email: editEmail.trim() || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', clientToEdit.id)
+        .eq('business_id', businessId)) as { error: string | null };
+      if (error) throw error;
+      setClients((prev) =>
+        prev.map((c) =>
+          c.id === clientToEdit.id
+            ? { ...c, name, phone: editPhone.trim(), email: editEmail.trim() || undefined }
+            : c,
+        ),
+      );
+      closeEditClient();
+    } catch (e) {
+      console.error('Error editando cliente:', e);
+      setEditError('No se pudo guardar. Intentá de nuevo.');
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const fetchClients = React.useCallback(async (bizId: string) => {
     if (!bizId) return;
@@ -358,20 +420,35 @@ export function DashboardClients() {
                             </span>
                           </div>
 
-                          {/* Borrar (archivar) — al lado del badge, en una posición
-                              fija para que la fila nunca "salte". Solo OWNER y ADMIN. */}
+                          {/* Editar (lápiz) + borrar (archivar) — al lado del badge,
+                              en una posición fija para que la fila nunca "salte".
+                              Solo OWNER y ADMIN. */}
                           {canDelete && (
-                            <button
-                              type="button"
-                              onClick={() => { setDeleteError(null); setClientToDelete(client); }}
-                              className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 text-[var(--ed-muted)] hover:text-red-600"
-                              aria-label={`Borrar cliente ${client.name}`}
-                              title="Borrar cliente"
-                            >
-                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
-                              </svg>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEditClient(client)}
+                                className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-[var(--ed-surface-hover)]"
+                                style={{ color: 'var(--ed-muted)' }}
+                                aria-label={`Editar cliente ${client.name}`}
+                                title="Editar cliente"
+                              >
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setDeleteError(null); setClientToDelete(client); }}
+                                className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40 text-[var(--ed-muted)] hover:text-red-600"
+                                aria-label={`Borrar cliente ${client.name}`}
+                                title="Borrar cliente"
+                              >
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
+                                </svg>
+                              </button>
+                            </>
                           )}
                         </div>
                       );
@@ -446,20 +523,35 @@ export function DashboardClients() {
                                 )}
                               </div>
 
-                              {/* Basura (solo OWNER y ADMIN) al pie, a la derecha del contacto */}
+                              {/* Lápiz + basura (solo OWNER y ADMIN) al pie, a la
+                                  derecha del contacto */}
                               {canDelete && (
-                                <button
-                                  type="button"
-                                  onClick={() => { setDeleteError(null); setClientToDelete(client); }}
-                                  className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40"
-                                  style={{ color: 'var(--ed-muted)' }}
-                                  aria-label={`Borrar cliente ${client.name}`}
-                                  title="Borrar cliente"
-                                >
-                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
-                                  </svg>
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditClient(client)}
+                                    className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-[var(--ed-surface-hover)]"
+                                    style={{ color: 'var(--ed-muted)' }}
+                                    aria-label={`Editar cliente ${client.name}`}
+                                    title="Editar cliente"
+                                  >
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setDeleteError(null); setClientToDelete(client); }}
+                                    className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-950/40"
+                                    style={{ color: 'var(--ed-muted)' }}
+                                    aria-label={`Borrar cliente ${client.name}`}
+                                    title="Borrar cliente"
+                                  >
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                      <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" strokeLinecap="round" />
+                                    </svg>
+                                  </button>
+                                </>
                               )}
                             </div>
                           </div>
@@ -494,6 +586,125 @@ export function DashboardClients() {
             onConfirm={handleDeleteClient}
             onCancel={() => { setClientToDelete(null); setDeleteError(null); }}
           />
+        )}
+
+        {/* Edición de datos del cliente */}
+        {clientToEdit && (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cd-edit-title"
+          >
+            <div
+              className="absolute inset-0"
+              style={{ background: 'rgba(18, 12, 8, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}
+              onClick={editSaving ? undefined : closeEditClient}
+            />
+            <div
+              className="relative w-full"
+              style={{
+                maxWidth: 380, padding: '18px 20px 20px',
+                background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)',
+                borderRadius: 20, boxShadow: 'var(--ed-shadow-lg, 0 20px 50px rgba(0,0,0,0.25))',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+                <h3 id="cd-edit-title" className="ed-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ed-ink)' }}>
+                  Editar cliente
+                </h3>
+                <button
+                  onClick={closeEditClient}
+                  disabled={editSaving}
+                  aria-label="Cerrar"
+                  className="w-8 h-8 rounded-xl flex items-center justify-center"
+                  style={{ color: 'var(--ed-muted)' }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 6L6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <label htmlFor="cd-edit-name" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ed-muted)', marginBottom: 6 }}>
+                Nombre *
+              </label>
+              <input
+                id="cd-edit-name"
+                type="text"
+                value={editName}
+                onChange={(e) => { setEditName(e.target.value); setEditError(null); }}
+                placeholder="Nombre y apellido"
+                autoComplete="off"
+                style={{
+                  width: '100%', padding: '10px 12px', fontSize: 14, fontWeight: 600,
+                  color: 'var(--ed-ink)', background: 'transparent',
+                  border: '1px solid var(--ed-hairline)', borderRadius: 12, outline: 'none',
+                  marginBottom: 10,
+                }}
+              />
+
+              <label htmlFor="cd-edit-phone" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ed-muted)', marginBottom: 6 }}>
+                Teléfono
+              </label>
+              <input
+                id="cd-edit-phone"
+                type="tel"
+                inputMode="tel"
+                value={editPhone}
+                onChange={(e) => { setEditPhone(e.target.value); setEditError(null); }}
+                placeholder="Ej: 11 1234-5678"
+                autoComplete="off"
+                style={{
+                  width: '100%', padding: '10px 12px', fontSize: 14, fontWeight: 600,
+                  color: 'var(--ed-ink)', background: 'transparent',
+                  border: '1px solid var(--ed-hairline)', borderRadius: 12, outline: 'none',
+                  marginBottom: 10,
+                }}
+              />
+
+              <label htmlFor="cd-edit-email" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ed-muted)', marginBottom: 6 }}>
+                Email
+              </label>
+              <input
+                id="cd-edit-email"
+                type="email"
+                value={editEmail}
+                onChange={(e) => { setEditEmail(e.target.value); setEditError(null); }}
+                placeholder="Ej: maria@email.com"
+                autoComplete="off"
+                style={{
+                  width: '100%', padding: '10px 12px', fontSize: 14, fontWeight: 600,
+                  color: 'var(--ed-ink)', background: 'transparent',
+                  border: '1px solid var(--ed-hairline)', borderRadius: 12, outline: 'none',
+                  marginBottom: 4,
+                }}
+              />
+
+              {editError && (
+                <p style={{ fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{editError}</p>
+              )}
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <Button
+                  variant="secondary"
+                  onClick={closeEditClient}
+                  disabled={editSaving}
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: editSaving ? 0.5 : 1 }}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={handleSaveClient}
+                  disabled={editSaving || !editName.trim()}
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: editSaving || !editName.trim() ? 0.55 : 1 }}
+                >
+                  {editSaving ? 'Guardando…' : 'Guardar'}
+                </Button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Floating search bar — only the input floats; the client list

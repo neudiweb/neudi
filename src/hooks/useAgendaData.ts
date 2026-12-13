@@ -12,6 +12,7 @@ export interface AgendaAppointment {
   id: string;
   clientName: string;
   clientPhone: string;
+  clientEmail?: string;
   services: string;
   serviceNames: string;
   totalDuration: number;
@@ -131,6 +132,7 @@ export function useAgendaData(
               id: apt.id,
               clientName: apt.customer_name,
               clientPhone: apt.customer_phone,
+              clientEmail: apt.customer_email ?? undefined,
               services: serviceNames.length > 0 ? serviceNames.join(' + ') : 'Servicio eliminado',
               serviceNames: serviceNames.length > 0 ? serviceNames.join(' + ') : 'Servicio eliminado',
               totalDuration,
