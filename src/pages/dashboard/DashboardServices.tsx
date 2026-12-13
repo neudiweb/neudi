@@ -327,19 +327,6 @@ export function DashboardServices() {
     />
   );
 
-  /** Switch con su estado escrito a la izquierda ("Encendido" / "Apagado"). */
-  const LabeledToggle = ({ service }: { service: ServiceItem }) => (
-    <div className="flex items-center gap-2">
-      <span
-        className="text-xs font-semibold"
-        style={{ color: service.is_active ? 'var(--color-accent-ink, var(--color-accent-700))' : 'var(--ed-muted)' }}
-      >
-        {service.is_active ? 'Encendido' : 'Apagado'}
-      </span>
-      <Toggle service={service} />
-    </div>
-  );
-
   const EditButton = ({ service, className }: { service: ServiceItem; className?: string }) => (
     <button
       onClick={() => openEdit(service)}
@@ -529,7 +516,7 @@ export function DashboardServices() {
             service={service}
             className="inline-flex items-center justify-center w-11 h-11 rounded-xl transition-transform active:scale-95"
           />
-          <LabeledToggle service={service} />
+          <Toggle service={service} />
         </div>
         )}
       </div>
@@ -628,7 +615,7 @@ export function DashboardServices() {
             <div className="flex items-center gap-1.5">
               {canEdit && <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />}
               {canEdit && <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />}
-              {canEdit && <LabeledToggle service={service} />}
+              {canEdit && <Toggle service={service} />}
             </div>
           </div>
         </div>
@@ -687,7 +674,7 @@ export function DashboardServices() {
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
             <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
-            <LabeledToggle service={service} />
+            <Toggle service={service} />
           </div>
           )}
         </div>
