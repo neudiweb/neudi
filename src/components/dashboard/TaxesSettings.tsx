@@ -27,6 +27,8 @@ export function TaxesSettings({ businessId }: { businessId: string }) {
   const [kind, setKind] = React.useState<CalcKind>('iva_incluido');
   const [saving, setSaving] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  // Ayuda "?" de las dos formas de cálculo (se muestra debajo del selector).
+  const [calcHelpOpen, setCalcHelpOpen] = React.useState(false);
 
   const reload = React.useCallback(async () => {
     setLoading(true);
@@ -104,10 +106,15 @@ export function TaxesSettings({ businessId }: { businessId: string }) {
   return (
     <div className="mb-10 max-w-2xl">
       <h2 className="ed-section-label mb-2">Mis impuestos</h2>
-      <p className="text-sm mb-4" style={{ color: 'var(--ed-muted)' }}>
+      <p className="text-sm mb-1" style={{ color: 'var(--ed-muted)' }}>
         Cargá tus impuestos y comisiones (IVA, tasa municipal, comisión de
         Mercado Pago…). El resumen de Economía usa estos porcentajes para
         estimar cuánto pagás de impuesto por día, semana y mes.
+      </p>
+      <p className="text-sm mb-4" style={{ color: 'var(--ed-muted)' }}>
+        Esto sirve <strong style={{ color: 'var(--ed-ink-soft)' }}>solo para mostrar los impuestos
+        visualmente en Economía</strong>: no descuentan nada de tus precios ni de
+        tus turnos. Son estimaciones para que lleves tus cuentas al día.
       </p>
 
       <div className="ed-card p-6">
@@ -194,33 +201,74 @@ export function TaxesSettings({ businessId }: { businessId: string }) {
                   style={inputStyle}
                 />
               </div>
-              <div className="flex items-center gap-2" role="radiogroup" aria-label="Tipo de cálculo">
-                {(
-                  [
-                    ['iva_incluido', 'IVA incluido (dentro del precio)'],
-                    ['adicional', 'Sobre el total'],
-                  ] as Array<[CalcKind, string]>
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={kind === value}
-                    onClick={() => setKind(value)}
-                    className="rounded-xl px-3 py-1.5 text-xs font-semibold transition-opacity"
-                    style={{
-                      background:
-                        kind === value
-                          ? 'color-mix(in srgb, var(--color-accent-fill) 15%, var(--ed-surface))'
-                          : 'var(--ed-surface-hover)',
-                      border: '1px solid var(--ed-hairline)',
-                      color: kind === value ? 'var(--color-accent-fill)' : 'var(--ed-ink-soft)',
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2" role="radiogroup" aria-label="Tipo de cálculo">
+                  {(
+                    [
+                      ['iva_incluido', 'IVA incluido (dentro del precio)'],
+                      ['adicional', 'Sobre el total'],
+                    ] as Array<[CalcKind, string]>
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={kind === value}
+                      onClick={() => setKind(value)}
+                      className="rounded-xl px-3 py-1.5 text-xs font-semibold transition-opacity"
+                      style={{
+                        background:
+                          kind === value
+                            ? 'color-mix(in srgb, var(--color-accent-fill) 15%, var(--ed-surface))'
+                            : 'var(--ed-surface-hover)',
+                        border: '1px solid var(--ed-hairline)',
+                        color: kind === value ? 'var(--color-accent-fill)' : 'var(--ed-ink-soft)',
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCalcHelpOpen((v) => !v)}
+                  aria-expanded={calcHelpOpen}
+                  aria-label="Qué significa cada forma de cálculo?"
+                  title="¿Qué significa cada forma de cálculo?"
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition-opacity hover:opacity-70"
+                  style={{ border: '1px solid var(--ed-hairline)', color: 'var(--ed-muted)', background: 'var(--ed-surface)' }}
+                >
+                  ?
+                </button>
               </div>
+              {calcHelpOpen && (
+                <div
+                  className="rounded-2xl p-4 text-xs leading-relaxed space-y-2.5"
+                  style={{
+                    background: 'var(--ed-surface-hover)',
+                    border: '1px solid var(--ed-hairline)',
+                    color: 'var(--ed-ink-soft)',
+                  }}
+                >
+                  <p>
+                    <strong style={{ color: 'var(--ed-ink)' }}>IVA incluido (dentro del precio):</strong>{' '}
+                    el impuesto ya está DENTRO del precio que cobrás, así que se saca de
+                    adentro. Ejemplo: IVA 21% sobre $10.000 → $10.000 × 21 ÷ 121 ={' '}
+                    <strong style={{ color: 'var(--ed-ink)' }}>$1.736</strong> de IVA (la base
+                    imponible queda en $8.264). Usalo para el IVA.
+                  </p>
+                  <p>
+                    <strong style={{ color: 'var(--ed-ink)' }}>Sobre el total:</strong> el porcentaje
+                    se aplica ENCIMA del total facturado. Ejemplo: tasa municipal 2% sobre
+                    $10.000 → <strong style={{ color: 'var(--ed-ink)' }}>$200</strong>. Usalo para
+                    tasas municipales u otros impuestos que se suman al precio.
+                  </p>
+                  <p style={{ color: 'var(--ed-muted)' }}>
+                    En Economía vas a ver cuánto daría cada impuesto sobre la facturación del
+                    día, la semana y el mes.
+                  </p>
+                </div>
+              )}
               {formError && (
                 <p className="text-xs font-semibold" style={{ color: 'var(--ed-danger, #e11d48)' }}>
                   {formError}
