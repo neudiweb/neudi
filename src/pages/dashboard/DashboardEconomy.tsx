@@ -10,10 +10,12 @@ import { getTodayInTimezone, formatTimeInTimezone } from '@/utils/dateTime';
 import {
   type BusinessRevenue,
   type BusinessCashClose,
+  type CashCloseRefund,
   formatMoney,
   monthLabel,
   getBusinessRevenue,
   getBusinessCashClose,
+  markRefundReintegrated,
 } from '@/services/economyService';
 
 const compactMoney = new Intl.NumberFormat('es-AR', {
@@ -67,7 +69,7 @@ const HELP_CONTENT: Record<string, { title: string; body: string }> = {
   },
   cierreCaja: {
     title: 'Cierre de caja',
-    body: 'La plata de un día, discriminada por cómo se pagó: tarjeta de crédito, débito, otros pagos de Mercado Pago, efectivo (con lo que entregó el cliente y el vuelto que se dio) y transferencia. Agrupa por día de turno, así que si cargás un pago después, el cierre de ese día se actualiza solo. Si un turno se completó solo por el sistema y nadie registró pago, aparece discriminado como "no verificado": se suma al total pero no tenemos registro real de esa plata. En cuanto lo cobres desde la agenda, pasa a su categoría.',
+    body: 'La plata de un día, discriminada por cómo se pagó: tarjeta de crédito, débito, otros pagos de Mercado Pago, efectivo (con lo que entregó el cliente y el vuelto que se dio) y transferencia. Agrupa por día de turno, así que si cargás un pago después, el cierre de ese día se actualiza solo. Si un turno se completó solo por el sistema y nadie registró pago, aparece discriminado como "no verificado": se suma al total pero no tenemos registro real de esa plata. En cuanto lo cobres desde la agenda, pasa a su categoría. Además, la sección "💸 A devolver" lista la plata que cobraste y hay que reintegrar: turnos cancelados que ya tenían pago y sobrepagos cuando modificás un turno a un servicio más barato. Cuando devolvés, tocá "Ya reintegré" y sale de la lista (queda registrado en el historial).',
   },
 };
 
@@ -254,6 +256,7 @@ function CashCloseSection({
   error,
   onHelp,
   onGoToAppointment,
+  onRefunded,
 }: {
   day: string; // 'YYYY-MM-DD'
   onDayChange: (day: string) => void;
@@ -263,6 +266,8 @@ function CashCloseSection({
   error: string | null;
   onHelp: () => void;
   onGoToAppointment: (appointmentId: string) => void;
+  /** Se dispara tras registrar una devolución ("Ya reintegré") para recargar. */
+  onRefunded: () => void;
 }) {
   const todayStr = getTodayInTimezone(timezone);
   const dayLabel = React.useMemo(() => {
@@ -292,6 +297,27 @@ function CashCloseSection({
   const hasPending = !!cc && Number(cc.pending) > 0;
   const hasUnverified = !!cc && cc.unverified_count > 0;
   const isEmptyDay = !!cc && Number(cc.billed) === 0;
+  const refunds = cc?.to_refund ?? [];
+  const hasRefunds = refunds.length > 0;
+
+  // "Ya reintegré": registra la devolución (app_refunds) y recarga el cierre.
+  const [refundBusyId, setRefundBusyId] = React.useState<string | null>(null);
+  const [refundError, setRefundError] = React.useState<string | null>(null);
+  const handleRefunded = async (r: CashCloseRefund) => {
+    setRefundBusyId(r.appointment_id);
+    setRefundError(null);
+    const { success, error } = await markRefundReintegrated(
+      r.appointment_id,
+      Number(r.pending),
+      r.kind === 'overpay' ? 'overpay' : 'cancelled',
+    );
+    setRefundBusyId(null);
+    if (!success) {
+      setRefundError(error ?? 'No pudimos registrar la devolución.');
+      return;
+    }
+    onRefunded();
+  };
 
   return (
     <div
@@ -517,6 +543,89 @@ function CashCloseSection({
               </p>
             </div>
           )}
+
+          {/* 💸 A DEVOLVER: plata que entró y hay que reintegrar — turnos
+              cancelados con pago y sobrepagos (saldo a favor) del día. */}
+          {hasRefunds && (
+            <div
+              className="rounded-2xl p-4 mt-4"
+              style={{
+                background: 'color-mix(in srgb, #E11D48 8%, var(--ed-surface))',
+                border: '1px solid color-mix(in srgb, #E11D48 30%, var(--ed-surface))',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-bold" style={{ color: 'var(--ed-ink)' }}>
+                  💸 A devolver
+                </p>
+                <p className="text-sm font-bold tabular-nums shrink-0" style={{ color: '#E11D48' }}>
+                  {formatMoney(Number(cc?.to_refund_total ?? 0))}
+                </p>
+              </div>
+              <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--ed-ink-soft)' }}>
+                Dinero que cobraste y hay que devolverle al cliente. Cuando lo hagas, tocá{' '}
+                <strong style={{ color: 'var(--ed-ink)' }}>"Ya reintegré"</strong> para sacarlo de esta lista
+                (queda registrado en el historial).
+              </p>
+              <ul className="mt-3 space-y-1.5">
+                {refunds.map((r) => (
+                  <li
+                    key={`${r.appointment_id}:${r.kind}`}
+                    className="rounded-xl px-3 py-2.5"
+                    style={{
+                      background: 'var(--ed-surface)',
+                      border: '1px solid var(--ed-hairline)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onGoToAppointment(r.appointment_id)}
+                        className="min-w-0 text-left transition-opacity hover:opacity-80"
+                      >
+                        <span
+                          className="text-sm font-semibold truncate block"
+                          style={{ color: 'var(--ed-ink)' }}
+                        >
+                          {formatTimeInTimezone(r.start_at, timezone)} hs · {r.customer_name}
+                        </span>
+                        <span className="text-xs block mt-0.5" style={{ color: 'var(--ed-muted)' }}>
+                          {r.reason}
+                        </span>
+                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className="text-sm font-bold tabular-nums"
+                          style={{ color: '#E11D48' }}
+                        >
+                          {formatMoney(Number(r.pending))}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRefunded(r)}
+                          disabled={refundBusyId != null}
+                          className="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-opacity"
+                          style={{
+                            background: 'color-mix(in srgb, #16a34a 14%, var(--ed-surface))',
+                            color: '#15803d',
+                            border: '1px solid color-mix(in srgb, #16a34a 35%, var(--ed-surface))',
+                            opacity: refundBusyId != null && refundBusyId !== r.appointment_id ? 0.5 : 1,
+                          }}
+                        >
+                          {refundBusyId === r.appointment_id ? '…' : 'Ya reintegré'}
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {refundError && (
+                <p className="text-xs mt-2 font-semibold" style={{ color: '#E11D48' }}>
+                  {refundError}
+                </p>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>
@@ -557,7 +666,9 @@ export function DashboardEconomy() {
     return () => { cancelled = true; };
   }, [canAccess, businessId]);
 
-  // El cierre lee las tablas de pagos en vivo: se recarga al cambiar el día.
+  // El cierre lee las tablas de pagos en vivo: se recarga al cambiar el día
+  // (cashReloadKey se bumpa tras registrar una devolución).
+  const [cashReloadKey, setCashReloadKey] = React.useState(0);
   React.useEffect(() => {
     if (!canAccess || !businessId) return;
     let cancelled = false;
@@ -570,7 +681,7 @@ export function DashboardEconomy() {
       setCashLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [canAccess, businessId, cashDay]);
+  }, [canAccess, businessId, cashDay, cashReloadKey]);
 
   // Gate: solo OWNER y ADMIN ven Economía (la RPC también lo valida en la BD).
   if (!canAccess) {
@@ -701,6 +812,7 @@ export function DashboardEconomy() {
               error={cashError}
               onHelp={() => setHelpKey('cierreCaja')}
               onGoToAppointment={(id) => navigate(`/dashboard/agenda?appointment=${id}`)}
+              onRefunded={() => setCashReloadKey((k) => k + 1)}
             />
 
             {/* Monthly chart */}

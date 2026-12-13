@@ -53,6 +53,23 @@ export interface UnverifiedAppointment {
   total: number;
 }
 
+/** Dinero que entró y hay que reintegrar (cierre "A DEVOLVER"). */
+export interface CashCloseRefund {
+  appointment_id: string;
+  /** 'cancelled_paid' = turno cancelado con pago; 'overpay' = saldo a favor. */
+  kind: 'cancelled_paid' | 'overpay' | string;
+  customer_name: string;
+  start_at: string;
+  paid: number;
+  /** Solo en 'overpay': total de los servicios actuales. */
+  services_total?: number;
+  /** Solo en 'cancelled_paid': ya reintegrado antes. */
+  refunded?: number;
+  /** Lo que falta devolver. */
+  pending: number;
+  reason: string;
+}
+
 /** Cierre de caja de un día (RPC get_business_cash_close). */
 export interface BusinessCashClose {
   /** 'YYYY-MM-DD' del día cerrado (en la timezone del negocio). */
@@ -76,6 +93,11 @@ export interface BusinessCashClose {
   pending: number;
   /** Total del día sin contar los no verificados (= verificado + por cobrar). */
   total_sin_no_verificados: number;
+  /** Turnos del día con plata recibida que hay que reintegrar (cancelados
+   *  con pago y sobrepagos), ya descontando lo reintegrado. */
+  to_refund: CashCloseRefund[];
+  /** Suma de to_refund[].pending. */
+  to_refund_total: number;
 }
 
 const moneyFormatter = new Intl.NumberFormat('es-AR', {
@@ -136,4 +158,41 @@ export async function getBusinessCashClose(
     return { cashClose: null, error: message };
   }
   return { cashClose: (data as BusinessCashClose) ?? null };
+}
+
+/**
+ * "Ya reintegré": deja constancia histórica (app_refunds) de que se devolvió
+ * plata de un turno (cancelado con pago o sobrepago), para que salga de la
+ * lista "A DEVOLVER" del cierre. RPC mark_refund_reintegrated (OWNER/ADMIN).
+ */
+export async function markRefundReintegrated(
+  appointmentId: string,
+  amount: number,
+  reason: string,
+  note?: string
+): Promise<{ success: boolean; error?: string }> {
+  const { data, error } = await (supabase as any).rpc('mark_refund_reintegrated', {
+    p_appointment_id: appointmentId,
+    p_amount: amount,
+    p_reason: reason,
+    p_note: note ?? null,
+  });
+  if (error) {
+    console.error('Error marcando devolución:', error);
+    const raw = String((error as { message?: string })?.message || '');
+    if (raw.includes('INVALID_AMOUNT')) {
+      return { success: false, error: 'El monto a devolver no es válido.' };
+    }
+    if (raw.includes('FORBIDDEN')) {
+      return { success: false, error: 'No tenés permiso para registrar devoluciones.' };
+    }
+    if (raw.includes('APPOINTMENT_NOT_FOUND')) {
+      return { success: false, error: 'El turno ya no existe.' };
+    }
+    return { success: false, error: 'No pudimos registrar la devolución. Intentá de nuevo.' };
+  }
+  if (!data?.ok) {
+    return { success: false, error: 'No pudimos registrar la devolución.' };
+  }
+  return { success: true };
 }

@@ -376,6 +376,85 @@ export async function createDepositPaymentLink(
   return { success: true, initPoint: data.init_point, amount: data.amount };
 }
 
+/** Un turno que pisa con la duración nueva (respuesta de update_appointment_services). */
+export interface ServiceOverlapConflict {
+  id: string;
+  start_at: string;
+  customer_name: string;
+}
+
+export interface UpdateServicesResult {
+  success: boolean;
+  /** El turno quedó con solapamiento y el front debe preguntar "¿continuar?". */
+  overlap?: ServiceOverlapConflict[] | null;
+  total?: number;
+  paid?: number;
+  /** Pagado > total nuevo: sobrepago (solo informativo, "saldo a favor"). */
+  overpay?: number;
+  status?: string;
+  endAt?: string;
+  error?: string;
+}
+
+/**
+ * Cambia los servicios de un turno YA creado — RPC update_appointment_services
+ * (OWNER/ADMIN/STAFF; los pagos quedan como historial y el saldo se recalcula).
+ *
+ * allowOverlap=false (default): si la duración nueva pisa otro turno vivo, la
+ * RPC NO toca nada y devuelve `overlap` — el front pregunta y reintenta con
+ * true. expectedUpdatedAt: concurrency optimista (si el turno cambió mientras
+ * se editaba, la RPC falla con APPOINTMENT_STALE).
+ */
+export async function updateAppointmentServices(
+  appointmentId: string,
+  serviceIds: string[],
+  opts?: { allowOverlap?: boolean; expectedUpdatedAt?: string | null }
+): Promise<UpdateServicesResult> {
+  const { data, error } = await ((supabase as any).rpc('update_appointment_services', {
+    p_appointment_id: appointmentId,
+    p_service_ids: serviceIds,
+    p_allow_overlap: opts?.allowOverlap ?? false,
+    p_expected_updated_at: opts?.expectedUpdatedAt ?? null,
+  })) as { data: Record<string, unknown> | null; error: unknown };
+
+  if (error) {
+    console.error('Error editando servicios del turno:', error);
+    const raw = String((error as { message?: string })?.message || '');
+    // La RPC lanza excepciones con códigos: se traducen a mensajes amables.
+    if (raw.includes('APPOINTMENT_STALE')) {
+      return { success: false, error: 'El turno se modificó en otra pantalla. Cerrá y volvé a abrirlo.' };
+    }
+    if (raw.includes('STATUS_NOT_EDITABLE')) {
+      return { success: false, error: 'Este turno ya no se puede editar (estado distinto).' };
+    }
+    if (raw.includes('SERVICES_REQUIRED')) {
+      return { success: false, error: 'Elegí al menos un servicio.' };
+    }
+    if (raw.includes('SERVICE_NOT_FOUND')) {
+      return { success: false, error: 'Algún servicio elegido ya no existe.' };
+    }
+    if (raw.includes('FORBIDDEN')) {
+      return { success: false, error: 'No tenés permiso para editar los servicios.' };
+    }
+    return { success: false, error: 'No pudimos guardar los cambios. Intentá de nuevo.' };
+  }
+
+  const overlap = (data?.overlap ?? null) as ServiceOverlapConflict[] | null;
+  if (overlap && overlap.length > 0) {
+    // No se guardó nada: el front decide si continuar igualmente.
+    return { success: false, overlap };
+  }
+  return {
+    success: true,
+    overlap: null,
+    total: data?.total != null ? Number(data.total) : undefined,
+    paid: data?.paid != null ? Number(data.paid) : undefined,
+    overpay: data?.overpay != null ? Number(data.overpay) : undefined,
+    status: (data?.status as string) ?? undefined,
+    endAt: (data?.end_at as string) ?? undefined,
+  };
+}
+
 export async function getBusinessAppointments(
   businessId: string,
   date?: string

@@ -6,7 +6,7 @@ import { formatDate } from '@/utils/dateTime';
 import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { createDepositPaymentLink, recordManualPayment } from '@/services/appointmentService';
+import { createDepositPaymentLink, recordManualPayment, updateAppointmentServices, type ServiceOverlapConflict } from '@/services/appointmentService';
 import { buildGoogleCalendarUrl } from '@/utils/googleCalendar';
 import { ApStatusBadge } from './shared';
 import GoogleCalendarLogo from './GoogleCalendarLogo';
@@ -210,6 +210,145 @@ export function AppointmentModal({
     }
   };
 
+  // ── Edición de SERVICIOS del turno (RPC update_appointment_services) ──────
+  // Los pagos quedan como historial INALTERADO; el saldo se recalcula solo
+  // (total servicios nuevos − pagos registrados). Si la duración nueva pisa
+  // otro turno vivo, la RPC devuelve overlap sin tocar nada y acá se pregunta
+  // "¿continuar igualmente?". Si pagado > total nuevo → "saldo a favor"
+  // (solo informativo, no se descuenta de futuros turnos).
+  const canEditServices =
+    ['OWNER', 'ADMIN', 'STAFF'].includes(role ?? '') &&
+    ['pending', 'confirmed', 'requires_deposit', 'deposit_expired'].includes(appointment.status);
+
+  const [editServicesOpen, setEditServicesOpen] = React.useState(false);
+  const [svcCatalog, setSvcCatalog] = React.useState<
+    Array<{ id: string; name: string; price: number; duration_minutes: number }>
+  >([]);
+  const [svcLoading, setSvcLoading] = React.useState(false);
+  const [svcSelected, setSvcSelected] = React.useState<Set<string>>(new Set());
+  const [svcSaving, setSvcSaving] = React.useState(false);
+  const [svcError, setSvcError] = React.useState<string | null>(null);
+  // Solapamiento detectado en el último intento (allowOverlap=false): se
+  // muestra el aviso y el botón "Continuar igualmente" reintenta con true.
+  const [svcOverlap, setSvcOverlap] = React.useState<ServiceOverlapConflict[] | null>(null);
+  // Resultado exitoso con sobrepago: se muestra "saldo a favor" antes de cerrar.
+  const [svcOverpay, setSvcOverpay] = React.useState<number | null>(null);
+
+  const closeEditServices = React.useCallback(() => {
+    setEditServicesOpen(false);
+    setSvcError(null);
+    setSvcOverlap(null);
+    setSvcOverpay(null);
+  }, []);
+
+  useModalBackGesture(editServicesOpen, closeEditServices);
+
+  const openEditServices = React.useCallback(async () => {
+    setEditServicesOpen(true);
+    setSvcError(null);
+    setSvcOverlap(null);
+    setSvcOverpay(null);
+    setSvcLoading(true);
+    try {
+      // Catálogo del negocio + servicios actuales del turno (para tildar).
+      const [catRes, curRes] = await Promise.all([
+        businessId
+          ? ((supabase as any)
+              .from('services')
+              .select('id, name, price, duration_minutes')
+              .eq('business_id', businessId)
+              .eq('is_active', true)
+              .order('name'))
+          : Promise.resolve({ data: [] as Array<{ id: string; name: string; price: number; duration_minutes: number }>, error: null }),
+        ((supabase as any)
+          .from('appointment_services')
+          .select('service_id')
+          .eq('appointment_id', appointment.id)),
+      ]);
+      if (catRes.error) throw catRes.error;
+      if (curRes.error) throw curRes.error;
+      setSvcCatalog(catRes.data ?? []);
+      setSvcSelected(new Set((curRes.data ?? []).map((r: { service_id: string }) => r.service_id).filter(Boolean)));
+    } catch (e) {
+      console.error('Error cargando servicios:', e);
+      setSvcError('No pudimos cargar la lista de servicios.');
+    } finally {
+      setSvcLoading(false);
+    }
+  }, [businessId, appointment.id]);
+
+  const toggleService = (id: string) => {
+    setSvcSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    setSvcError(null);
+    setSvcOverlap(null);
+  };
+
+  // Vista previa en vivo: total, duración y hora de fin nueva (el turno
+  // empieza igual; solo cambia cuánto dura).
+  const svcSelectedList = svcCatalog.filter((s) => svcSelected.has(s.id));
+  const svcNewTotal = svcSelectedList.reduce((s, x) => s + (Number(x.price) || 0), 0);
+  const svcNewDuration = svcSelectedList.reduce((s, x) => s + (x.duration_minutes || 0), 0);
+  const svcNewEndTime = (() => {
+    const [h, m] = appointment.time.split(':').map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) return '';
+    const total = ((h * 60 + m + svcNewDuration) % 1440 + 1440) % 1440;
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  })();
+  // ¿Los servicios actuales cambiaron? (si no, no hay nada que guardar)
+  const svcCurrentIds = React.useMemo(
+    () => (appointment.serviceDetails ?? []).map((d) => d.name),
+    [appointment.serviceDetails],
+  );
+  const svcChanged =
+    svcSelectedList.length !== svcCurrentIds.length ||
+    svcSelectedList.some((s) => !svcCurrentIds.includes(s.name));
+
+  const fmtOverlapTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString('es-AR', {
+      timeZone: bizTimezone,
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+  const saveServices = async (allowOverlap: boolean) => {
+    if (svcSelected.size === 0) {
+      setSvcError('Elegí al menos un servicio.');
+      return;
+    }
+    setSvcSaving(true);
+    setSvcError(null);
+    try {
+      const res = await updateAppointmentServices(appointment.id, Array.from(svcSelected), {
+        allowOverlap,
+        expectedUpdatedAt: appointment.updatedAt ?? null,
+      });
+      if (!res.success) {
+        if (res.overlap && res.overlap.length > 0) {
+          // No se guardó nada: preguntar antes de pisar el otro turno.
+          setSvcOverlap(res.overlap);
+          return;
+        }
+        setSvcError(res.error || 'No pudimos guardar los cambios.');
+        return;
+      }
+      if ((res.overpay ?? 0) > 0) {
+        // Sobrepago: se guarda igual, pero se muestra "saldo a favor" primero.
+        setSvcOverpay(res.overpay ?? 0);
+        return;
+      }
+      closeEditServices();
+      onRefetch?.();
+      onClientEdited?.(appointment.id);
+    } finally {
+      setSvcSaving(false);
+    }
+  };
+
   // Link de pago MP (Checkout PRO) para la seña / el total del turno.
   const [mpLink, setMpLink] = React.useState<string | null>(null);
   const [mpLinkLoading, setMpLinkLoading] = React.useState(false);
@@ -266,6 +405,10 @@ export function AppointmentModal({
     setPayHistory([]);
     setPayHistoryLoaded(false);
     setApplyDiscount(true);
+    setEditServicesOpen(false);
+    setSvcError(null);
+    setSvcOverlap(null);
+    setSvcOverpay(null);
   }, [appointment.id]);
 
   // Datos de cobro del turno: snapshot de seña + historial de pagos.
@@ -917,7 +1060,31 @@ export function AppointmentModal({
 
         {/* Service info */}
         <div className="ap-card" style={{ padding: '16px' }}>
-          <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 8 }}>Servicios</p>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+            <p className="ap-kicker" style={{ fontSize: 9, margin: 0 }}>Servicios</p>
+            {/* Edición de servicios: permite cambiarlos aunque el turno ya tenga
+                pagos (el saldo se recalcula; los pagos quedan de historial). */}
+            {canEditServices && (
+              <button
+                type="button"
+                onClick={openEditServices}
+                aria-label="Editar servicios"
+                title="Cambiar los servicios del turno"
+                style={{
+                  flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5,
+                  padding: '4px 10px', fontSize: 12, fontWeight: 600,
+                  borderRadius: 999, cursor: 'pointer',
+                  background: 'color-mix(in srgb, var(--color-accent-fill) 12%, transparent)',
+                  color: 'var(--color-accent-ink)', border: 'none',
+                }}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Editar
+              </button>
+            )}
+          </div>
           {appointment.serviceDetails?.map((svc) => (
             <div key={svc.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '6px 0', fontSize: 14 }}>
               <span style={{ color: 'var(--ap-ink)' }}>{svc.name}</span>
@@ -1741,6 +1908,198 @@ export function AppointmentModal({
               {editSaving ? 'Guardando…' : 'Guardar'}
             </button>
           </div>
+        </div>
+      </div>
+    )}
+    {/* Popup de edición de SERVICIOS — se apila ENCIMA del modal del turno.
+        Tres vistas: selección (checkboxes + preview), aviso de solapamiento
+        ("continuar igualmente") y confirmación de sobrepago ("saldo a favor"). */}
+    {editServicesOpen && (
+      <div
+        className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ap-edit-services-title"
+      >
+        <div
+          className="absolute inset-0"
+          style={{ background: 'rgba(18, 12, 8, 0.5)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' }}
+          onClick={svcSaving ? undefined : closeEditServices}
+        />
+        <div
+          className="ap-card relative w-full"
+          style={{ maxWidth: 400, maxHeight: '85vh', display: 'flex', flexDirection: 'column', padding: '18px 20px 20px', boxShadow: 'var(--ap-shadow-lg)' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+            <h3 id="ap-edit-services-title" className="ap-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--ap-ink)' }}>
+              {svcOverpay != null ? 'Cambios guardados' : 'Editar servicios'}
+            </h3>
+            <button
+              onClick={svcSaving && svcOverpay == null ? undefined : closeEditServices}
+              disabled={svcSaving && svcOverpay == null}
+              aria-label="Cerrar"
+              className="ap-navbtn"
+              style={{ width: 32, height: 32, opacity: svcSaving && svcOverpay == null ? 0.5 : 1 }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          {svcOverpay != null ? (
+            /* ── Vista 3: sobrepago guardado, saldo a favor (solo informativo) ── */
+            <div>
+              <p style={{ fontSize: 14, color: 'var(--ap-ink)', marginBottom: 10 }}>
+                Los servicios quedaron actualizados. Como el cliente ya había pagado más de lo
+                que cuestan, le sobra plata:
+              </p>
+              <p style={{ fontSize: 14, color: 'var(--ap-ink)', marginBottom: 14 }}>
+                <strong className="ap-mono">Saldo a favor: ${svcOverpay.toLocaleString('es-AR')}</strong>
+              </p>
+              <p style={{ fontSize: 12, color: 'var(--ap-muted)', marginBottom: 4 }}>
+                Es solo informativo: NO se descuenta automáticamente de futuros turnos. Queda
+                anotado en el cierre de caja como "a devolver" por si toca reintegrar.
+              </p>
+              <button
+                onClick={() => {
+                  closeEditServices();
+                  onRefetch?.();
+                  onClientEdited?.(appointment.id);
+                }}
+                className="ap-cta"
+                style={{ width: '100%', justifyContent: 'center', padding: '12px 16px', fontSize: 14, marginTop: 16 }}
+              >
+                Listo
+              </button>
+            </div>
+          ) : svcOverlap ? (
+            /* ── Vista 2: solapamiento — preguntar antes de pisar el otro turno ── */
+            <div>
+              <p style={{ fontSize: 14, color: 'var(--ap-ink)', marginBottom: 10 }}>
+                Esta modificación excede el tiempo con otro turno:
+              </p>
+              <div style={{ marginBottom: 12 }}>
+                {svcOverlap.map((c) => (
+                  <div
+                    key={c.id}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                      padding: '8px 10px', marginBottom: 6, borderRadius: 10,
+                      background: 'color-mix(in srgb, #E11D48 8%, transparent)',
+                      fontSize: 13,
+                    }}
+                  >
+                    <span style={{ color: 'var(--ap-ink)', fontWeight: 600 }} className="truncate">{c.customer_name}</span>
+                    <span className="ap-mono" style={{ color: 'var(--ap-ink)', flexShrink: 0 }}>{fmtOverlapTime(c.start_at)}</span>
+                  </div>
+                ))}
+              </div>
+              <p style={{ fontSize: 12, color: 'var(--ap-muted)', marginBottom: 4 }}>
+                ¿Continuar igualmente? El horario del turno no cambia; solo se ajusta la duración.
+              </p>
+              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <button
+                  onClick={() => setSvcOverlap(null)}
+                  disabled={svcSaving}
+                  className="ap-today-btn"
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: svcSaving ? 0.5 : 1 }}
+                >
+                  Volver
+                </button>
+                <button
+                  onClick={() => saveServices(true)}
+                  disabled={svcSaving}
+                  className="ap-cta"
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: svcSaving ? 0.55 : 1 }}
+                >
+                  {svcSaving ? 'Guardando…' : 'Continuar igualmente'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* ── Vista 1: selección de servicios ── */
+            <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
+              <p style={{ fontSize: 12, color: 'var(--ap-muted)', marginBottom: 10 }}>
+                Los pagos ya registrados quedan como historial; el saldo se recalcula solo.
+              </p>
+
+              <div style={{ overflowY: 'auto', minHeight: 0, marginBottom: 10 }}>
+                {svcLoading ? (
+                  <p style={{ fontSize: 13, color: 'var(--ap-muted)', padding: '8px 0' }}>Cargando…</p>
+                ) : svcCatalog.length === 0 ? (
+                  <p style={{ fontSize: 13, color: 'var(--ap-muted)', padding: '8px 0' }}>
+                    No hay servicios activos para este negocio.
+                  </p>
+                ) : (
+                  svcCatalog.map((svc) => {
+                    const checked = svcSelected.has(svc.id);
+                    return (
+                      <label
+                        key={svc.id}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 10,
+                          padding: '9px 10px', borderRadius: 10, cursor: 'pointer',
+                          background: checked ? 'color-mix(in srgb, var(--color-accent-fill) 10%, transparent)' : 'transparent',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleService(svc.id)}
+                          style={{ width: 16, height: 16, accentColor: 'var(--color-accent-500)', flexShrink: 0 }}
+                        />
+                        <span style={{ flex: 1, fontSize: 14, color: 'var(--ap-ink)', minWidth: 0 }} className="truncate">{svc.name}</span>
+                        <span className="ap-mono" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)', flexShrink: 0 }}>
+                          ${Number(svc.price).toLocaleString('es-AR')}
+                        </span>
+                        <span style={{ fontSize: 12, color: 'var(--ap-muted)', flexShrink: 0 }}>
+                          {svc.duration_minutes}′
+                        </span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Preview en vivo: total, duración y fin nuevo. */}
+              <div style={{ borderTop: '1px solid var(--ap-hairline-soft)', paddingTop: 8, marginBottom: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 14 }}>
+                  <span style={{ fontWeight: 700, color: 'var(--ap-ink)' }}>Total nuevo</span>
+                  <span className="ap-mono" style={{ fontWeight: 700, fontSize: 16, color: 'var(--ap-ink)' }}>
+                    ${svcNewTotal.toLocaleString('es-AR')}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--ap-muted)', marginTop: 4 }}>
+                  <span>Duración: {svcNewDuration} min</span>
+                  <span className="ap-mono">Fin nuevo: {svcNewEndTime || '—'}</span>
+                </div>
+              </div>
+
+              {svcError && (
+                <p style={{ fontSize: 12, color: '#E11D48', fontWeight: 600, marginBottom: 4 }}>{svcError}</p>
+              )}
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                <button
+                  onClick={closeEditServices}
+                  disabled={svcSaving}
+                  className="ap-today-btn"
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: svcSaving ? 0.5 : 1 }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={() => saveServices(false)}
+                  disabled={svcSaving || svcSelected.size === 0 || !svcChanged}
+                  className="ap-cta"
+                  style={{ flex: 1, justifyContent: 'center', padding: '11px 16px', fontSize: 13, opacity: svcSaving || svcSelected.size === 0 || !svcChanged ? 0.55 : 1 }}
+                >
+                  {svcSaving ? 'Guardando…' : 'Guardar'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     )}
