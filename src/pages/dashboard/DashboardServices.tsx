@@ -619,30 +619,8 @@ export function DashboardServices() {
             )}
           </div>
 
-          {/* Recordatorio de comisión (modelo v6 "precio real"): siempre visible
-              en la pestaña; al hacer clic abre la calculadora de precios. */}
-          <button
-            type="button"
-            onClick={() => { setPriceCalcFromForm(false); setShowPriceCalc(true); }}
-            className="w-full text-left rounded-2xl px-4 py-3 mb-6 text-[12px] leading-relaxed ed-fade-in transition-transform active:scale-[0.99]"
-            style={{
-              background: 'color-mix(in srgb, var(--ed-danger, #e11d48) 8%, transparent)',
-              border: '1px solid color-mix(in srgb, var(--ed-danger, #e11d48) 28%, transparent)',
-              color: 'var(--ed-ink-soft)',
-              cursor: 'pointer',
-            }}
-            role="note"
-            aria-label="Abrir calculadora de precios"
-          >
-            La única comisión que se cobra es la de <strong>Mercado Pago</strong>, y MP la descuenta
-            sola de lo que recibís: no se la sumás al cliente. El resto de la calculadora es para que
-            proyectes impuestos y comisiones dentro del precio del servicio y lleves tus cuentas al
-            día si estás tributando.{' '}
-            <span className="font-semibold underline" style={{ color: 'var(--ed-danger, #e11d48)' }}>
-              Abrir calculadora
-            </span>
-          </button>
-
+          {/* Recordatorio de comisión: se muestra solo en el formulario de
+              crear/editar servicio (no en la pestaña). */}
           {!canEdit && (
             <div
               className="flex items-center gap-2.5 rounded-2xl px-4 py-3 mb-6 text-sm ed-fade-in"
