@@ -3,6 +3,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import AppearanceSettings from '@/components/ui/AppearanceSettings';
 import { PaymentsSettings } from '@/components/dashboard/PaymentsSettings';
 import { PlanSettings } from '@/components/dashboard/PlanSettings';
+import { TaxesSettings } from '@/components/dashboard/TaxesSettings';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBusiness } from '@/hooks/useBusiness';
 import { supabase } from '@/lib/supabase';
@@ -249,6 +250,11 @@ export function DashboardSettings() {
           {/* Pagos (Mercado Pago + señas por transferencia) */}
           {business && businessId && (
             <PaymentsSettings business={business} businessId={businessId} role={role} />
+          )}
+
+          {/* Mis impuestos (para el resumen de Economía) */}
+          {businessId && role === 'OWNER' && (
+            <TaxesSettings businessId={businessId} />
           )}
 
           {/* Success message */}

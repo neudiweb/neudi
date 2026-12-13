@@ -53,6 +53,61 @@ export interface UnverifiedAppointment {
   total: number;
 }
 
+/** Impuesto/comisión del negocio ("Mis impuestos" en Configuración). */
+export interface BusinessTax {
+  id: string;
+  business_id: string;
+  name: string;
+  pct: number;
+  /** 'iva_incluido' = el % está dentro del precio (P·t/(100+t));
+   *  'adicional' = el % se aplica sobre el total (P·t/100). */
+  calc_kind: 'iva_incluido' | 'adicional' | string;
+  position: number;
+}
+
+/** Fila diaria del reporte de facturación (RPC get_business_revenue_report). */
+export interface RevenueDay {
+  day: string; // 'YYYY-MM-DD' (timezone del negocio)
+  billed: number;
+  verified_total: number;
+  unverified_total: number;
+  unverified_count: number;
+  pending: number;
+  appointments_count: number;
+}
+
+export interface RevenueReport {
+  from: string;
+  to: string;
+  days: RevenueDay[];
+}
+
+/** Suma de días según un criterio. */
+export function sumDays(
+  days: RevenueDay[],
+  pred: (d: RevenueDay) => boolean,
+): { billed: number; verified: number; sinNoVerificados: number; unverified: number; pending: number; turnos: number } {
+  let billed = 0, verified = 0, unverified = 0, pending = 0, turnos = 0;
+  for (const d of days) {
+    if (!pred(d)) continue;
+    billed += Number(d.billed);
+    verified += Number(d.verified_total);
+    unverified += Number(d.unverified_total);
+    pending += Number(d.pending);
+    turnos += Number(d.appointments_count);
+  }
+  return { billed, verified, sinNoVerificados: billed - unverified, unverified, pending, turnos };
+}
+
+/** Monto estimado de un impuesto sobre una base (facturación). */
+export function estimateTaxAmount(total: number, tax: Pick<BusinessTax, 'pct' | 'calc_kind'>): number {
+  const pct = Number(tax.pct);
+  if (!(pct > 0) || !(total > 0)) return 0;
+  return tax.calc_kind === 'iva_incluido'
+    ? (total * pct) / (100 + pct)
+    : (total * pct) / 100;
+}
+
 /** Dinero que entró y hay que reintegrar (cierre "A DEVOLVER"). */
 export interface CashCloseRefund {
   appointment_id: string;
@@ -195,4 +250,97 @@ export async function markRefundReintegrated(
     return { success: false, error: 'No pudimos registrar la devolución.' };
   }
   return { success: true };
+}
+
+/**
+ * "Mis impuestos" (tabla business_taxes): impuestos/comisiones que el dueño
+ * carga una vez y que el resumen de Economía usa para estimar cuánto paga de
+ * impuesto. Solo OWNER/ADMIN (lo valida RLS en la BD).
+ */
+export async function getBusinessTaxes(
+  businessId: string,
+): Promise<{ taxes: BusinessTax[]; error?: string }> {
+  const { data, error } = await (supabase as any)
+    .from('business_taxes')
+    .select('id, business_id, name, pct, calc_kind, position')
+    .eq('business_id', businessId)
+    .order('position', { ascending: true })
+    .order('name', { ascending: true });
+  if (error) {
+    console.error('Error leyendo impuestos:', error);
+    return { taxes: [], error: 'No se pudieron cargar los impuestos.' };
+  }
+  return {
+    taxes: ((data ?? []) as Array<Record<string, unknown>>).map((t) => ({
+      id: String(t.id),
+      business_id: String(t.business_id),
+      name: String(t.name),
+      pct: Number(t.pct),
+      calc_kind: String(t.calc_kind),
+      position: Number(t.position),
+    })) as BusinessTax[],
+  };
+}
+
+export async function saveBusinessTax(
+  businessId: string,
+  tax: { id?: string; name: string; pct: number; calc_kind: string; position?: number },
+): Promise<{ success: boolean; error?: string }> {
+  const payload = {
+    business_id: businessId,
+    name: tax.name.trim(),
+    pct: tax.pct,
+    calc_kind: tax.calc_kind,
+    position: tax.position ?? 0,
+  };
+  const query = tax.id
+    ? (supabase as any).from('business_taxes').update(payload).eq('id', tax.id)
+    : (supabase as any).from('business_taxes').insert(payload);
+  const { error } = await query;
+  if (error) {
+    console.error('Error guardando impuesto:', error);
+    const raw = String((error as { message?: string })?.message || '');
+    if (raw.includes('duplicate key') || raw.includes('unique')) {
+      return { success: false, error: 'Ya existe un impuesto con ese nombre.' };
+    }
+    return { success: false, error: 'No se pudo guardar el impuesto. Intentá de nuevo.' };
+  }
+  return { success: true };
+}
+
+export async function deleteBusinessTax(id: string): Promise<{ success: boolean; error?: string }> {
+  const { error } = await supabase.from('business_taxes').delete().eq('id', id);
+  if (error) {
+    console.error('Error borrando impuesto:', error);
+    return { success: false, error: 'No se pudo borrar el impuesto. Intentá de nuevo.' };
+  }
+  return { success: true };
+}
+
+/**
+ * Reporte de facturación día a día de un rango (RPC
+ * get_business_revenue_report). El front agrega día/semana/mes y estima
+ * impuestos con estimateTaxAmount.
+ */
+export async function getRevenueReport(
+  businessId: string,
+  from: string, // 'YYYY-MM-DD'
+  to: string, // 'YYYY-MM-DD'
+): Promise<{ report: RevenueReport | null; error?: string }> {
+  const { data, error } = await (supabase as any).rpc('get_business_revenue_report', {
+    p_business_id: businessId,
+    p_from: from,
+    p_to: to,
+  });
+  if (error) {
+    const message =
+      error.message === 'NOT_AUTHORIZED'
+        ? 'No tenés acceso a la sección Economía.'
+        : 'No se pudo cargar el reporte. Intentá de nuevo.';
+    return { report: null, error: message };
+  }
+  const r = data as RevenueReport | null;
+  return {
+    report: r ? { ...r, days: (r.days ?? []).map((d) => ({ ...d })) } : null,
+  };
 }

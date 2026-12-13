@@ -302,6 +302,31 @@ export interface Database {
           duration_minutes: number;
         }>;
       };
+      business_taxes: {
+        Row: {
+          id: string;
+          business_id: string;
+          name: string;
+          pct: number;
+          /** 'iva_incluido' = el % está dentro del precio; 'adicional' = sobre el total. */
+          calc_kind: 'iva_incluido' | 'adicional';
+          position: number;
+          created_at: string;
+        };
+        Insert: {
+          business_id: string;
+          name: string;
+          pct: number;
+          calc_kind?: 'iva_incluido' | 'adicional';
+          position?: number;
+        };
+        Update: Partial<{
+          name: string;
+          pct: number;
+          calc_kind: 'iva_incluido' | 'adicional';
+          position: number;
+        }>;
+      };
       push_subscriptions: {
         Row: {
           id: string;

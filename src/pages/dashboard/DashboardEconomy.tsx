@@ -11,12 +11,85 @@ import {
   type BusinessRevenue,
   type BusinessCashClose,
   type CashCloseRefund,
+  type BusinessTax,
+  type RevenueDay,
+  type RevenueReport,
   formatMoney,
   monthLabel,
   getBusinessRevenue,
   getBusinessCashClose,
   markRefundReintegrated,
+  getBusinessTaxes,
+  getRevenueReport,
+  sumDays,
 } from '@/services/economyService';
+import { exportCsv, exportMarkdown, exportPdf, buildTaxLines, formatAr } from '@/utils/economyExport';
+
+/**
+ * Economía v2 — dos secciones:
+ *   1) Contabilidad: resumen diario / semanal / mensual de la facturación
+ *      (RPC get_business_revenue_report), con la cifra "sin no verificados"
+ *      al lado, impuestos estimados (Configuración → Mis impuestos) y
+ *      descargas PDF / CSV (Excel y Google Sheets) / Markdown. Debajo, el
+ *      cierre de caja del día con "A devolver".
+ *   2) Estadísticas: stat cards, gráfico de 6 meses, distribución por
+ *      servicio y tabla por servicio (lo de antes, rediseñado).
+ */
+
+/** Semana argentina: arranca el lunes. */
+function startOfWeek(d: Date): Date {
+  const x = new Date(d);
+  const dow = (x.getDay() + 6) % 7; // lunes = 0
+  x.setDate(x.getDate() - dow);
+  return x;
+}
+
+function isoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** Rango [desde, hasta] ISO del período. */
+function periodRange(key: PeriodKey, today: Date): { from: string; to: string } {
+  if (key === 'day') return { from: isoDate(today), to: isoDate(today) };
+  if (key === 'week') return { from: isoDate(startOfWeek(today)), to: isoDate(today) };
+  // mes: del día 1 al final del mes actual
+  const from = new Date(today.getFullYear(), today.getMonth(), 1);
+  const to = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  return { from: isoDate(from), to: isoDate(to) };
+}
+
+type PeriodKey = 'day' | 'week' | 'month';
+
+const PERIOD_META: Record<PeriodKey, { label: string; sub: string }> = {
+  day: { label: 'Hoy', sub: 'facturación del día' },
+  week: { label: 'Semana', sub: 'desde el lunes' },
+  month: { label: 'Mes', sub: 'desde el día 1' },
+};
+
+interface PeriodTotals {
+  billed: number;
+  sinNoVerificados: number;
+  verified: number;
+  unverified: number;
+  pending: number;
+  turnos: number;
+}
+
+function periodTotals(days: RevenueDay[], key: PeriodKey): PeriodTotals {
+  const today = isoDate(new Date());
+  if (key === 'day') {
+    return sumDays(days, (d) => d.day === today) as PeriodTotals;
+  }
+  if (key === 'week') {
+    const from = isoDate(startOfWeek(new Date()));
+    return sumDays(days, (d) => d.day >= from && d.day <= today) as PeriodTotals;
+  }
+  const monthPrefix = today.slice(0, 7);
+  return sumDays(days, (d) => d.day.startsWith(monthPrefix)) as PeriodTotals;
+}
 
 const compactMoney = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -70,6 +143,14 @@ const HELP_CONTENT: Record<string, { title: string; body: string }> = {
   cierreCaja: {
     title: 'Cierre de caja',
     body: 'La plata de un día, discriminada por cómo se pagó: tarjeta de crédito, débito, otros pagos de Mercado Pago, efectivo (con lo que entregó el cliente y el vuelto que se dio) y transferencia. Agrupa por día de turno, así que si cargás un pago después, el cierre de ese día se actualiza solo. Si un turno se completó solo por el sistema y nadie registró pago, aparece discriminado como "no verificado": se suma al total pero no tenemos registro real de esa plata. En cuanto lo cobres desde la agenda, pasa a su categoría. Además, la sección "💸 A devolver" lista la plata que cobraste y hay que reintegrar: turnos cancelados que ya tenían pago y sobrepagos cuando modificás un turno a un servicio más barato. Cuando devolvés, tocá "Ya reintegré" y sale de la lista (queda registrado en el historial).',
+  },
+  resumenPeriodo: {
+    title: 'Resumen del período',
+    body: 'Facturación acumulada del período (hoy, la semana —desde el lunes— o el mes —desde el día 1—). "Sin no verificados" le saca los turnos que se completaron solos sin ningún pago registrado: es la facturación con registro real. "Cobrado" es la plata que efectivamente entró (Mercado Pago acreditado + efectivo/transferencia que registres). "Por cobrar" son los turnos que no tienen ningún pago registrado todavía.',
+  },
+  impuestos: {
+    title: 'Impuestos estimados',
+    body: 'Cuánto pagarías de impuesto sobre la facturación del período, según los porcentajes que cargás una vez en Configuración → Mis impuestos. "IVA incluido" (ej. IVA 21%) se saca DE DENTRO del precio: sobre $10.000 son $1.736. "Sobre el total" (ej. tasa municipal 2%) se aplica ENCIMA: sobre $10.000 son $200. Son estimaciones: tus impuestos reales dependen de tu situación fiscal.',
   },
 };
 
@@ -632,16 +713,145 @@ function CashCloseSection({
   );
 }
 
+/** Mini tarjeta de un período (Hoy / Semana / Mes) para el resumen. */
+function PeriodCard({
+  label,
+  sub,
+  totals,
+  taxes,
+  highlight,
+}: {
+  label: string;
+  sub: string;
+  totals: PeriodTotals;
+  taxes: BusinessTax[];
+  highlight?: boolean;
+}) {
+  const taxLines = buildTaxLines(totals.billed, taxes);
+  const taxTotal = taxLines.reduce((s, t) => s + t.amount, 0);
+  return (
+    <div
+      className="rounded-2xl p-4 sm:p-5 min-w-0"
+      style={{
+        background: highlight
+          ? 'color-mix(in srgb, var(--color-accent-fill) 8%, var(--ed-surface))'
+          : 'var(--ed-surface)',
+        border: `1px solid ${highlight
+          ? 'color-mix(in srgb, var(--color-accent-fill) 30%, var(--ed-hairline))'
+          : 'var(--ed-hairline)'}`,
+      }}
+    >
+      <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+        {label}
+      </p>
+      <p className="text-xs mt-0.5 mb-3" style={{ color: 'var(--ed-muted)' }}>
+        {sub}
+      </p>
+      <div className="space-y-2">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+            Facturación total
+          </p>
+          <p className="text-lg font-bold tabular-nums" style={{ color: 'var(--ed-ink)' }}>
+            {formatMoney(totals.billed)}
+          </p>
+        </div>
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+            Sin no verificados
+          </p>
+          <p className="text-lg font-bold tabular-nums" style={{ color: totals.unverified > 0 ? '#b45309' : 'var(--ed-ink)' }}>
+            {formatMoney(totals.sinNoVerificados)}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2 mt-3 pt-2.5" style={{ borderTop: '1px solid var(--ed-hairline)' }}>
+        <span className="text-xs" style={{ color: 'var(--ed-muted)' }}>
+          {totals.turnos} {totals.turnos === 1 ? 'turno' : 'turnos'}
+          {totals.unverified > 0 && ` · ${formatMoney(totals.unverified)} sin registro`}
+        </span>
+      </div>
+      {taxLines.length > 0 && (
+        <div className="mt-2.5 pt-2.5" style={{ borderTop: '1px solid var(--ed-hairline)' }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--ed-muted)' }}>
+            Impuestos estimados
+          </p>
+          {taxLines.map((t) => (
+            <div key={t.name} className="flex items-center justify-between gap-2 text-xs">
+              <span className="truncate" style={{ color: 'var(--ed-ink-soft)' }}>
+                {t.name} · {formatAr(t.pct, 2)}%
+              </span>
+              <span className="font-semibold tabular-nums shrink-0" style={{ color: 'var(--ed-ink)' }}>
+                {formatMoney(t.amount)}
+              </span>
+            </div>
+          ))}
+          <div className="flex items-center justify-between gap-2 text-xs font-bold mt-1">
+            <span style={{ color: 'var(--ed-ink-soft)' }}>Total</span>
+            <span className="tabular-nums" style={{ color: 'var(--ed-ink)' }}>{formatMoney(taxTotal)}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Botón de descarga del resumen (PDF / CSV / MD). */
+function DownloadButton({
+  label,
+  icon,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-opacity hover:opacity-80 disabled:opacity-40"
+      style={{
+        background: 'var(--ed-surface)',
+        border: '1px solid var(--ed-hairline)',
+        color: 'var(--ed-ink-soft)',
+      }}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+const ICON_DL = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <path d="M7 10l5 5 5-5M12 15V3" />
+  </svg>
+);
+
 export function DashboardEconomy() {
   const { businessId, role, businessSlug } = useAuth();
   const canAccess = role === 'OWNER' || role === 'ADMIN';
   const navigate = useNavigate();
-  const { timezone: bizTimezone } = useBusiness(businessSlug);
+  const { business, timezone: bizTimezone } = useBusiness(businessSlug);
+  const businessName = business?.name ?? 'mi negocio';
 
   const [revenue, setRevenue] = React.useState<BusinessRevenue | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [helpKey, setHelpKey] = React.useState<string | null>(null);
+
+  // Resumen de facturación día a día (mes actual) + impuestos cargados.
+  const [report, setReport] = React.useState<RevenueReport | null>(null);
+  const [taxes, setTaxes] = React.useState<BusinessTax[]>([]);
+  const [reportLoading, setReportLoading] = React.useState(true);
+  const [reportError, setReportError] = React.useState<string | null>(null);
+  // Período elegido para el detalle día a día + descargas.
+  const [period, setPeriod] = React.useState<PeriodKey>('month');
 
   // Cierre de caja: día seleccionado (hoy por defecto en la timezone local).
   const [cashDay, setCashDay] = React.useState(() => getTodayInTimezone());
@@ -666,6 +876,27 @@ export function DashboardEconomy() {
     return () => { cancelled = true; };
   }, [canAccess, businessId]);
 
+  // Reporte del mes actual (cubre día, semana y mes) + impuestos.
+  React.useEffect(() => {
+    if (!canAccess || !businessId) return;
+    let cancelled = false;
+    (async () => {
+      setReportLoading(true);
+      const today = isoDate(new Date());
+      const from = today.slice(0, 8) + '01';
+      const [{ report: rep }, { taxes: taxData }] = await Promise.all([
+        getRevenueReport(businessId, from, today),
+        getBusinessTaxes(businessId),
+      ]);
+      if (cancelled) return;
+      setReport(rep);
+      setTaxes(taxData);
+      setReportError(rep ? null : 'No se pudo cargar el resumen. Intentá de nuevo.');
+      setReportLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [canAccess, businessId]);
+
   // El cierre lee las tablas de pagos en vivo: se recarga al cambiar el día
   // (cashReloadKey se bumpa tras registrar una devolución).
   const [cashReloadKey, setCashReloadKey] = React.useState(0);
@@ -682,6 +913,55 @@ export function DashboardEconomy() {
     })();
     return () => { cancelled = true; };
   }, [canAccess, businessId, cashDay, cashReloadKey]);
+
+  const months = revenue?.by_month ?? [];
+  const maxRevenue = Math.max(...months.map((m) => Number(m.revenue)), 1);
+  const hasData = (revenue?.appointments_count ?? 0) > 0;
+
+  const bestMonth = months.length
+    ? months.reduce((best, m) => (Number(m.revenue) > Number(best.revenue) ? m : best), months[0])
+    : null;
+
+  const totalServiceRevenue = (revenue?.by_service ?? []).reduce((s, x) => s + Number(x.revenue), 0);
+  const pctOfService = (v: number) =>
+    totalServiceRevenue > 0 ? Math.round((Number(v) / totalServiceRevenue) * 100) : 0;
+
+  // Tortita: top 5 servicios + "Otros" (todos tintes del acento del tema).
+  const donutSegments = React.useMemo(() => {
+    const sorted = [...(revenue?.by_service ?? [])].sort((a, b) => Number(b.revenue) - Number(a.revenue));
+    const top = sorted.slice(0, 5).map((s, i) => ({
+      label: s.name,
+      value: Number(s.revenue),
+      color: segColor(i),
+    }));
+    const rest = sorted.slice(5).reduce((sum, s) => sum + Number(s.revenue), 0);
+    if (rest > 0) top.push({ label: 'Otros', value: rest, color: OTHERS_COLOR });
+    return top;
+  }, [revenue]);
+
+  // ---- Resumen diario / semanal / mensual (RPC del mes actual) ------------
+  const days = React.useMemo(() => report?.days ?? [], [report]);
+  const dayTotals = React.useMemo(() => periodTotals(days, 'day'), [days]);
+  const weekTotals = React.useMemo(() => periodTotals(days, 'week'), [days]);
+  const monthTotals = React.useMemo(() => periodTotals(days, 'month'), [days]);
+
+  // Período elegido para el detalle día a día + las descargas.
+  const periodRangeNow = React.useMemo(() => periodRange(period, new Date()), [period]);
+  const periodDays = React.useMemo(
+    () => days.filter((d) => d.day >= periodRangeNow.from && d.day <= periodRangeNow.to),
+    [days, periodRangeNow],
+  );
+  const periodTotalsNow = React.useMemo(() => periodTotals(days, period), [days, period]);
+  const exportPayload = React.useMemo(
+    () => ({
+      businessName,
+      from: periodRangeNow.from,
+      to: periodRangeNow.to,
+      days: periodDays,
+      taxes,
+    }),
+    [businessName, periodRangeNow, periodDays, taxes],
+  );
 
   // Gate: solo OWNER y ADMIN ven Economía (la RPC también lo valida en la BD).
   if (!canAccess) {
@@ -706,275 +986,431 @@ export function DashboardEconomy() {
     );
   }
 
-  const months = revenue?.by_month ?? [];
-  const maxRevenue = Math.max(...months.map((m) => Number(m.revenue)), 1);
-  const hasData = (revenue?.appointments_count ?? 0) > 0;
-
-  const bestMonth = months.length
-    ? months.reduce((best, m) => (Number(m.revenue) > Number(best.revenue) ? m : best), months[0])
-    : null;
-  const avgMonthly = months.length
-    ? months.reduce((s, m) => s + Number(m.revenue), 0) / months.length
-    : 0;
-
-  const totalServiceRevenue = (revenue?.by_service ?? []).reduce((s, x) => s + Number(x.revenue), 0);
-  const pctOfService = (v: number) =>
-    totalServiceRevenue > 0 ? Math.round((Number(v) / totalServiceRevenue) * 100) : 0;
-
-  // Tortita: top 5 servicios + "Otros" (todos tintes del acento del tema).
-  const donutSegments = React.useMemo(() => {
-    const sorted = [...(revenue?.by_service ?? [])].sort((a, b) => Number(b.revenue) - Number(a.revenue));
-    const top = sorted.slice(0, 5).map((s, i) => ({
-      label: s.name,
-      value: Number(s.revenue),
-      color: segColor(i),
-    }));
-    const rest = sorted.slice(5).reduce((sum, s) => sum + Number(s.revenue), 0);
-    if (rest > 0) top.push({ label: 'Otros', value: rest, color: OTHERS_COLOR });
-    return top;
-  }, [revenue]);
-
   return (
     <DashboardLayout currentTab="economy">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="mb-4">
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--ed-ink)' }}>Economía</h1>
+        <div className="mb-6">
+          <p className="ed-kicker">Economía</p>
+          <h1 className="ed-display mt-1" style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', color: 'var(--ed-ink)' }}>
+            Tu plata, en orden
+          </h1>
           <p className="text-sm mt-1" style={{ color: 'var(--ed-muted)' }}>
-            Tu facturación (teórica) y la plata efectivamente cobrada.
+            Facturación del día, la semana y el mes — con impuestos estimados y tus datos para descargar.
           </p>
         </div>
 
-        {/* Disclaimer — corto y claro */}
-        <div
-          className="flex items-start gap-2.5 rounded-2xl px-4 py-3 mb-6 text-sm ed-fade-in"
-          style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-ink-soft)' }}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 16v-4M12 8h.01" />
-          </svg>
-          <p className="leading-relaxed">
-            <strong style={{ color: 'var(--ed-ink)' }}>Facturación teórica + cobros reales:</strong> la
-            facturación suma los precios de los turnos confirmados y completados. Lo <strong style={{ color: 'var(--ed-ink)' }}>cobrado</strong> es
-            la plata que efectivamente recibiste (Mercado Pago + efectivo/transferencia que registres en cada turno).
-            El <strong style={{ color: 'var(--ed-ink)' }}>cierre de caja</strong> te muestra, día por día, cómo se
-            pagó y qué falta por registrar.
-          </p>
-        </div>
+        {/* ============ SECCIÓN 1: CONTABILIDAD ============ */}
+        <div className="mb-8">
+          <div className="flex items-center gap-2 mb-3">
+            <p className="ed-section-label">Contabilidad</p>
+            <HelpButton label="Resumen del período" onClick={() => setHelpKey('resumenPeriodo')} />
+          </div>
 
-        {loading ? (
-          <div className="flex justify-center py-20">
-            <LoadingSpinner size="lg" />
-          </div>
-        ) : error ? (
-          <div className="text-center py-20 text-sm" style={{ color: 'var(--ed-muted)' }}>
-            {error}
-          </div>
-        ) : !revenue ? null : (
-          <div className="space-y-6">
-            {/* Stat cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <StatCard label="Facturación" value={formatMoney(Number(revenue.total_revenue))} hint="total histórica" help="facturacion" onHelp={setHelpKey} />
-              <StatCard label="Cobrado" value={formatMoney(Number(revenue.collected_revenue ?? 0))} hint="plata recibida de verdad" help="cobrado" onHelp={setHelpKey} />
-              <StatCard label="Turnos" value={String(revenue.appointments_count)} hint="confirmados y completados" help="turnos" onHelp={setHelpKey} />
-              <StatCard label="Ticket promedio" value={formatMoney(Number(revenue.avg_ticket))} hint="por turno" help="ticket" onHelp={setHelpKey} />
-              <StatCard
-                label="Próximos"
-                value={String(revenue.upcoming_count)}
-                hint={`${formatMoney(Number(revenue.upcoming_revenue))} por venir`}
-                help="proximos"
-                onHelp={setHelpKey}
-              />
-              <StatCard
-                label="Mejor mes"
-                value={bestMonth ? formatMoney(Number(bestMonth.revenue)) : '—'}
-                hint={bestMonth ? monthLabel(bestMonth.month_key) : undefined}
-                help="mejorMes"
-                onHelp={setHelpKey}
-              />
-              <StatCard
-                label="Promedio mensual"
-                value={formatMoney(avgMonthly)}
-                hint="últimos 6 meses"
-                help="promedioMes"
-                onHelp={setHelpKey}
-              />
+          {reportLoading ? (
+            <div className="flex justify-center py-12">
+              <LoadingSpinner size="md" />
             </div>
+          ) : reportError ? (
+            <div className="ed-card p-6 text-center text-sm" style={{ color: 'var(--ed-muted)' }}>
+              {reportError}
+            </div>
+          ) : (
+            <>
+              {/* Tarjetas Hoy / Semana / Mes */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <PeriodCard label="Hoy" sub={PERIOD_META.day.sub} totals={dayTotals} taxes={taxes} />
+                <PeriodCard label="Semana" sub={PERIOD_META.week.sub} totals={weekTotals} taxes={taxes} />
+                <PeriodCard label="Mes" sub={PERIOD_META.month.sub} totals={monthTotals} taxes={taxes} highlight />
+              </div>
 
-            {/* Cierre de caja del día */}
-            <CashCloseSection
-              day={cashDay}
-              onDayChange={setCashDay}
-              timezone={bizTimezone}
-              cashClose={cashClose}
-              loading={cashLoading}
-              error={cashError}
-              onHelp={() => setHelpKey('cierreCaja')}
-              onGoToAppointment={(id) => navigate(`/dashboard/agenda?appointment=${id}`)}
-              onRefunded={() => setCashReloadKey((k) => k + 1)}
-            />
+              {taxes.length === 0 && (
+                <p className="text-xs mt-2.5" style={{ color: 'var(--ed-muted)' }}>
+                  ¿Querés ver cuánto pagás de impuesto por período? Cargá tus porcentajes en{' '}
+                  <strong style={{ color: 'var(--ed-ink-soft)' }}>Configuración → Mis impuestos</strong>.
+                </p>
+              )}
 
-            {/* Monthly chart */}
-            <div
-              className="rounded-3xl border p-5 sm:p-6"
-              style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <h2 className="text-sm font-bold truncate" style={{ color: 'var(--ed-ink)' }}>Últimos 6 meses</h2>
-                  <HelpButton label="Últimos 6 meses" onClick={() => setHelpKey('meses')} />
+              {/* Detalle del período + descargas */}
+              <div
+                className="rounded-3xl border p-5 sm:p-6 mt-4"
+                style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold" style={{ color: 'var(--ed-ink)' }}>
+                      Detalle del período
+                    </h2>
+                    <div
+                      className="flex items-center gap-0.5 rounded-xl p-0.5"
+                      style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)' }}
+                      role="radiogroup"
+                      aria-label="Período del detalle"
+                    >
+                      {(['day', 'week', 'month'] as PeriodKey[]).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          role="radio"
+                          aria-checked={period === k}
+                          onClick={() => setPeriod(k)}
+                          className="rounded-lg px-3 py-1 text-xs font-semibold transition-opacity"
+                          style={{
+                            background: period === k ? 'var(--ed-surface)' : 'transparent',
+                            color: period === k ? 'var(--color-accent-fill)' : 'var(--ed-muted)',
+                            border: period === k ? '1px solid var(--ed-hairline)' : '1px solid transparent',
+                          }}
+                        >
+                          {PERIOD_META[k].label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Descargas */}
+                  <div className="flex items-center gap-2">
+                    <DownloadButton
+                      label="PDF"
+                      icon={ICON_DL}
+                      disabled={periodDays.length === 0}
+                      onClick={() => exportPdf(exportPayload)}
+                    />
+                    <DownloadButton
+                      label="Excel / Sheets"
+                      icon={ICON_DL}
+                      disabled={periodDays.length === 0}
+                      onClick={() => exportCsv(exportPayload)}
+                    />
+                    <DownloadButton
+                      label=".md"
+                      icon={ICON_DL}
+                      disabled={periodDays.length === 0}
+                      onClick={() => exportMarkdown(exportPayload)}
+                    />
+                  </div>
                 </div>
-                {hasData && (
-                  <span className="text-xs shrink-0" style={{ color: 'var(--ed-muted)' }}>
-                    máx {formatMoney(maxRevenue)}
-                  </span>
+
+                {/* Las dos cifras del período, lado a lado */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-1">
+                  <div className="rounded-2xl p-4" style={{ background: 'var(--ed-surface-hover)' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+                      Facturación total
+                    </p>
+                    <p className="text-xl font-bold tabular-nums mt-1" style={{ color: 'var(--ed-ink)' }}>
+                      {formatMoney(periodTotalsNow.billed)}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl p-4" style={{ background: 'var(--ed-surface-hover)' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+                      Sin contar los no verificados
+                    </p>
+                    <p className="text-xl font-bold tabular-nums mt-1" style={{ color: 'var(--ed-ink)' }}>
+                      {formatMoney(periodTotalsNow.sinNoVerificados)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Impuestos estimados del período */}
+                {taxes.length > 0 && buildTaxLines(periodTotalsNow.billed, taxes).length > 0 && (
+                  <div className="mt-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+                        Impuestos estimados sobre {formatMoney(periodTotalsNow.billed)}
+                      </p>
+                      <HelpButton label="Impuestos estimados" onClick={() => setHelpKey('impuestos')} />
+                    </div>
+                    {buildTaxLines(periodTotalsNow.billed, taxes).map((t) => (
+                      <div
+                        key={t.name}
+                        className="flex items-center justify-between gap-3 py-2"
+                        style={{ borderTop: '1px solid var(--ed-hairline)' }}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate" style={{ color: 'var(--ed-ink-soft)' }}>
+                            {t.name}
+                          </p>
+                          <p className="text-xs" style={{ color: 'var(--ed-muted)' }}>
+                            {formatAr(t.pct, 2)}% ·{' '}
+                            {t.calc_kind === 'iva_incluido' ? 'incluido en el precio' : 'sobre el total'}
+                          </p>
+                        </div>
+                        <p className="text-sm font-semibold tabular-nums shrink-0" style={{ color: 'var(--ed-ink)' }}>
+                          {formatMoney(t.amount)}
+                        </p>
+                      </div>
+                    ))}
+                    <div
+                      className="flex items-center justify-between gap-3 py-2"
+                      style={{ borderTop: '1px solid var(--ed-hairline)' }}
+                    >
+                      <p className="text-sm font-bold" style={{ color: 'var(--ed-ink)' }}>
+                        Total impuestos
+                      </p>
+                      <p className="text-sm font-bold tabular-nums" style={{ color: 'var(--ed-ink)' }}>
+                        {formatMoney(buildTaxLines(periodTotalsNow.billed, taxes).reduce((s, t) => s + t.amount, 0))}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Día a día del período */}
+                {periodDays.length === 0 ? (
+                  <p className="text-sm py-6 text-center" style={{ color: 'var(--ed-muted)' }}>
+                    No hay turnos en este período.
+                  </p>
+                ) : (
+                  <div className="mt-3">
+                    {periodDays.map((d, idx) => {
+                      const billed = Number(d.billed);
+                      const unverified = Number(d.unverified_total);
+                      const dayDate = new Date(`${d.day}T12:00:00`);
+                      return (
+                        <div
+                          key={d.day}
+                          className="flex items-center justify-between gap-3 py-2.5"
+                          style={{ borderTop: idx > 0 ? '1px solid var(--ed-hairline)' : 'none' }}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium capitalize truncate" style={{ color: 'var(--ed-ink-soft)' }}>
+                              {dayDate.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })}
+                            </p>
+                            <p className="text-xs" style={{ color: 'var(--ed-muted)' }}>
+                              {d.appointments_count} {Number(d.appointments_count) === 1 ? 'turno' : 'turnos'}
+                              {unverified > 0 && ` · ${formatMoney(unverified)} sin registro`}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="text-sm font-semibold tabular-nums" style={{ color: 'var(--ed-ink)' }}>
+                              {formatMoney(billed)}
+                            </p>
+                            {unverified > 0 && (
+                              <p className="text-xs tabular-nums" style={{ color: '#b45309' }}>
+                                sin no verificados: {formatMoney(billed - unverified)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 
-              {!hasData ? (
-                <p className="text-sm py-8 text-center" style={{ color: 'var(--ed-muted)' }}>
-                  Todavía no hay turnos facturados. Cuando confirmes o completes turnos, acá vas a ver la facturación mes a mes.
-                </p>
-              ) : (
-                <div className="flex items-end gap-2 sm:gap-3 h-44">
-                  {months.map((m) => {
-                    const value = Number(m.revenue);
-                    const pct = value > 0 ? Math.max((value / maxRevenue) * 100, 6) : 2;
-                    return (
-                      <div key={m.month_key} className="flex-1 h-full flex flex-col items-center gap-2 min-w-0">
-                        <div className="flex-1 w-full flex items-end justify-center">
-                          <div
-                            className="w-full max-w-[44px] rounded-t-lg transition-all"
-                            style={{
-                              height: `${pct}%`,
-                              background: value > 0 ? 'var(--color-accent-fill)' : 'var(--ed-surface-hover)',
-                            }}
-                            title={`${monthLabel(m.month_key)}: ${formatMoney(value)} · ${m.appointments_count} turnos`}
-                          />
-                        </div>
-                        <span className="text-[10px] font-semibold capitalize" style={{ color: 'var(--ed-muted)' }}>
-                          {monthLabel(m.month_key)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+              {/* Cierre de caja del día */}
+              <div className="mt-4">
+                <CashCloseSection
+                  day={cashDay}
+                  onDayChange={setCashDay}
+                  timezone={bizTimezone}
+                  cashClose={cashClose}
+                  loading={cashLoading}
+                  error={cashError}
+                  onHelp={() => setHelpKey('cierreCaja')}
+                  onGoToAppointment={(id) => navigate(`/dashboard/agenda?appointment=${id}`)}
+                  onRefunded={() => setCashReloadKey((k) => k + 1)}
+                />
+              </div>
+            </>
+          )}
+        </div>
 
-            {/* Distribución por servicio (tortita) */}
-            {donutSegments.length > 0 && (
+        {/* ============ SECCIÓN 2: ESTADÍSTICAS ============ */}
+        <div>
+          <p className="ed-section-label mb-3">Estadísticas</p>
+
+          {loading ? (
+            <div className="flex justify-center py-16">
+              <LoadingSpinner size="lg" />
+            </div>
+          ) : error ? (
+            <div className="text-center py-16 text-sm" style={{ color: 'var(--ed-muted)' }}>
+              {error}
+            </div>
+          ) : !revenue ? null : (
+            <div className="space-y-4">
+              {/* Stat cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                <StatCard label="Facturación" value={formatMoney(Number(revenue.total_revenue))} hint="total histórica" help="facturacion" onHelp={setHelpKey} />
+                <StatCard label="Cobrado" value={formatMoney(Number(revenue.collected_revenue ?? 0))} hint="plata recibida de verdad" help="cobrado" onHelp={setHelpKey} />
+                <StatCard label="Turnos" value={String(revenue.appointments_count)} hint="confirmados y completados" help="turnos" onHelp={setHelpKey} />
+                <StatCard label="Ticket promedio" value={formatMoney(Number(revenue.avg_ticket))} hint="por turno" help="ticket" onHelp={setHelpKey} />
+                <StatCard
+                  label="Próximos"
+                  value={String(revenue.upcoming_count)}
+                  hint={`${formatMoney(Number(revenue.upcoming_revenue))} por venir`}
+                  help="proximos"
+                  onHelp={setHelpKey}
+                />
+                <StatCard
+                  label="Mejor mes"
+                  value={bestMonth ? formatMoney(Number(bestMonth.revenue)) : '—'}
+                  hint={bestMonth ? monthLabel(bestMonth.month_key) : undefined}
+                  help="mejorMes"
+                  onHelp={setHelpKey}
+                />
+              </div>
+
+              {/* Monthly chart */}
               <div
                 className="rounded-3xl border p-5 sm:p-6"
                 style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}
               >
-                <div className="flex items-center gap-2 mb-5">
-                  <h2 className="text-sm font-bold truncate" style={{ color: 'var(--ed-ink)' }}>Distribución por servicio</h2>
-                  <HelpButton label="Distribución por servicio" onClick={() => setHelpKey('distribucion')} />
+                <div className="flex items-center justify-between gap-2 mb-5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="text-sm font-bold truncate" style={{ color: 'var(--ed-ink)' }}>Últimos 6 meses</h2>
+                    <HelpButton label="Últimos 6 meses" onClick={() => setHelpKey('meses')} />
+                  </div>
+                  {hasData && (
+                    <span className="text-xs shrink-0" style={{ color: 'var(--ed-muted)' }}>
+                      máx {formatMoney(maxRevenue)}
+                    </span>
+                  )}
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-8">
-                  <DonutChart
-                    segments={donutSegments}
-                    centerLabel="Total"
-                    centerValue={compactMoney.format(totalServiceRevenue)}
-                  />
-                  <ul className="flex-1 w-full space-y-2.5 min-w-0">
-                    {donutSegments.map((d) => (
-                      <li key={d.label} className="flex items-center gap-2.5 text-sm min-w-0">
-                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: d.color }} />
-                        <span className="flex-1 truncate" style={{ color: 'var(--ed-ink-soft)' }}>
-                          {d.label}
-                        </span>
-                        <span className="text-xs tabular-nums shrink-0" style={{ color: 'var(--ed-muted)' }}>
-                          {pctOfService(d.value)}%
-                        </span>
-                        <span className="text-sm font-semibold tabular-nums shrink-0" style={{ color: 'var(--ed-ink)', minWidth: '5.5rem', textAlign: 'right' }}>
-                          {formatMoney(d.value)}
-                        </span>
+                {!hasData ? (
+                  <p className="text-sm py-8 text-center" style={{ color: 'var(--ed-muted)' }}>
+                    Todavía no hay turnos facturados. Cuando confirmes o completes turnos, acá vas a ver la facturación mes a mes.
+                  </p>
+                ) : (
+                  <div className="flex items-end gap-2 sm:gap-3 h-44">
+                    {months.map((m) => {
+                      const value = Number(m.revenue);
+                      const pct = value > 0 ? Math.max((value / maxRevenue) * 100, 6) : 2;
+                      return (
+                        <div key={m.month_key} className="flex-1 h-full flex flex-col items-center gap-2 min-w-0">
+                          <div className="flex-1 w-full flex items-end justify-center">
+                            <div
+                              className="w-full max-w-[44px] rounded-t-lg transition-all"
+                              style={{
+                                height: `${pct}%`,
+                                background: value > 0 ? 'var(--color-accent-fill)' : 'var(--ed-surface-hover)',
+                              }}
+                              title={`${monthLabel(m.month_key)}: ${formatMoney(value)} · ${m.appointments_count} turnos`}
+                            />
+                          </div>
+                          <span className="text-[10px] font-semibold capitalize" style={{ color: 'var(--ed-muted)' }}>
+                            {monthLabel(m.month_key)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Distribución por servicio (tortita) */}
+              {donutSegments.length > 0 && (
+                <div
+                  className="rounded-3xl border p-5 sm:p-6"
+                  style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}
+                >
+                  <div className="flex items-center gap-2 mb-5">
+                    <h2 className="text-sm font-bold truncate" style={{ color: 'var(--ed-ink)' }}>Distribución por servicio</h2>
+                    <HelpButton label="Distribución por servicio" onClick={() => setHelpKey('distribucion')} />
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-8">
+                    <DonutChart
+                      segments={donutSegments}
+                      centerLabel="Total"
+                      centerValue={compactMoney.format(totalServiceRevenue)}
+                    />
+                    <ul className="flex-1 w-full space-y-2.5 min-w-0">
+                      {donutSegments.map((d) => (
+                        <li key={d.label} className="flex items-center gap-2.5 text-sm min-w-0">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: d.color }} />
+                          <span className="flex-1 truncate" style={{ color: 'var(--ed-ink-soft)' }}>
+                            {d.label}
+                          </span>
+                          <span className="text-xs tabular-nums shrink-0" style={{ color: 'var(--ed-muted)' }}>
+                            {pctOfService(d.value)}%
+                          </span>
+                          <span className="text-sm font-semibold tabular-nums shrink-0" style={{ color: 'var(--ed-ink)', minWidth: '5.5rem', textAlign: 'right' }}>
+                            {formatMoney(d.value)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+              {/* Por servicio */}
+              {revenue.by_service.length > 0 && (
+                <div
+                  className="rounded-3xl border overflow-hidden"
+                  style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}
+                >
+                  <div className="px-4 sm:px-6 pt-5 pb-3 flex items-center gap-2">
+                    <h2 className="text-sm font-bold truncate" style={{ color: 'var(--ed-ink)' }}>Por servicio</h2>
+                    <HelpButton label="Por servicio" onClick={() => setHelpKey('porServicio')} />
+                  </div>
+
+                  {/* Móvil: lista compacta (la tabla se corta a 360px) */}
+                  <ul className="sm:hidden">
+                    {revenue.by_service.map((s, idx) => (
+                      <li
+                        key={s.name}
+                        className="flex items-center justify-between gap-3 px-4 py-3"
+                        style={idx > 0 ? { borderTop: '1px solid var(--ed-hairline)' } : undefined}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium truncate" style={{ color: 'var(--ed-ink)' }}>
+                            {s.name}
+                          </p>
+                          <p className="text-xs mt-0.5" style={{ color: 'var(--ed-muted)' }}>
+                            {s.times_booked} {s.times_booked === 1 ? 'turno' : 'turnos'} · {pctOfService(s.revenue)}%
+                          </p>
+                        </div>
+                        <p className="text-sm font-semibold tabular-nums shrink-0" style={{ color: 'var(--ed-ink)' }}>
+                          {formatMoney(Number(s.revenue))}
+                        </p>
                       </li>
                     ))}
                   </ul>
-                </div>
-              </div>
-            )}
 
-            {/* Por servicio */}
-            {revenue.by_service.length > 0 && (
-              <div
-                className="rounded-3xl border overflow-hidden"
-                style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}
-              >
-                <div className="px-4 sm:px-6 pt-5 pb-3 flex items-center gap-2">
-                  <h2 className="text-sm font-bold truncate" style={{ color: 'var(--ed-ink)' }}>Por servicio</h2>
-                  <HelpButton label="Por servicio" onClick={() => setHelpKey('porServicio')} />
-                </div>
-
-                {/* Móvil: lista compacta (la tabla se corta a 360px) */}
-                <ul className="sm:hidden">
-                  {revenue.by_service.map((s, idx) => (
-                    <li
-                      key={s.name}
-                      className="flex items-center justify-between gap-3 px-4 py-3"
-                      style={idx > 0 ? { borderTop: '1px solid var(--ed-hairline)' } : undefined}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium truncate" style={{ color: 'var(--ed-ink)' }}>
-                          {s.name}
-                        </p>
-                        <p className="text-xs mt-0.5" style={{ color: 'var(--ed-muted)' }}>
-                          {s.times_booked} {s.times_booked === 1 ? 'turno' : 'turnos'} · {pctOfService(s.revenue)}%
-                        </p>
-                      </div>
-                      <p className="text-sm font-semibold tabular-nums shrink-0" style={{ color: 'var(--ed-ink)' }}>
-                        {formatMoney(Number(s.revenue))}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Desktop: tabla con porcentaje del total */}
-                <table className="hidden sm:table w-full text-sm">
-                  <thead>
-                    <tr style={{ borderTop: '1px solid var(--ed-hairline)' }}>
-                      <th className="text-left px-5 sm:px-6 py-2.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
-                        Servicio
-                      </th>
-                      <th className="text-right px-3 py-2.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
-                        Turnos
-                      </th>
-                      <th className="text-right px-3 py-2.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
-                        Part.
-                      </th>
-                      <th className="text-right px-5 sm:px-6 py-2.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
-                        Facturación
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {revenue.by_service.map((s, idx) => (
-                      <tr key={s.name} style={idx > 0 ? { borderTop: '1px solid var(--ed-hairline)' } : undefined}>
-                        <td className="px-5 sm:px-6 py-3 font-medium truncate max-w-[220px]" style={{ color: 'var(--ed-ink)' }}>
-                          {s.name}
-                        </td>
-                        <td className="text-right px-3 py-3 tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>
-                          {s.times_booked}
-                        </td>
-                        <td className="text-right px-3 py-3 tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>
-                          {pctOfService(s.revenue)}%
-                        </td>
-                        <td className="text-right px-5 sm:px-6 py-3 font-semibold tabular-nums" style={{ color: 'var(--ed-ink)' }}>
-                          {formatMoney(Number(s.revenue))}
-                        </td>
+                  {/* Desktop: tabla con porcentaje del total */}
+                  <table className="hidden sm:table w-full text-sm">
+                    <thead>
+                      <tr style={{ borderTop: '1px solid var(--ed-hairline)' }}>
+                        <th className="text-left px-5 sm:px-6 py-2.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+                          Servicio
+                        </th>
+                        <th className="text-right px-3 py-2.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+                          Turnos
+                        </th>
+                        <th className="text-right px-3 py-2.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+                          Part.
+                        </th>
+                        <th className="text-right px-5 sm:px-6 py-2.5 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)' }}>
+                          Facturación
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
+                    </thead>
+                    <tbody>
+                      {revenue.by_service.map((s, idx) => (
+                        <tr key={s.name} style={idx > 0 ? { borderTop: '1px solid var(--ed-hairline)' } : undefined}>
+                          <td className="px-5 sm:px-6 py-3 font-medium truncate max-w-[220px]" style={{ color: 'var(--ed-ink)' }}>
+                            {s.name}
+                          </td>
+                          <td className="text-right px-3 py-3 tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>
+                            {s.times_booked}
+                          </td>
+                          <td className="text-right px-3 py-3 tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>
+                            {pctOfService(s.revenue)}%
+                          </td>
+                          <td className="text-right px-5 sm:px-6 py-3 font-semibold tabular-nums" style={{ color: 'var(--ed-ink)' }}>
+                            {formatMoney(Number(s.revenue))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Modal de ayuda */}
