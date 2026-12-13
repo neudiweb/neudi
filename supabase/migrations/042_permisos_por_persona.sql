@@ -54,18 +54,19 @@ begin
     raise exception 'NOT_AUTHENTICATED';
   end if;
 
-  select role into v_role from public.business_members
-  where business_id = p_business_id and user_id = auth.uid();
+  select bm.role into v_role from public.business_members bm
+  where bm.business_id = p_business_id and bm.user_id = auth.uid();
   if v_role is null then raise exception 'NOT_MEMBER'; end if;
   if v_role <> 'OWNER' then raise exception 'NOT_OWNER'; end if;
 
   return query
     select m.user_id,
-           coalesce(nullif(p.full_name, ''), p.email),
-           p.email,
+           coalesce(nullif(p.full_name, ''), u.email::text),
+           u.email::text,
            m.role, m.member_title, m.member_phone, m.section_access, m.created_at
     from public.business_members m
     join public.profiles p on p.id = m.user_id
+    join auth.users u on u.id = m.user_id
     where m.business_id = p_business_id
     order by m.created_at;
 end;
@@ -88,13 +89,14 @@ declare
 begin
   if auth.uid() is null then raise exception 'NOT_AUTHENTICATED'; end if;
 
-  select role into v_caller_role from public.business_members
-  where business_id = p_business_id and user_id = auth.uid();
+  select bm.role into v_caller_role from public.business_members bm
+  where bm.business_id = p_business_id and bm.user_id = auth.uid();
   if v_caller_role is null or v_caller_role <> 'OWNER' then raise exception 'NOT_OWNER'; end if;
 
+  -- El email vive en auth.users, no en profiles.
   if p_email is not null and p_email <> '' then
-    select id into v_target from public.profiles
-    where lower(email) = lower(trim(p_email));
+    select u.id into v_target from auth.users u
+    where lower(u.email) = lower(trim(p_email));
     if v_target is null then raise exception 'NO_ACCOUNT'; end if;
   else
     v_target := p_user_id;
@@ -102,8 +104,8 @@ begin
   if v_target is null then raise exception 'INVALID_EMAIL'; end if;
 
   -- Nunca tocar al OWNER del negocio.
-  select role into v_caller_role from public.business_members
-  where business_id = p_business_id and user_id = v_target;
+  select bm.role into v_caller_role from public.business_members bm
+  where bm.business_id = p_business_id and bm.user_id = v_target;
   if v_caller_role = 'OWNER' then raise exception 'CANNOT_MODIFY_OWNER'; end if;
 
   -- Nombre opcional: si viene no vacío, actualiza el perfil.
