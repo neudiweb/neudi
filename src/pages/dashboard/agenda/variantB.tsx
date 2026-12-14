@@ -69,6 +69,8 @@ export function VariantB({ ctx, dayAppointments }: VariantBProps) {
     [viewYear, viewMonth, setSelectedDate]
   );
 
+  const [calOpen, setCalOpen] = React.useState(true);
+
   const isFiltered = filterStatus !== 'all' || searchQuery.trim().length > 0;
 
   const calendarDays = React.useMemo(() => {
@@ -129,10 +131,36 @@ export function VariantB({ ctx, dayAppointments }: VariantBProps) {
         <KpiMini label="Pendientes" value={totalPendingCount} accent />
       </div>
 
+      {/* Mobile: flechita que despliega/oculta el calendario del mes para
+          dejar solo la lista del día. En desktop el calendario siempre
+          está visible (dos columnas). */}
+      <button
+        type="button"
+        onClick={() => setCalOpen((v) => !v)}
+        aria-expanded={calOpen}
+        aria-controls="variant-b-monthgrid"
+        className="sm:hidden inline-flex items-center justify-center gap-1.5 self-center"
+        style={{
+          padding: '7px 16px', fontSize: 12, fontWeight: 600, borderRadius: 999,
+          cursor: 'pointer', background: 'var(--ap-paper-deep)',
+          border: '1px solid var(--ap-hairline)', color: 'var(--ap-ink-soft)',
+        }}
+      >
+        <svg
+          width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+          style={{ transform: calOpen ? 'none' : 'rotate(180deg)', transition: 'transform 0.2s ease' }}
+        >
+          <path d="M18 15l-6-6-6 6" />
+        </svg>
+        {calOpen ? 'Ocultar calendario' : 'Mostrar calendario'}
+      </button>
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
         {/* Month grid */}
         <aside
-          className="ap-card ap-monthgrid-aside min-w-0"
+          id="variant-b-monthgrid"
+          className={`ap-card ap-monthgrid-aside min-w-0${calOpen ? '' : ' max-sm:hidden!'}`}
           style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: 10, alignSelf: 'start' }}
         >
           <div className="ap-monthgrid-head">

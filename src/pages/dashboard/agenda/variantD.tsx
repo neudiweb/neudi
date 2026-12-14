@@ -71,9 +71,9 @@ export function VariantD({ ctx }: VariantDProps) {
     return result;
   }, [weekDays, appointmentsByDate, filterStatus, searchQuery, showPast, localToday]);
 
-  // Mobile vertical = single-day grid; otherwise full week
-  const singleDay = isMobile && subViewMode === 'vertical';
-  const gridDates = singleDay ? [selectedDate] : weekDays;
+  // En mobile la Semanal es SIEMPRE horizontal (la vertical de un día vive
+  // en la vista HOY). Desktop conserva el switch vertical/horizontal.
+  const gridDates = weekDays;
 
   const subViewToggle = (
     <div className="ap-d-toggle" role="tablist" aria-label="Vista sub-grid">
@@ -142,9 +142,9 @@ export function VariantD({ ctx }: VariantDProps) {
         <div className="ap-d-nav-toggle hidden sm:flex">{subViewToggle}</div>
       </div>
 
-      {/* Mobile: view-mode toggle + past toggle, side by side */}
+      {/* Mobile: past toggle only (el switch vertical/horizontal se fue —
+          en mobile la Semanal es siempre horizontal) */}
       <div className="sm:hidden flex items-center justify-center gap-2 flex-wrap">
-        {subViewToggle}
         <PastToggle showPast={showPast} onToggle={onTogglePast} />
       </div>
 
@@ -192,10 +192,10 @@ export function VariantD({ ctx }: VariantDProps) {
             ))}
           </div>
         </div>
-      ) : subViewMode === 'vertical' ? (
-        <VerticalWeekGrid {...gridProps} />
-      ) : (
+      ) : isMobile || subViewMode === 'horizontal' ? (
         <HorizontalWeekGrid {...gridProps} />
+      ) : (
+        <VerticalWeekGrid {...gridProps} />
       )}
     </section>
   );

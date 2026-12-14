@@ -33,7 +33,6 @@ import {
   type Variant,
   type PageCtx,
 } from './shared';
-import { VariantA } from './variantA';
 import { VariantB } from './variantB';
 import { VariantC } from './variantC';
 import { VariantD } from './variantD';
@@ -44,23 +43,25 @@ import '@/agenda.css';
 const VARIANT_STORAGE_KEY = 'agenda-variant';
 const LEGACY_VARIANT_STORAGE_KEY = 'agenda-prueba-variant';
 
-const VALID_VARIANTS = ['a', 'b', 'c', 'd', 'hoy'] as const;
+const VALID_VARIANTS = ['hoy', 'd', 'b', 'c'] as const;
 
 function getStoredVariant(): Variant {
   try {
     const stored = localStorage.getItem(VARIANT_STORAGE_KEY);
     if ((VALID_VARIANTS as readonly string[]).includes(stored ?? '')) return stored as Variant;
-    // One-time migration from the legacy key (first read of the new key)
+    // One-time migration from the legacy key (first read of the new key).
+    // Timeline ('a') quedó oculta: cualquier valor legacy cae en HOY.
     const legacy = localStorage.getItem(LEGACY_VARIANT_STORAGE_KEY);
     if (legacy === 'a' || legacy === 'b' || legacy === 'c' || legacy === 'd') {
-      localStorage.setItem(VARIANT_STORAGE_KEY, legacy);
+      const mapped: Variant = legacy === 'a' ? 'hoy' : legacy;
+      localStorage.setItem(VARIANT_STORAGE_KEY, mapped);
       localStorage.removeItem(LEGACY_VARIANT_STORAGE_KEY);
-      return legacy;
+      return mapped;
     }
   } catch {
     /* localStorage unavailable */
   }
-  return 'a';
+  return 'hoy';
 }
 
 export function AgendaPage() {
@@ -72,10 +73,11 @@ export function AgendaPage() {
 
   const [variant, setVariantState] = React.useState<Variant>(() => {
     const v = getStoredVariant();
-    // Tablero y HOY son de escritorio (sus botones se ocultan en celulares).
-    // Si quedó guardada una vista oculta en mobile, caemos en Timeline para
-    // no dejar al usuario trabado en una vista que no puede cambiar.
-    if ((v === 'c' || v === 'hoy') && window.matchMedia('(max-width: 639px)').matches) return 'a';
+    // En mobile solo viven HOY / Calendario / Semanal (Timeline y Tablero
+    // quedan ocultas). Si quedó guardada una vista no disponible, caemos
+    // en HOY para no dejar al usuario trabado en una vista que no puede
+    // cambiar.
+    if (v === 'c' && window.matchMedia('(max-width: 639px)').matches) return 'hoy';
     return v;
   });
   const [selectedDate, setSelectedDate] = React.useState(() =>
@@ -442,7 +444,6 @@ export function AgendaPage() {
           {/* Variant content — extra bottom room so the floating bar
               never covers the last rows when it slides in */}
           <div className="ap-agenda-content" style={{ marginTop: 22 }}>
-            {variant === 'a' && <VariantA ctx={ctx} dayAppointments={dayAppointments} />}
             {variant === 'b' && <VariantB ctx={ctx} dayAppointments={dayAppointments} />}
             {variant === 'c' && <VariantC ctx={ctx} dayAppointments={dayAppointments} />}
             {variant === 'd' && <VariantD ctx={ctx} />}

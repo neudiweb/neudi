@@ -65,11 +65,10 @@ const variantIcon = (d: Variant) => {
 };
 
 export const VARIANTS: { id: Variant; label: string; icon: React.ReactNode }[] = [
-  { id: 'a', label: 'Timeline', icon: variantIcon('a') },
+  { id: 'hoy', label: 'HOY', icon: variantIcon('hoy') },
+  { id: 'd', label: 'Semanal', icon: variantIcon('d') },
   { id: 'b', label: 'Calendario', icon: variantIcon('b') },
   { id: 'c', label: 'Tablero', icon: variantIcon('c') },
-  { id: 'd', label: 'Semanal', icon: variantIcon('d') },
-  { id: 'hoy', label: 'HOY', icon: variantIcon('hoy') },
 ];
 
 export const STATUS_BAR_COLORS: Record<AppointmentStatusLower, string> = {
@@ -209,6 +208,12 @@ export function VariantToggle({ variant, onChange }: { variant: Variant; onChang
     >
       {VARIANTS.map((v) => {
         const active = v.id === variant;
+        // Orden por breakpoint: desktop = HOY · Semanal · Calendario · Tablero;
+        // mobile (Tablero oculto) = HOY · Calendario · Semanal.
+        const orderClass =
+          v.id === 'd' ? ' max-sm:order-3 sm:order-2'
+          : v.id === 'b' ? ' max-sm:order-2 sm:order-3'
+          : '';
         return (
           <button
             key={v.id}
@@ -218,11 +223,10 @@ export function VariantToggle({ variant, onChange }: { variant: Variant; onChang
             aria-controls={`variant-panel-${v.id}`}
             data-active={active}
             onClick={() => onChange(v.id)}
-            // Tablero y HOY son de escritorio: el segmented control queda
-            // apretado en celulares, así que se ocultan bajo el breakpoint sm.
+            // Tablero es solo de escritorio (se oculta bajo el breakpoint sm).
             // (Trailing `!` — .ap-segmented-btn's unlayered display:inline-flex
             // would otherwise beat Tailwind's layered utilities.)
-            className={`ap-segmented-btn${v.id === 'c' || v.id === 'hoy' ? ' max-sm:hidden!' : ''}`}
+            className={`ap-segmented-btn${v.id === 'c' ? ' max-sm:hidden!' : ''}${orderClass}`}
             aria-label={v.label}
           >
             <span className="inline-flex sm:hidden" aria-hidden="true">{v.icon}</span>

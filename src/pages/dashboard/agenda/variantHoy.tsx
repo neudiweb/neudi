@@ -8,12 +8,12 @@ import {
 } from './shared';
 import {
   VerticalWeekGrid,
+  useIsMobile,
 } from './weeklyGrid';
 
-/* Vista "HOY" (solo escritorio): la misma grilla vertical de un solo día
-   que el modo Semanal-Vertical en mobile, pero en pantalla grande.
-   En celulares la opción no aparece en el switch (el día a ancho
-   completo vive en otro lado de la app móvil). */
+/* Vista "HOY": la grilla vertical de un solo día. En desktop es la grilla
+   completa; en mobile, la compacta (la que antes era el Semanal-Vertical
+   de un día). */
 
 interface VariantHoyProps {
   ctx: PageCtx;
@@ -39,6 +39,10 @@ export function VariantHoy({ ctx }: VariantHoyProps) {
     weekDays,
     bizTimezone,
   } = ctx;
+
+  // En mobile usa la grilla vertical compacta (la misma del Semanal-Vertical
+  // de antes); en desktop, la grilla completa de un día.
+  const isMobile = useIsMobile(768);
 
   const localToday = React.useMemo(() => getTodayInTimezone(bizTimezone), [bizTimezone]);
 
@@ -132,7 +136,7 @@ export function VariantHoy({ ctx }: VariantHoyProps) {
           selectedAppointmentId={selectedAppointment?.id ?? null}
           onOpenAppointment={onOpenAppointment}
           bizTimezone={bizTimezone}
-          isMobile={false}
+          isMobile={isMobile}
           currentUserId={ctx.currentUserId}
         />
       )}
