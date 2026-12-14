@@ -853,7 +853,9 @@ button.ap-card {
   cursor: pointer;
   overflow: hidden;
   pointer-events: auto;
-  box-shadow: var(--ap-shadow-sm);
+  /* Halo del color del fondo: separa visualmente los bloques pegados
+     (vecinos que no se solapan) con una línea fina, sin mover nada. */
+  box-shadow: 0 0 0 1.5px var(--ap-surface), var(--ap-shadow-sm);
   transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
   font-family: inherit;
   line-height: 1.25;
@@ -873,19 +875,19 @@ button.ap-card {
 .ap-appt-pending {
   background: #FEF3C7;
   color: #78350F;
-  box-shadow: var(--ap-shadow-sm), inset 0 0 0 1px #FDE68A;
+  box-shadow: 0 0 0 1.5px var(--ap-surface), var(--ap-shadow-sm), inset 0 0 0 1px #FDE68A;
 }
 [data-theme='pastel-oscuro'] .ap-appt-pending,
 [data-theme='armonioso-oscuro'] .ap-appt-pending {
   background: #3B2F14;
   color: #FDE68A;
-  box-shadow: var(--ap-shadow-sm), inset 0 0 0 1px #57421D;
+  box-shadow: 0 0 0 1.5px var(--ap-surface), var(--ap-shadow-sm), inset 0 0 0 1px #57421D;
 }
 .ap-appt-red { background: #F43F5E; color: #fff; }
 .ap-appt-expired {
   background: transparent;
   color: var(--ap-muted);
-  box-shadow: inset 0 0 0 1.5px var(--ap-hairline);
+  box-shadow: 0 0 0 1.5px var(--ap-surface), inset 0 0 0 1.5px var(--ap-hairline);
   border-style: dashed;
   border-width: 1px;
   border-color: var(--ap-hairline);
@@ -893,7 +895,7 @@ button.ap-card {
 .ap-appt-muted {
   background: var(--ap-paper-deep);
   color: var(--ap-ink-soft);
-  box-shadow: inset 0 0 0 1px var(--ap-hairline);
+  box-shadow: 0 0 0 1.5px var(--ap-surface), inset 0 0 0 1px var(--ap-hairline);
 }
 .ap-appt-selected { outline: 2px solid var(--color-accent-fill); outline-offset: 1px; z-index: 7; }
 .ap-appt-time {
