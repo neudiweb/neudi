@@ -885,7 +885,9 @@ button.ap-card {
 }
 .ap-appt-red { background: #F43F5E; color: #fff; }
 .ap-appt-expired {
-  background: transparent;
+  /* Fondo sólido del tema (no transparente): las líneas de la grilla
+     no traslucen por dentro del bloque. */
+  background: var(--ap-surface);
   color: var(--ap-muted);
   box-shadow: 0 0 0 1.5px var(--ap-surface), inset 0 0 0 1.5px var(--ap-hairline);
   border-style: dashed;
