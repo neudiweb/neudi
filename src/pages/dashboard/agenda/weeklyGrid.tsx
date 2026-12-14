@@ -356,16 +356,19 @@ export function VerticalWeekGrid({
                     const left = apt._colIndex * baseSlot;
                     // Contenido adaptativo por ancho real:
                     // angosta (<60px) → solo la hora;
-                    // muy angosta (<40px) → iniciales apiladas, 1 letra por línea.
+                    // muy angosta (<40px) → iniciales apiladas, 1 letra por línea;
+                    // ancha (≥140px, ocupa casi todo el día) → nombre y hora
+                    // en una sola línea, nombre primero.
                     const slotPx = dayWidthPx > 0 ? (dayWidthPx / apt._colCount) * span : 999;
                     const compact = slotPx < 60;
                     const tiny = slotPx < 40;
+                    const wide = slotPx >= 140;
                     const isSelected = selectedAppointmentId === apt.id;
                     return (
                       <button
                         key={apt.id}
                         type="button"
-                        className={`ap-appt ${appointmentClass(apt.status)}${isSelected ? ' ap-appt-selected' : ''}`}
+                        className={`ap-appt ${appointmentClass(apt.status)}${isSelected ? ' ap-appt-selected' : ''}${wide ? ' ap-appt-row' : ''}`}
                         style={{
                           top: `${Math.max(top, 1)}px`,
                           height: `${height}px`,
@@ -375,17 +378,26 @@ export function VerticalWeekGrid({
                         onClick={() => onOpenAppointment(apt)}
                         aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
                       >
-                        {!tiny && <span className="ap-appt-time">{apt.time}</span>}
-                        {tiny && (
-                          <span className="ap-appt-initials ap-appt-initials-stack" aria-hidden="true">
-                            {initialsOf(apt.clientName)
-                              .split('')
-                              .map((ch, i) => (
-                                <span key={i} className="ap-appt-initials-ch">{ch}</span>
-                              ))}
-                          </span>
+                        {wide ? (
+                          <>
+                            <span className="ap-appt-name">{apt.clientName}</span>
+                            <span className="ap-appt-time">{apt.time}</span>
+                          </>
+                        ) : (
+                          <>
+                            {!tiny && <span className="ap-appt-time">{apt.time}</span>}
+                            {tiny && (
+                              <span className="ap-appt-initials ap-appt-initials-stack" aria-hidden="true">
+                                {initialsOf(apt.clientName)
+                                  .split('')
+                                  .map((ch, i) => (
+                                    <span key={i} className="ap-appt-initials-ch">{ch}</span>
+                                  ))}
+                              </span>
+                            )}
+                            {!compact && !tiny && height >= 22 && <span className="ap-appt-name">{apt.clientName}</span>}
+                          </>
                         )}
-                        {!compact && !tiny && height >= 22 && <span className="ap-appt-name">{apt.clientName}</span>}
                       </button>
                     );
                   })}

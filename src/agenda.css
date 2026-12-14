@@ -916,6 +916,16 @@ button.ap-card {
   text-overflow: ellipsis;
   max-width: 100%;
 }
+/* Bloque ancho (ocupa casi todo el día): nombre y hora en una línea,
+   nombre primero y la hora pegada a la derecha. */
+.ap-appt-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.ap-appt-row .ap-appt-name { flex: 1; min-width: 0; }
+.ap-appt-row .ap-appt-time { flex-shrink: 0; }
+
 /* Iniciales para bloques diminutos (columnas muy angostas). */
 .ap-appt-initials {
   font-size: 9.5px;
