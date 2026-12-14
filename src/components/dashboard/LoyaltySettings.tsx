@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { supabase, type Service } from '@/lib/supabase';
+import { DropdownSelect } from '@/components/common/DropdownSelect';
 import {
   type LoyaltyProgramInput,
   getLoyaltyProgram,
@@ -179,16 +180,15 @@ export function LoyaltySettings({ businessId }: { businessId: string }) {
               </label>
               {rewardType === 'free_service' && (
                 <div className="ml-6 flex flex-col gap-2">
-                  <select
+                  <DropdownSelect
                     value={anyService ? '' : rewardServiceId}
-                    onChange={(e) => { setRewardServiceId(e.target.value); setAnyService(false); }}
-                    className="ed-input"
-                  >
-                    <option value="">Elegí un servicio…</option>
-                    {services.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name}</option>
-                    ))}
-                  </select>
+                    onChange={(v) => { setRewardServiceId(v); setAnyService(false); }}
+                    ariaLabel="Servicio premiado"
+                    options={[
+                      { value: '', label: 'Elegí un servicio…' },
+                      ...services.map((s) => ({ value: s.id, label: s.name })),
+                    ]}
+                  />
                   <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: 'var(--ed-ink-soft)' }}>
                     <input
                       type="checkbox"

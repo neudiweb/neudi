@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAccess } from '@/hooks/useAccess';
 import { supabase } from '@/lib/supabase';
 import { getTeamMembers, roleLabel, type TeamMember } from '@/services/teamService';
+import { DropdownSelect } from '@/components/common/DropdownSelect';
 import {
   type LoyaltyProgram,
   getLoyaltyProgram,
@@ -1177,36 +1178,38 @@ export function AppointmentModal({
               )}
             </div>
           </div>
-        </div>
 
-        {/* Fidelidad: estampitas del cliente + canje de premio */}
-        {loyalty && canManage && (
-          <div className="ap-card" style={{ padding: '12px 14px' }}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 4 }}>Fidelidad</p>
-                <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--ap-ink)' }}>
-                  {Math.min(loyalty.progress, loyalty.program.visits_required)}/{loyalty.program.visits_required} ★
-                  {loyalty.ready && (
-                    <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 600, color: 'var(--color-accent-ink)' }}>
-                      ¡Premio disponible!
-                    </span>
-                  )}
-                </p>
-                {loyalty.ready && (
-                  <p style={{ fontSize: 12, color: 'var(--ap-muted)', marginTop: 2 }}>
-                    {rewardLabel(loyalty.program, loyalty.serviceName)}
-                  </p>
-                )}
-              </div>
+          {/* Fidelidad: estampitas + canje, a la derecha del todo del mismo
+              row del cliente (sin recuadro propio que sume altura). */}
+          {loyalty && canManage && (
+            <div
+              style={{
+                marginLeft: 'auto', flexShrink: 0,
+                display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6,
+              }}
+            >
+              <span
+                title={loyalty.ready ? rewardLabel(loyalty.program, loyalty.serviceName) : 'Estampitas de fidelidad'}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap',
+                  padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700,
+                  background: loyalty.ready
+                    ? 'var(--color-accent-600)'
+                    : 'color-mix(in srgb, var(--color-accent-fill) 12%, transparent)',
+                  color: loyalty.ready ? '#fff' : 'var(--color-accent-ink)',
+                }}
+              >
+                {Math.min(loyalty.progress, loyalty.program.visits_required)}/{loyalty.program.visits_required} ★
+                {loyalty.ready && ' ¡Premio!'}
+              </span>
               {loyalty.ready && (
                 <button
                   type="button"
                   onClick={() => void handleRedeem()}
                   disabled={loyaltyBusy}
                   style={{
-                    flexShrink: 0, padding: '8px 14px', fontSize: 13, fontWeight: 700,
-                    borderRadius: 10, cursor: loyaltyBusy ? 'wait' : 'pointer',
+                    padding: '6px 12px', fontSize: 12, fontWeight: 700, borderRadius: 10,
+                    cursor: loyaltyBusy ? 'wait' : 'pointer',
                     background: 'var(--color-accent-600)', color: '#fff', border: 'none',
                     opacity: loyaltyBusy ? 0.6 : 1,
                   }}
@@ -1215,43 +1218,48 @@ export function AppointmentModal({
                 </button>
               )}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Personal asignado — quién da el turno. Cualquier miembro con
             acceso a Agenda puede asignar (UPDATE directo de la columna). */}
         <div className="ap-card" style={{ padding: '12px 14px' }}>
-          <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 8 }}>Personal asignado</p>
+          {/* El dato de "es tu turno / a cargo de" va a la derecha del título
+              para no gastar una línea extra. */}
+          <div className="flex items-center justify-between gap-2" style={{ marginBottom: 8 }}>
+            <p className="ap-kicker" style={{ fontSize: 9 }}>Personal asignado</p>
+            {assignedName && (
+              <p style={{ fontSize: 11, color: 'var(--ap-muted)', margin: 0, textAlign: 'right' }}>
+                {appointment.assignedEmployeeId === user?.id
+                  ? 'Es tu turno: en la grilla lo vas a ver destacado.'
+                  : `A cargo de ${assignedName}.`}
+              </p>
+            )}
+          </div>
           {canManage ? (
-            <select
+            <DropdownSelect
               value={appointment.assignedEmployeeId ?? ''}
               disabled={assignSaving}
-              onChange={(e) => { void handleAssignChange(e.target.value); }}
-              aria-label="Personal asignado al turno"
-              style={{
-                width: '100%', padding: '9px 12px', fontSize: 14, fontWeight: 600,
+              onChange={(v) => { void handleAssignChange(v); }}
+              ariaLabel="Personal asignado al turno"
+              triggerClassName="ed-input flex items-center justify-between gap-2 text-left"
+              triggerStyle={{
+                padding: '9px 12px', fontSize: 14, fontWeight: 600,
                 borderRadius: 12, cursor: assignSaving ? 'wait' : 'pointer',
                 background: 'var(--ap-surface)', color: 'var(--ap-ink)',
                 border: '1.5px solid var(--ap-border)',
               }}
-            >
-              <option value="">Sin asignar</option>
-              {assignMembers.map((m) => (
-                <option key={m.user_id} value={m.user_id}>
-                  {m.full_name}{m.user_id === user?.id ? ' (vos)' : ''} · {m.member_title || roleLabel(m.role)}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: 'Sin asignar' },
+                ...assignMembers.map((m) => ({
+                  value: m.user_id,
+                  label: `${m.full_name}${m.user_id === user?.id ? ' (vos)' : ''} · ${m.member_title || roleLabel(m.role)}`,
+                })),
+              ]}
+            />
           ) : (
             <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ap-ink)', margin: 0 }}>
               {assignedName ?? 'Sin asignar'}
-            </p>
-          )}
-          {assignedName && (
-            <p style={{ fontSize: 11, color: 'var(--ap-muted)', margin: '6px 0 0' }}>
-              {appointment.assignedEmployeeId === user?.id
-                ? 'Es tu turno: en la grilla lo vas a ver destacado.'
-                : `A cargo de ${assignedName}.`}
             </p>
           )}
           {assignError && (
