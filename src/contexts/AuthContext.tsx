@@ -26,6 +26,7 @@ export interface UserBusiness {
 }
 
 export interface User {
+  id: string;
   email: string;
   businessName: string;
   businessSlug: string;
@@ -111,8 +112,9 @@ function mapRawBusiness(b: RawUserBusiness): UserBusiness {
   };
 }
 
-function mapProfileToUser(fullName: string | null, email: string, businessSlug: string, businessId: string, hasProAccess: boolean, businesses: UserBusiness[]): User {
+function mapProfileToUser(userId: string, fullName: string | null, email: string, businessSlug: string, businessId: string, hasProAccess: boolean, businesses: UserBusiness[]): User {
   return {
+    id: userId,
     email,
     businessName: fullName ?? '',
     businessSlug,
@@ -178,6 +180,7 @@ async function loadUserFromSession(): Promise<AuthState> {
     const primaryBiz = savedBiz ?? userBusinesses.find(b => b.hasAccess) ?? userBusinesses[0];
 
     const user = mapProfileToUser(
+      session.user.id,
       profile.full_name,
       session.user.email ?? '',
       primaryBiz.slug,
@@ -407,6 +410,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .maybeSingle() as { data: { full_name: string } | null; error: unknown };
 
       const user = mapProfileToUser(
+        session.data.session?.user.id ?? '',
         profile?.full_name ?? '',
         session.data.session?.user.email ?? '',
         target.slug,

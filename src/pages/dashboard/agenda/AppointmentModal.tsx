@@ -7,6 +7,7 @@ import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index'
 import { useAuth } from '@/contexts/AuthContext';
 import { useAccess } from '@/hooks/useAccess';
 import { supabase } from '@/lib/supabase';
+import { getTeamMembers, roleLabel, type TeamMember } from '@/services/teamService';
 import { createDepositPaymentLink, recordManualPayment, updateAppointmentServices, type ServiceOverlapConflict } from '@/services/appointmentService';
 import { buildGoogleCalendarUrl } from '@/utils/googleCalendar';
 import { ApStatusBadge } from './shared';
@@ -101,7 +102,7 @@ export function AppointmentModal({
   // leaving the app; closing from the UI keeps the history stack in sync.
   useModalBackGesture(true, onClose);
 
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const access = useAccess();
   /** Modo solo lectura (agenda en 'read'): se ve el detalle, pero nada se edita. */
   const canManage = access.canEdit('agenda');
@@ -211,6 +212,50 @@ export function AppointmentModal({
       setEditError('No se pudo guardar. Intentá de nuevo.');
     } finally {
       setEditSaving(false);
+    }
+  };
+
+  // ── Personal asignado al turno ────────────────────────────────────────────
+  // El roster sale de get_business_members (visible para todo miembro). Se
+  // guarda con UPDATE directo de assigned_employee_id (la RLS lo permite).
+  const [assignMembers, setAssignMembers] = React.useState<TeamMember[]>([]);
+  const [assignSaving, setAssignSaving] = React.useState(false);
+  const [assignError, setAssignError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!businessId) return;
+    let cancelled = false;
+    (async () => {
+      const { members } = await getTeamMembers(businessId);
+      if (!cancelled) setAssignMembers(members);
+    })();
+    return () => { cancelled = true; };
+  }, [businessId]);
+
+  const assignedName = React.useMemo(() => {
+    const id = appointment.assignedEmployeeId ?? null;
+    if (!id) return null;
+    return assignMembers.find((m) => m.user_id === id)?.full_name ?? null;
+  }, [appointment.assignedEmployeeId, assignMembers]);
+
+  const handleAssignChange = async (userId: string) => {
+    const value = userId || null;
+    setAssignSaving(true);
+    setAssignError(null);
+    try {
+      const { error } = await ((supabase as any)
+        .from('appointments')
+        .update({ assigned_employee_id: value })
+        .eq('id', appointment.id)) as { error: string | null };
+      if (error) throw error;
+      // Refresca la agenda y vuelve a traer el detalle con el dato nuevo.
+      onRefetch?.();
+      onClientEdited?.(appointment.id);
+    } catch (e) {
+      console.error('Error asignando personal:', e);
+      setAssignError('No se pudo guardar. Intentá de nuevo.');
+    } finally {
+      setAssignSaving(false);
     }
   };
 
@@ -1037,6 +1082,47 @@ export function AppointmentModal({
               )}
             </div>
           </div>
+        </div>
+
+        {/* Personal asignado — quién da el turno. Cualquier miembro con
+            acceso a Agenda puede asignar (UPDATE directo de la columna). */}
+        <div className="ap-card" style={{ padding: '12px 14px' }}>
+          <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 8 }}>Personal asignado</p>
+          {canManage ? (
+            <select
+              value={appointment.assignedEmployeeId ?? ''}
+              disabled={assignSaving}
+              onChange={(e) => { void handleAssignChange(e.target.value); }}
+              aria-label="Personal asignado al turno"
+              style={{
+                width: '100%', padding: '9px 12px', fontSize: 14, fontWeight: 600,
+                borderRadius: 12, cursor: assignSaving ? 'wait' : 'pointer',
+                background: 'var(--ap-surface)', color: 'var(--ap-ink)',
+                border: '1.5px solid var(--ap-border)',
+              }}
+            >
+              <option value="">Sin asignar</option>
+              {assignMembers.map((m) => (
+                <option key={m.user_id} value={m.user_id}>
+                  {m.full_name}{m.user_id === user?.id ? ' (vos)' : ''} · {m.member_title || roleLabel(m.role)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--ap-ink)', margin: 0 }}>
+              {assignedName ?? 'Sin asignar'}
+            </p>
+          )}
+          {assignedName && (
+            <p style={{ fontSize: 11, color: 'var(--ap-muted)', margin: '6px 0 0' }}>
+              {appointment.assignedEmployeeId === user?.id
+                ? 'Es tu turno: en la grilla lo vas a ver destacado.'
+                : `A cargo de ${assignedName}.`}
+            </p>
+          )}
+          {assignError && (
+            <p style={{ fontSize: 12, color: 'var(--ap-danger, #F43F5E)', margin: '6px 0 0' }}>{assignError}</p>
+          )}
         </div>
 
         {/* Time — compacto: la fecha reemplaza al título "Horario" (centrada

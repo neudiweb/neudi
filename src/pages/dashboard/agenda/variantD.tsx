@@ -121,6 +121,7 @@ export function VariantD({ ctx }: VariantDProps) {
     onOpenAppointment: onOpenAppointment,
     bizTimezone,
     isMobile,
+    currentUserId: ctx.currentUserId,
   };
 
   return (

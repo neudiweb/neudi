@@ -570,6 +570,8 @@ export interface PageCtx {
   onOpenAppointment: (apt: AgendaAppointment) => void;
   onClearFilters: () => void;
   weekDays: string[];
+  /** Id del usuario autenticado (para resaltar "mi turno" en la grilla). */
+  currentUserId: string | null;
 }
 /* ----------------------------------------------------------------
    Shared filter bar (search + status chips + past toggle)

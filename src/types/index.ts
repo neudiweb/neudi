@@ -119,4 +119,6 @@ export interface SelectedAppointment {
   updatedAt?: string;
   serviceId?: string;
   serviceDetails?: Array<{ name: string; price: number; duration_minutes: number }>;
+  /** Miembro del equipo asignado al turno (profiles.id) o null. */
+  assignedEmployeeId?: string | null;
 }

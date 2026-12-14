@@ -64,7 +64,7 @@ function getStoredVariant(): Variant {
 }
 
 export function AgendaPage() {
-  const { businessSlug } = useAuth();
+  const { businessSlug, user } = useAuth();
   const access = useAccess();
   /** 'read' en agenda → se puede ver pero no crear, reprogramar ni cambiar estados. */
   const canManage = access.canEdit('agenda');
@@ -241,6 +241,7 @@ export function AgendaPage() {
         .select(
           `id, customer_name, customer_phone, customer_email, start_at, end_at, status,
            deposit_amount, deposit_channel, payment_status, hold_expires_at, created_at, updated_at,
+           assigned_employee_id,
            appointment_services:appointment_services(service_id, service_name, price, duration_minutes)`
         )
         .eq('id', id)
@@ -276,6 +277,7 @@ export function AgendaPage() {
         depositChannel: apt.deposit_channel ?? null,
         paymentStatus: apt.payment_status ?? 'none',
         holdExpiresAt: apt.hold_expires_at ?? null,
+        assignedEmployeeId: apt.assigned_employee_id ?? null,
         createdAt: apt.created_at,
         updatedAt: apt.updated_at,
       });
@@ -350,6 +352,7 @@ export function AgendaPage() {
     onOpenAppointment,
     onClearFilters,
     weekDays,
+    currentUserId: user?.id ?? null,
   };
 
   if (!access.canSee('agenda')) {

@@ -900,6 +900,22 @@ button.ap-card {
   box-shadow: 0 0 0 1.5px var(--ap-surface), inset 0 0 0 1px var(--ap-hairline);
 }
 .ap-appt-selected { outline: 2px solid var(--color-accent-fill); outline-offset: 1px; z-index: 7; }
+/* "Mi turno": anillo pulsante del color de acento para los turnos asignados
+   al usuario actual. Va por outline (no reemplaza el box-shadow/halo ni el
+   color del estado); late en loop para que se note de un vistazo. */
+@keyframes ap-mine-pulse {
+  0%, 100% { outline-color: color-mix(in srgb, var(--color-accent-500) 40%, transparent); }
+  50% { outline-color: var(--color-accent-500); }
+}
+.ap-appt-mine {
+  outline: 2px solid var(--color-accent-500);
+  outline-offset: 1px;
+  animation: ap-mine-pulse 1.6s ease-in-out infinite;
+  z-index: 5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ap-appt-mine { animation: none; }
+}
 .ap-appt-time {
   font-family: var(--ap-font-mono);
   font-size: 9.5px;

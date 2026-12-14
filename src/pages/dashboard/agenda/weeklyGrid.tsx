@@ -187,6 +187,7 @@ interface VerticalWeekGridProps {
   onOpenAppointment: (apt: AgendaAppointment) => void;
   bizTimezone: string;
   isMobile: boolean;
+  currentUserId?: string | null;
 }
 
 export function VerticalWeekGrid({
@@ -200,6 +201,7 @@ export function VerticalWeekGrid({
   onOpenAppointment,
   bizTimezone,
   isMobile,
+  currentUserId,
 }: VerticalWeekGridProps) {
   const now = useNow(bizTimezone);
   const HOUR_HEIGHT = isMobile ? 44 : 56;
@@ -322,7 +324,7 @@ export function VerticalWeekGrid({
                       <button
                         key={apt.id}
                         type="button"
-                        className={`ap-appt ${appointmentClass(apt.status)}${isSelected ? ' ap-appt-selected' : ''}${wide ? ' ap-appt-row' : ''}`}
+                        className={`ap-appt ${appointmentClass(apt.status)}${isSelected ? ' ap-appt-selected' : ''}${currentUserId && apt.assignedEmployeeId === currentUserId ? ' ap-appt-mine' : ''}${wide ? ' ap-appt-row' : ''}`}
                         style={{
                           top: `${Math.max(top, 1)}px`,
                           height: `${height}px`,
@@ -385,6 +387,7 @@ interface HorizontalWeekGridProps {
   onOpenAppointment: (apt: AgendaAppointment) => void;
   bizTimezone: string;
   isMobile: boolean;
+  currentUserId?: string | null;
 }
 
 export function HorizontalWeekGrid({
@@ -398,6 +401,7 @@ export function HorizontalWeekGrid({
   onOpenAppointment,
   bizTimezone,
   isMobile,
+  currentUserId,
 }: HorizontalWeekGridProps) {
   const now = useNow(bizTimezone);
   const DAY_LABEL_WIDTH = isMobile ? 56 : 76;
@@ -527,7 +531,7 @@ export function HorizontalWeekGrid({
                       <button
                         key={apt.id}
                         type="button"
-                        className={`ap-hweek-appt ${appointmentClass(apt.status)}${isSel ? ' ap-appt-selected' : ''}`}
+                        className={`ap-hweek-appt ${appointmentClass(apt.status)}${isSel ? ' ap-appt-selected' : ''}${currentUserId && apt.assignedEmployeeId === currentUserId ? ' ap-appt-mine' : ''}`}
                         style={{ left: `${start * HOUR_PX}px`, top: `${top}px`, width: `max(30px, ${(apt.totalDuration / 60) * HOUR_PX}px)`, height: `${APPT_ROW_HEIGHT}px` }}
                         onClick={() => onOpenAppointment(apt)}
                         aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}

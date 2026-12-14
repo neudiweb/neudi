@@ -133,6 +133,7 @@ export function VariantHoy({ ctx }: VariantHoyProps) {
           onOpenAppointment={onOpenAppointment}
           bizTimezone={bizTimezone}
           isMobile={false}
+          currentUserId={ctx.currentUserId}
         />
       )}
     </section>

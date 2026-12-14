@@ -4,6 +4,8 @@ import { Modal } from '@/components/ui/Modal';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 import { supabase, type Service } from '@/lib/supabase';
 import { getAvailableSlots } from '@/services/appointmentService';
+import { getTeamMembers, roleLabel, type TeamMember } from '@/services/teamService';
+import { useAuth } from '@/contexts/AuthContext';
 import { buildTimestampISO, getTodayInTimezone, parseLocalDate } from '@/utils/dateTime';
 import { CalendarPicker } from '@/components/ui/CalendarPicker';
 
@@ -43,6 +45,21 @@ export function AddAppointmentModal({
   const [addSlots, setAddSlots] = React.useState<Array<{ time: string; available: boolean }>>([]);
   const [addLoadingSlots, setAddLoadingSlots] = React.useState(false);
   const [serviceSearch, setServiceSearch] = React.useState('');
+  // Personal asignado al turno (opcional). Se guarda con un UPDATE directo
+  // apenas la RPC de creación devuelve el id del turno.
+  const { user } = useAuth();
+  const [teamMembers, setTeamMembers] = React.useState<TeamMember[]>([]);
+  const [formAssigned, setFormAssigned] = React.useState('');
+
+  React.useEffect(() => {
+    if (!businessId) return;
+    let cancelled = false;
+    (async () => {
+      const { members } = await getTeamMembers(businessId);
+      if (!cancelled) setTeamMembers(members);
+    })();
+    return () => { cancelled = true; };
+  }, [businessId]);
 
   const fetchServices = React.useCallback(async (bizId: string) => {
     if (!bizId) return;
@@ -223,6 +240,18 @@ export function AddAppointmentModal({
           onError(errorMsg);
         }
         return;
+      }
+
+      // Personal asignado (opcional): UPDATE directo tras la creación.
+      if (formAssigned && appointmentData.appointment_id) {
+        try {
+          await ((supabase as any)
+            .from('appointments')
+            .update({ assigned_employee_id: formAssigned })
+            .eq('id', appointmentData.appointment_id)) as { error: string | null };
+        } catch (e) {
+          console.error('Error asignando personal al turno nuevo:', e);
+        }
       }
 
       onSaved({
@@ -431,6 +460,23 @@ export function AddAppointmentModal({
               )}
             </div>
           )}
+
+          {/* Personal asignado (opcional) */}
+          <div>
+            <label className="block text-sm font-semibold text-[var(--ed-ink)] mb-2">Personal asignado (opcional)</label>
+            <select
+              value={formAssigned}
+              onChange={(e) => setFormAssigned(e.target.value)}
+              className="w-full border border-[var(--ed-hairline)] rounded-xl px-4 py-3 text-sm bg-[var(--ed-surface)] text-[var(--ed-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-fill)] focus:border-transparent transition-all"
+            >
+              <option value="">Sin asignar</option>
+              {teamMembers.map((m) => (
+                <option key={m.user_id} value={m.user_id}>
+                  {m.full_name}{m.user_id === user?.id ? ' (vos)' : ''} · {m.member_title || roleLabel(m.role)}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {/* Notes */}
           <div>

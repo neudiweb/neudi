@@ -27,6 +27,8 @@ export interface AgendaAppointment {
   paymentStatus?: string;
   holdExpiresAt?: string | null;
   serviceDetails?: Array<{ name: string; price: number; duration_minutes: number }>;
+  /** Miembro del equipo asignado al turno (profiles.id) o null. */
+  assignedEmployeeId?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -148,6 +150,7 @@ export function useAgendaData(
               paymentStatus: apt.payment_status ?? 'none',
               holdExpiresAt: apt.hold_expires_at ?? null,
               serviceDetails: serviceDetails.length > 0 ? serviceDetails : undefined,
+              assignedEmployeeId: apt.assigned_employee_id ?? null,
               createdAt: apt.created_at,
               updatedAt: apt.updated_at,
             };
