@@ -320,45 +320,21 @@ export function VerticalWeekGrid({
             <div aria-hidden="true" />
             {dates.map((date) => {
               const placed = computeOverlaps(filteredByDate[date] || []);
-              // Intervalos por columna del cluster: sirven para el ancho
-              // proporcional real — un bloque se estira hacia la derecha
-              // mientras las columnas vecinas estén libres en su horario.
-              const colsByCluster = new Map<number, { start: number; end: number; col: number }[]>();
-              for (const a of placed) {
-                const s = minutesOfDay(a.time);
-                const arr = colsByCluster.get(a._cluster) ?? [];
-                arr.push({ start: s, end: s + a.totalDuration, col: a._colIndex });
-                colsByCluster.set(a._cluster, arr);
-              }
               return (
                 <div key={date} className="ap-week-apptcol">
                   {placed.map((apt) => {
                     const top = (minutesOfDay(apt.time) / 60) * HOUR_HEIGHT;
                     const height = Math.max((apt.totalDuration / 60) * HOUR_HEIGHT, isMobile ? 16 : 20);
-                    const baseSlot = 100 / apt._colCount;
-                    // Ancho proporcional real: poco solapamiento → bloque más
-                    // grande (se estira a las columnas libres de su derecha);
-                    // mucho solapamiento → bloques parejos y angostos.
-                    let span = 1;
-                    if (apt._colCount > 1) {
-                      const list = colsByCluster.get(apt._cluster) ?? [];
-                      const s = minutesOfDay(apt.time);
-                      const e = s + apt.totalDuration;
-                      while (apt._colIndex + span < apt._colCount) {
-                        const blocked = list.some(
-                          (o) => o.col === apt._colIndex + span && o.start < e - 0.01 && o.end > s + 0.01
-                        );
-                        if (blocked) break;
-                        span += 1;
-                      }
-                    }
-                    const slotWidth = baseSlot * span;
-                    const left = apt._colIndex * baseSlot;
+                    // Solapamiento como siempre: los turnos que se pisan
+                    // reparten el ancho parejo dentro de SU cluster; los que
+                    // no se pisan con nadie ocupan el día completo.
+                    const slotWidth = 100 / apt._colCount;
+                    const left = apt._colIndex * slotWidth;
                     // Contenido adaptativo por ancho real:
                     // muy angosta (<40px) → iniciales apiladas, 1 letra por línea;
-                    // ancha (≥140px) → nombre y hora en una línea, nombre primero;
-                    // el resto → solo el nombre (la hora ya se lee en la grilla).
-                    const slotPx = dayWidthPx > 0 ? (dayWidthPx / apt._colCount) * span : 999;
+                    // ancha (≥140px) → nombre y hora en una línea;
+                    // el resto → nombre arriba y hora abajo del nombre.
+                    const slotPx = dayWidthPx > 0 ? dayWidthPx / apt._colCount : 999;
                     const tiny = slotPx < 40;
                     const wide = slotPx >= 140;
                     const isSelected = selectedAppointmentId === apt.id;
@@ -390,7 +366,10 @@ export function VerticalWeekGrid({
                               ))}
                           </span>
                         ) : (
-                          <span className="ap-appt-name">{apt.clientName}</span>
+                          <>
+                            <span className="ap-appt-name">{apt.clientName}</span>
+                            <span className="ap-appt-time">{apt.time}</span>
+                          </>
                         )}
                       </button>
                     );
@@ -563,6 +542,7 @@ export function HorizontalWeekGrid({
                     const start = minutesOfDay(apt.time) / 60;
                     const top = 4 + apt._rowIndex * (APPT_ROW_HEIGHT + APPT_ROW_GAP);
                     const isSel = selectedAppointmentId === apt.id;
+                    const widthPx = Math.max(30, (apt.totalDuration / 60) * HOUR_PX);
                     return (
                       <button
                         key={apt.id}
@@ -573,7 +553,9 @@ export function HorizontalWeekGrid({
                         aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
                       >
                         <span className="ap-hweek-appt-name">{apt.clientName}</span>
-                        {!isMobile && (
+                        {/* La hora solo si el bloque tiene lugar: el nombre
+                            va primero y nunca se come la legibilidad. */}
+                        {!isMobile && widthPx >= 90 && (
                           <span className="ap-hweek-appt-time">{apt.time}</span>
                         )}
                       </button>
