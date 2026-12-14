@@ -565,15 +565,19 @@ export function DashboardServices() {
     );
   };
 
-  const ListRow = ({ service }: { service: ServiceItem }) => (
+  const ListRow = ({ service }: { service: ServiceItem }) => {
+    const b = priceBreakdown(service.price);
+    return (
     <div
       className="ed-card"
       style={{ padding: 0, overflow: 'hidden', opacity: service.is_active ? 1 : 0.6 }}
     >
       <div className="p-4 sm:p-5">
-        {/* Mobile: 2 rows */}
-        <div className="flex flex-col gap-3 sm:hidden">
-          <div className="flex items-center gap-3.5">
+        {/* Mobile: lista compacta — los 3 controles (editar/borrar/switch)
+            apilados arriba a la derecha del nombre; el detalle "sin
+            impuestos / en efectivo" abajo a la derecha. Desktop no cambia. */}
+        <div className="flex flex-col gap-2 sm:hidden">
+          <div className="flex items-start gap-3">
             <div
               className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center"
               style={{
@@ -598,11 +602,25 @@ export function DashboardServices() {
                 <DepositChip service={service} />
               </div>
             </div>
+            {canEdit && (
+              <div className="flex flex-col items-center gap-1.5 flex-shrink-0">
+                <EditButton service={service} className="inline-flex items-center justify-center w-8 h-8 rounded-lg transition-transform active:scale-95" />
+                <DeleteButton service={service} className="inline-flex items-center justify-center w-8 h-8 rounded-lg transition-transform active:scale-95" />
+                <Toggle service={service} />
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center justify-between gap-5">
-            <div className="flex items-center gap-5">
-              <PriceBreakdown service={service} />
+          <div className="flex items-end justify-between gap-4">
+            <div className="flex items-end gap-4 min-w-0">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest mb-0.5" style={{ color: 'var(--ed-muted)' }}>
+                  Precio real
+                </p>
+                <p className="text-lg font-bold leading-none" style={{ color: 'var(--ed-ink)', fontFamily: 'var(--ed-font-display)' }}>
+                  {formatPrice(service.price)}
+                </p>
+              </div>
               <div className="flex flex-col items-center gap-0.5">
                 <div
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
@@ -620,15 +638,22 @@ export function DashboardServices() {
               </div>
             </div>
 
-            <div className="flex flex-col items-end gap-1.5">
-              {canEdit && (
-              <div className="flex items-center gap-1.5">
-                <EditButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
-                <DeleteButton service={service} className="inline-flex items-center justify-center w-9 h-9 rounded-lg transition-transform active:scale-95" />
-              </div>
-              )}
-              {canEdit && <Toggle service={service} />}
-            </div>
+            {(b.taxTotal > 0 || b.discPct > 0) && (
+              <p className="text-right text-[11px] flex-shrink-0 max-w-[55%]" style={{ color: 'var(--ed-muted)' }}>
+                {b.taxTotal > 0 && (
+                  <>
+                    sin impuestos: <span className="font-semibold tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>{formatPrice(b.sinImpuestos)}</span>
+                  </>
+                )}
+                {b.taxTotal > 0 && b.discPct > 0 && ' · '}
+                {b.discPct > 0 && (
+                  <>
+                    en efectivo: <span className="font-semibold tabular-nums" style={{ color: 'var(--color-accent-ink, var(--color-accent-700))' }}>{formatPrice(b.cashPrice)}</span>
+                    {' '}· −{b.discPct}%
+                  </>
+                )}
+              </p>
+            )}
           </div>
         </div>
 
@@ -693,6 +718,7 @@ export function DashboardServices() {
       </div>
     </div>
   );
+  };
 
   if (!access.canSee('services')) {
     return <NoAccess sectionLabel="de Servicios" currentTab="services" />;
