@@ -355,10 +355,11 @@ export function VerticalWeekGrid({
                     const slotWidth = baseSlot * span;
                     const left = apt._colIndex * baseSlot;
                     // Contenido adaptativo por ancho real:
-                    // angosta → solo la hora; diminuta → iniciales.
+                    // angosta (<60px) → solo la hora;
+                    // muy angosta (<40px) → iniciales apiladas, 1 letra por línea.
                     const slotPx = dayWidthPx > 0 ? (dayWidthPx / apt._colCount) * span : 999;
                     const compact = slotPx < 60;
-                    const tiny = slotPx < 26;
+                    const tiny = slotPx < 40;
                     const isSelected = selectedAppointmentId === apt.id;
                     return (
                       <button
@@ -375,7 +376,15 @@ export function VerticalWeekGrid({
                         aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
                       >
                         {!tiny && <span className="ap-appt-time">{apt.time}</span>}
-                        {tiny && <span className="ap-appt-initials">{initialsOf(apt.clientName)}</span>}
+                        {tiny && (
+                          <span className="ap-appt-initials ap-appt-initials-stack" aria-hidden="true">
+                            {initialsOf(apt.clientName)
+                              .split('')
+                              .map((ch, i) => (
+                                <span key={i} className="ap-appt-initials-ch">{ch}</span>
+                              ))}
+                          </span>
+                        )}
                         {!compact && !tiny && height >= 22 && <span className="ap-appt-name">{apt.clientName}</span>}
                       </button>
                     );
