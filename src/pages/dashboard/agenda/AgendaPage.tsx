@@ -37,16 +37,19 @@ import { VariantA } from './variantA';
 import { VariantB } from './variantB';
 import { VariantC } from './variantC';
 import { VariantD } from './variantD';
+import { VariantHoy } from './variantHoy';
 import { HolidaysStrip } from './HolidaysStrip';
 import '@/agenda.css';
 
 const VARIANT_STORAGE_KEY = 'agenda-variant';
 const LEGACY_VARIANT_STORAGE_KEY = 'agenda-prueba-variant';
 
+const VALID_VARIANTS = ['a', 'b', 'c', 'd', 'hoy'] as const;
+
 function getStoredVariant(): Variant {
   try {
     const stored = localStorage.getItem(VARIANT_STORAGE_KEY);
-    if (stored === 'a' || stored === 'b' || stored === 'c' || stored === 'd') return stored;
+    if ((VALID_VARIANTS as readonly string[]).includes(stored ?? '')) return stored as Variant;
     // One-time migration from the legacy key (first read of the new key)
     const legacy = localStorage.getItem(LEGACY_VARIANT_STORAGE_KEY);
     if (legacy === 'a' || legacy === 'b' || legacy === 'c' || legacy === 'd') {
@@ -69,10 +72,10 @@ export function AgendaPage() {
 
   const [variant, setVariantState] = React.useState<Variant>(() => {
     const v = getStoredVariant();
-    // Tablero is desktop-only (its toggle button is hidden on phones).
-    // If a view hidden on mobile was stored, fall back to Timeline so the
-    // user isn't stuck in a view they can't switch away from.
-    if (v === 'c' && window.matchMedia('(max-width: 639px)').matches) return 'a';
+    // Tablero y HOY son de escritorio (sus botones se ocultan en celulares).
+    // Si quedó guardada una vista oculta en mobile, caemos en Timeline para
+    // no dejar al usuario trabado en una vista que no puede cambiar.
+    if ((v === 'c' || v === 'hoy') && window.matchMedia('(max-width: 639px)').matches) return 'a';
     return v;
   });
   const [selectedDate, setSelectedDate] = React.useState(() =>
@@ -373,8 +376,8 @@ export function AgendaPage() {
             </div>
 
             <div className="ap-pageheader-controls">
-              {/* Day / week selector (hidden in variantD: it keeps its own internal week nav) */}
-              {variant !== 'd' && (
+              {/* Day / week selector (hidden in variantD / HOY: they keep their own internal nav) */}
+              {variant !== 'd' && variant !== 'hoy' && (
                 <div className="ap-pageheader-left">
                   <DayWeekSelector
                     selectedDate={selectedDate}
@@ -440,6 +443,7 @@ export function AgendaPage() {
             {variant === 'b' && <VariantB ctx={ctx} dayAppointments={dayAppointments} />}
             {variant === 'c' && <VariantC ctx={ctx} dayAppointments={dayAppointments} />}
             {variant === 'd' && <VariantD ctx={ctx} />}
+            {variant === 'hoy' && <VariantHoy ctx={ctx} />}
           </div>
         </div>
       </div>
@@ -512,8 +516,9 @@ export function AgendaPage() {
             <HelpItem term="Vistas">
               Timeline muestra el día en forma de lista; Calendario, el mes
               con la cantidad de turnos por día; Tablero (solo escritorio),
-              los turnos en columnas por estado; y Semanal, una grilla con
-              toda la semana.
+              los turnos en columnas por estado; Semanal, una grilla con
+              toda la semana; y HOY (solo escritorio), el día a ancho
+              completo.
             </HelpItem>
             <HelpItem term="Día / semana">
               Las flechas mueven el día seleccionado y tocando una fecha del

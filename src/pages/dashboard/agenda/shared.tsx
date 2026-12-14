@@ -7,7 +7,7 @@ import { formatDate, addDaysToDate } from '@/utils/dateTime';
 /* ----------------------------------------------------------------
    Variant type + constants
 ---------------------------------------------------------------- */
-export type Variant = 'a' | 'b' | 'c' | 'd';
+export type Variant = 'a' | 'b' | 'c' | 'd' | 'hoy';
 
 const variantIcon = (d: Variant) => {
   const base = {
@@ -47,10 +47,19 @@ const variantIcon = (d: Variant) => {
       </svg>
     );
   }
+  if (d === 'd') {
+    return (
+      <svg {...base}>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M3 9.5h18M3 15h18M9.5 4v16M15 4v16" />
+      </svg>
+    );
+  }
+  // 'hoy' — sol con rayos: el día de hoy a ancho completo.
   return (
     <svg {...base}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M3 9.5h18M3 15h18M9.5 4v16M15 4v16" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
     </svg>
   );
 };
@@ -60,6 +69,7 @@ export const VARIANTS: { id: Variant; label: string; icon: React.ReactNode }[] =
   { id: 'b', label: 'Calendario', icon: variantIcon('b') },
   { id: 'c', label: 'Tablero', icon: variantIcon('c') },
   { id: 'd', label: 'Semanal', icon: variantIcon('d') },
+  { id: 'hoy', label: 'HOY', icon: variantIcon('hoy') },
 ];
 
 export const STATUS_BAR_COLORS: Record<AppointmentStatusLower, string> = {
@@ -208,11 +218,11 @@ export function VariantToggle({ variant, onChange }: { variant: Variant; onChang
             aria-controls={`variant-panel-${v.id}`}
             data-active={active}
             onClick={() => onChange(v.id)}
-            // Tablero is desktop-only: the segmented control is cramped on
-            // phones, so the option is hidden below the sm breakpoint.
+            // Tablero y HOY son de escritorio: el segmented control queda
+            // apretado en celulares, así que se ocultan bajo el breakpoint sm.
             // (Trailing `!` — .ap-segmented-btn's unlayered display:inline-flex
             // would otherwise beat Tailwind's layered utilities.)
-            className={`ap-segmented-btn${v.id === 'c' ? ' max-sm:hidden!' : ''}`}
+            className={`ap-segmented-btn${v.id === 'c' || v.id === 'hoy' ? ' max-sm:hidden!' : ''}`}
             aria-label={v.label}
           >
             <span className="inline-flex sm:hidden" aria-hidden="true">{v.icon}</span>
