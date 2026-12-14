@@ -912,84 +912,14 @@ button.ap-card {
   text-overflow: ellipsis;
   max-width: 100%;
 }
-/* Chip "+N más" que ocupa el 3er slot de un cluster desborrado.
-   Se dibuja como un bloque de turno (alto según los turnos escondidos). */
-.ap-week-morechip {
-  position: absolute;
-  z-index: 6;
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 6px;
-  min-height: 24px;
-  border-radius: 10px;
-  border: 1px dashed var(--ap-hairline);
-  background: var(--ap-paper-deep);
-  color: var(--ap-ink-soft);
-  font-family: var(--ap-font-mono);
-  font-size: 10px;
+/* Iniciales para bloques diminutos (columnas muy angostas). */
+.ap-appt-initials {
+  font-size: 9.5px;
   font-weight: 700;
-  cursor: pointer;
-  box-shadow: var(--ap-shadow-sm);
-  transition: filter 0.15s ease;
+  letter-spacing: 0.04em;
+  opacity: 0.92;
   white-space: nowrap;
   overflow: hidden;
-}
-.ap-week-morechip:hover { filter: brightness(1.06); z-index: 7; }
-
-/* Popup "+N más": lista de turnos escondidos de un cluster. */
-.ap-week-overflow-pop {
-  position: absolute;
-  z-index: 30;
-  pointer-events: auto;
-  min-width: 180px;
-  max-width: 240px;
-  max-height: 260px;
-  overflow-y: auto;
-  background: var(--ap-surface);
-  border: 1px solid var(--ap-hairline);
-  border-radius: 14px;
-  box-shadow: var(--ap-shadow-lg);
-  padding: 8px;
-}
-.ap-week-overflow-title {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ap-muted);
-  margin: 2px 4px 6px;
-}
-.ap-week-overflow-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  padding: 7px 8px;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ap-ink);
-  cursor: pointer;
-}
-.ap-week-overflow-item:hover { background: var(--ap-paper-deep); }
-.ap-week-overflow-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  flex-shrink: 0;
-  padding: 0;
-  box-shadow: none;
-}
-.ap-week-overflow-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @media (max-width: 768px) {

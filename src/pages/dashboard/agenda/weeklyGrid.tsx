@@ -165,6 +165,14 @@ export function computeRows(appointments: AgendaAppointment[]): RowedAppointment
 }
 
 /* ---------------- Status -> class ---------------- */
+/** Iniciales de un nombre para bloques diminutos ("Juan Pérez" → "JP"). */
+export function initialsOf(name: string): string {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '·';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
 export function appointmentClass(status: string): string {
   switch (status) {
     case 'confirmed':
@@ -223,10 +231,7 @@ export function VerticalWeekGrid({
   const bodyRef = React.useRef<HTMLDivElement | null>(null);
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
 
-  /** Un cluster muestra hasta 3 columnas. Si tiene MÁS de 3 turnos, se ven
-   *  solo 2 y el 3er lugar lo ocupa el chip "+N más" con el resto. */
-  const MAX_SLOTS = 3;
-  const VISIBLE_WITH_CHIP = 2;
+  /** El ancho de cada columna se calcula por cluster (ver render). */
 
   // Ancho real de un día (para decidir el contenido adaptativo de cada bloque)
   const [dayWidthPx, setDayWidthPx] = React.useState(0);
@@ -240,9 +245,6 @@ export function VerticalWeekGrid({
     ro.observe(el);
     return () => ro.disconnect();
   }, [GUTTER, dates.length]);
-
-  // Cluster con el popup "+N más" abierto (llave fecha:cluster)
-  const [overflowOpen, setOverflowOpen] = React.useState<string | null>(null);
 
   // Auto-scroll so the current time is visible (page-level scroll)
   React.useEffect(() => {
@@ -318,36 +320,43 @@ export function VerticalWeekGrid({
             <div aria-hidden="true" />
             {dates.map((date) => {
               const placed = computeOverlaps(filteredByDate[date] || []);
-              // Clusters con MÁS de 3 turnos: se ven 2 columnas y el chip
-              // "+N más" ocupa el 3er lugar. Clusters de ≤3: se ven todos.
-              const overflowing = new Set<number>();
-              const hiddenByCluster = new Map<number, ColouredAppointment[]>();
+              // Intervalos por columna del cluster: sirven para el ancho
+              // proporcional real — un bloque se estira hacia la derecha
+              // mientras las columnas vecinas estén libres en su horario.
+              const colsByCluster = new Map<number, { start: number; end: number; col: number }[]>();
               for (const a of placed) {
-                if (a._colCount > MAX_SLOTS) overflowing.add(a._cluster);
+                const s = minutesOfDay(a.time);
+                const arr = colsByCluster.get(a._cluster) ?? [];
+                arr.push({ start: s, end: s + a.totalDuration, col: a._colIndex });
+                colsByCluster.set(a._cluster, arr);
               }
-              for (const a of placed) {
-                if (overflowing.has(a._cluster) && a._colIndex >= VISIBLE_WITH_CHIP) {
-                  const arr = hiddenByCluster.get(a._cluster) ?? [];
-                  arr.push(a);
-                  hiddenByCluster.set(a._cluster, arr);
-                }
-              }
-              const visible = placed.filter((a) => !overflowing.has(a._cluster) || a._colIndex < VISIBLE_WITH_CHIP);
               return (
                 <div key={date} className="ap-week-apptcol">
-                  {visible.map((apt) => {
+                  {placed.map((apt) => {
                     const top = (minutesOfDay(apt.time) / 60) * HOUR_HEIGHT;
                     const height = Math.max((apt.totalDuration / 60) * HOUR_HEIGHT, isMobile ? 16 : 20);
-                    // Clusters desborrados reparten el ancho en 3 slots
-                    // (2 turnos + 1 chip); los demás, entre sus columnas.
-                    const colsForWidth = overflowing.has(apt._cluster)
-                      ? MAX_SLOTS
-                      : apt._colCount;
-                    const slotWidth = 100 / colsForWidth;
-                    const left = apt._colIndex * slotWidth;
-                    // Contenido adaptativo: columna angosta → solo la hora;
-                    // diminuta → bloque liso (el aria-label sigue describiendo).
-                    const slotPx = dayWidthPx > 0 ? dayWidthPx / colsForWidth : 999;
+                    const baseSlot = 100 / apt._colCount;
+                    // Ancho proporcional real: poco solapamiento → bloque más
+                    // grande (se estira a las columnas libres de su derecha);
+                    // mucho solapamiento → bloques parejos y angostos.
+                    let span = 1;
+                    if (apt._colCount > 1) {
+                      const list = colsByCluster.get(apt._cluster) ?? [];
+                      const s = minutesOfDay(apt.time);
+                      const e = s + apt.totalDuration;
+                      while (apt._colIndex + span < apt._colCount) {
+                        const blocked = list.some(
+                          (o) => o.col === apt._colIndex + span && o.start < e - 0.01 && o.end > s + 0.01
+                        );
+                        if (blocked) break;
+                        span += 1;
+                      }
+                    }
+                    const slotWidth = baseSlot * span;
+                    const left = apt._colIndex * baseSlot;
+                    // Contenido adaptativo por ancho real:
+                    // angosta → solo la hora; diminuta → iniciales.
+                    const slotPx = dayWidthPx > 0 ? (dayWidthPx / apt._colCount) * span : 999;
                     const compact = slotPx < 60;
                     const tiny = slotPx < 26;
                     const isSelected = selectedAppointmentId === apt.id;
@@ -366,77 +375,11 @@ export function VerticalWeekGrid({
                         aria-label={`${apt.clientName}, ${apt.time}, ${STATUS_LABELS[apt.status]}`}
                       >
                         {!tiny && <span className="ap-appt-time">{apt.time}</span>}
-                        {!compact && height >= 22 && <span className="ap-appt-name">{apt.clientName}</span>}
+                        {tiny && <span className="ap-appt-initials">{initialsOf(apt.clientName)}</span>}
+                        {!compact && !tiny && height >= 22 && <span className="ap-appt-name">{apt.clientName}</span>}
                       </button>
                     );
                   })}
-
-                  {/* Chips "+N más" en el 3er slot de cada cluster desborrado.
-                      Alto = rango horario de los turnos que guarda (mín. alto
-                      de turno) para que se lea como un bloque más. */}
-                  {[...hiddenByCluster.entries()].map(([clusterIdx, hidden]) => {
-                    const anchor = placed.find((a) => a._cluster === clusterIdx);
-                    if (!anchor) return null;
-                    const startsMin = Math.min(...hidden.map((h) => minutesOfDay(h.time)));
-                    const endsMin = Math.max(...hidden.map((h) => minutesOfDay(h.time) + h.totalDuration));
-                    const chipTop = Math.max((startsMin / 60) * HOUR_HEIGHT + 1, 1);
-                    const chipHeight = Math.max(((endsMin - startsMin) / 60) * HOUR_HEIGHT, isMobile ? 24 : 30);
-                    const chipLeft = (VISIBLE_WITH_CHIP * 100) / MAX_SLOTS;
-                    const open = overflowOpen === `${date}:${clusterIdx}`;
-                    return (
-                      <button
-                        key={`more-${date}-${clusterIdx}`}
-                        type="button"
-                        className="ap-week-morechip"
-                        style={{
-                          top: `${chipTop}px`,
-                          height: `${Math.min(chipHeight, totalH - chipTop - 2)}px`,
-                          left: `calc(${chipLeft}% + 2px)`,
-                          width: `calc(${100 / MAX_SLOTS}% - 4px)`,
-                        }}
-                        aria-expanded={open}
-                        aria-label={`Ver ${hidden.length} turnos más a esta hora`}
-                        onClick={() => setOverflowOpen(open ? null : `${date}:${clusterIdx}`)}
-                      >
-                        +{hidden.length} más
-                      </button>
-                    );
-                  })}
-
-                  {/* Popup con los turnos escondidos del cluster abierto */}
-                  {overflowOpen?.startsWith(`${date}:`) && (() => {
-                    const clusterIdx = Number(overflowOpen.split(':')[1]);
-                    const hidden = hiddenByCluster.get(clusterIdx);
-                    if (!hidden || hidden.length === 0) return null;
-                    const anchor = placed.find((a) => a._cluster === clusterIdx);
-                    const popTop = anchor ? Math.min((anchor._clusterStartMin / 60) * HOUR_HEIGHT + 22, totalH - 60) : 0;
-                    return (
-                      <>
-                        {/* Backdrop invisible: clic afuera cierra el popup */}
-                        <div className="fixed inset-0" style={{ zIndex: 29, pointerEvents: 'auto' }} onClick={() => setOverflowOpen(null)} />
-                        <div
-                          className="ap-week-overflow-pop"
-                          style={{ top: `${Math.max(popTop, 4)}px`, left: 2 }}
-                          role="dialog"
-                          aria-label="Más turnos de este horario"
-                        >
-                          <p className="ap-week-overflow-title">Otros turnos</p>
-                          {hidden.map((h) => (
-                            <button
-                              key={h.id}
-                              type="button"
-                              className="ap-week-overflow-item"
-                              onClick={() => { setOverflowOpen(null); onOpenAppointment(h); }}
-                            >
-                              <span className={`ap-week-overflow-dot ${appointmentClass(h.status)}`} aria-hidden="true" />
-                              <span className="ap-appt-time">{h.time}</span>
-                              <span className="ap-week-overflow-name">{h.clientName}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    );
-                  })()}
                 </div>
               );
             })}
