@@ -98,6 +98,45 @@ export function AgendaPage() {
   const [showPast, setShowPast] = React.useState(true);
   const [helpOpen, setHelpOpen] = React.useState(false);
 
+  // Cumpleaños (sin año): campanita que despliega un panel con los clientes
+  // que cumplen HOY / en los próximos 7 días / este mes, con saludo por
+  // WhatsApp. Se cargan en Clientes → editar cliente (opcional).
+  const [bdayOpen, setBdayOpen] = React.useState(false);
+  const [bdayClients, setBdayClients] = React.useState<
+    Array<{ id: string; name: string; phone: string; birthMonth: number; birthDay: number }>
+  >([]);
+
+  React.useEffect(() => {
+    if (!businessId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await (supabase as any)
+          .from('customers')
+          .select('id, name, phone, birth_month, birth_day, archived_at')
+          .eq('business_id', businessId)
+          .not('birth_month', 'is', null)
+          .not('birth_day', 'is', null);
+        if (cancelled) return;
+        setBdayClients(
+          (data ?? [])
+            .filter((r: { archived_at: string | null; birth_month: number | null; birth_day: number | null }) =>
+              !r.archived_at && r.birth_month != null && r.birth_day != null)
+            .map((r: { id: string; name: string; phone: string | null; birth_month: number; birth_day: number }) => ({
+              id: r.id,
+              name: r.name,
+              phone: r.phone || '',
+              birthMonth: Number(r.birth_month),
+              birthDay: Number(r.birth_day),
+            })),
+        );
+      } catch (e) {
+        console.error('Error cargando cumpleaños:', e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [businessId]);
+
   const setVariant = React.useCallback((v: Variant) => {
     setVariantState(v);
     try {
@@ -155,6 +194,36 @@ export function AgendaPage() {
   };
 
   const weekDays = React.useMemo(() => getWeekDays(selectedDate), [selectedDate]);
+
+  // Agrupación de cumpleaños: HOY, próximos 7 días y resto del mes actual.
+  const BDAY_MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const bdayGroups = React.useMemo(() => {
+    const today = new Date(`${todayStr}T12:00:00`);
+    const tM = today.getMonth() + 1;
+    const tD = today.getDate();
+    const isToday = (c: { birthMonth: number; birthDay: number }) =>
+      c.birthMonth === tM && c.birthDay === tD;
+    // Días por delante ignorando el año (0 = hoy, 1..7 = semana).
+    const daysAhead = (c: { birthMonth: number; birthDay: number }) => {
+      for (let i = 0; i <= 7; i++) {
+        const d = new Date(today);
+        d.setDate(d.getDate() + i);
+        if (d.getMonth() + 1 === c.birthMonth && d.getDate() === c.birthDay) return i;
+      }
+      return -1;
+    };
+    return {
+      hoy: bdayClients.filter(isToday),
+      semana: bdayClients.filter((c) => { const i = daysAhead(c); return i > 0 && i <= 7; }),
+      mes: bdayClients.filter((c) => c.birthMonth === tM && !isToday(c)),
+    };
+  }, [bdayClients, todayStr]);
+
+  const bdayWaLink = React.useCallback((phone: string, name: string) => {
+    const digits = phone.replace(/\D/g, '');
+    const intl = digits.startsWith('54') ? digits : `549${digits}`;
+    return `https://wa.me/${intl}?text=${encodeURIComponent(`¡Feliz cumpleaños, ${name}! 🎉`)}`;
+  }, []);
 
   const dayAppointments = React.useMemo(() => {
     const localToday = getTodayInTimezone(bizTimezone);
@@ -403,6 +472,41 @@ export function AgendaPage() {
                   Agenda
                 </h1>
                 <HelpButton label="Cómo usar la agenda" onClick={() => setHelpOpen(true)} />
+
+                {/* Campanita de cumpleaños: panel con los que cumplen hoy /
+                    esta semana / este mes + saludo por WhatsApp. */}
+                <div style={{ position: 'relative' }}>
+                  <button
+                    type="button"
+                    onClick={() => setBdayOpen((v) => !v)}
+                    aria-label="Cumpleaños de clientes"
+                    aria-expanded={bdayOpen}
+                    style={{
+                      position: 'relative', width: 34, height: 34, borderRadius: 10,
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                      cursor: 'pointer', color: 'var(--ap-muted)',
+                      background: bdayOpen ? 'var(--ap-surface-hover)' : 'transparent',
+                      border: 'none',
+                    }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                    </svg>
+                    {bdayGroups.hoy.length > 0 && (
+                      <span
+                        style={{
+                          position: 'absolute', top: -2, right: -2, minWidth: 16, height: 16,
+                          padding: '0 4px', borderRadius: 999, fontSize: 10, fontWeight: 800,
+                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                          background: 'var(--color-accent-600, #F59E0B)', color: '#fff',
+                        }}
+                      >
+                        {bdayGroups.hoy.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
               </div>
               <HolidaysStrip />
             </div>
@@ -478,6 +582,102 @@ export function AgendaPage() {
           </div>
         </div>
       </div>
+
+      {/* Panel de cumpleaños (lo abre la campanita del header) */}
+      {bdayOpen && (
+        <>
+          <div
+            style={{ position: 'fixed', inset: 0, zIndex: 40 }}
+            onClick={() => setBdayOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-label="Cumpleaños de clientes"
+            style={{
+              position: 'fixed', top: 84, right: 12, zIndex: 50,
+              width: 'min(320px, calc(100vw - 24px))', maxHeight: '70vh', overflowY: 'auto',
+              background: 'var(--ap-surface)', border: '1px solid var(--ap-hairline)',
+              borderRadius: 14, padding: '12px 14px',
+              boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--ap-ink)' }}>🎂 Cumpleaños</p>
+              <button
+                type="button"
+                onClick={() => setBdayOpen(false)}
+                aria-label="Cerrar cumpleaños"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ap-muted)', padding: 4 }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {bdayGroups.hoy.length === 0 && bdayGroups.semana.length === 0 && bdayGroups.mes.length === 0 && (
+              <p style={{ fontSize: 12, color: 'var(--ap-muted)' }}>
+                Todavía no hay cumpleaños cargados. Cargalos en Clientes → editar cliente (es opcional).
+              </p>
+            )}
+
+            {([
+              ['Hoy', bdayGroups.hoy],
+              ['Próximos 7 días', bdayGroups.semana],
+              ['Este mes', bdayGroups.mes],
+            ] as const).map(([label, list]) =>
+              list.length > 0 ? (
+                <div key={label} style={{ marginBottom: 10 }}>
+                  <p style={{
+                    fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+                    letterSpacing: '0.08em', color: 'var(--ap-muted)', marginBottom: 2,
+                  }}>
+                    {label}
+                  </p>
+                  {list.map((c) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 8,
+                        padding: '7px 0', borderTop: '1px solid var(--ap-hairline-soft)',
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <p className="truncate" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ap-ink)' }}>{c.name}</p>
+                        <p style={{ fontSize: 11, color: 'var(--ap-muted)' }}>
+                          {c.birthDay} de {BDAY_MONTHS_SHORT[c.birthMonth - 1]}
+                        </p>
+                      </div>
+                      {c.phone ? (
+                        <a
+                          href={bdayWaLink(c.phone, c.name)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`Saludar a ${c.name} por WhatsApp`}
+                          style={{
+                            flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5,
+                            padding: '6px 10px', fontSize: 11, fontWeight: 700, borderRadius: 999,
+                            background: '#25D366', color: '#fff', textDecoration: 'none',
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 2a8 8 0 1 1-4.2 14.8l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 0 1 12 4z" />
+                            <path d="M9.5 7.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.7 2.7 4.2 3.7 2 .8 2.4.7 2.9.6.4-.1 1.3-.6 1.5-1.1.2-.5.2-1 .1-1.1-.1-.1-.3-.2-.6-.3l-2-.9c-.3-.1-.5-.1-.7.1l-.9 1c-.2.2-.4.2-.7.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.5-1.7-1.7-2-.2-.3 0-.5.1-.6l.5-.6c.1-.2.2-.4.1-.6l-.8-2c-.2-.4-.4-.5-.6-.5z" />
+                          </svg>
+                          WhatsApp
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: 11, color: 'var(--ap-muted)' }}>sin teléfono</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : null,
+            )}
+          </div>
+        </>
+      )}
 
       {/* Appointment detail modal */}
       {selectedAppointment && (

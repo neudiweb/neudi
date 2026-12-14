@@ -11,6 +11,7 @@ import { FloatingSearchBar } from '@/components/common/FloatingSearchBar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
+import { getLoyaltyProgram, getCompletedCountsByPhone, getRedeemedByPhone } from '@/services/loyaltyService';
 
 interface Client {
   id: string;
@@ -20,7 +21,18 @@ interface Client {
   totalVisits: number;
   completedVisits: number;
   lastVisit: string;
+  /** Cumpleaños opcional (sin año). */
+  birthMonth: number | null;
+  birthDay: number | null;
+  /** Progreso de fidelidad (estampitas), por teléfono. */
+  loyaltyProgress?: number;
+  loyaltyRequired?: number;
 }
+
+const MONTH_NAMES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
 
 const avatarGradients = [
   'from-zinc-500 to-zinc-600',
@@ -66,6 +78,8 @@ export function DashboardClients() {
   const [editName, setEditName] = React.useState('');
   const [editPhone, setEditPhone] = React.useState('');
   const [editEmail, setEditEmail] = React.useState('');
+  const [editBirthMonth, setEditBirthMonth] = React.useState('');
+  const [editBirthDay, setEditBirthDay] = React.useState('');
   const [editSaving, setEditSaving] = React.useState(false);
   const [editError, setEditError] = React.useState<string | null>(null);
 
@@ -73,6 +87,8 @@ export function DashboardClients() {
     setEditName(c.name || '');
     setEditPhone(c.phone || '');
     setEditEmail(c.email || '');
+    setEditBirthMonth(c.birthMonth != null ? String(c.birthMonth) : '');
+    setEditBirthDay(c.birthDay != null ? String(c.birthDay) : '');
     setEditError(null);
     setClientToEdit(c);
   }, []);
@@ -94,12 +110,16 @@ export function DashboardClients() {
     }
     setEditSaving(true);
     try {
+      const birthMonth = editBirthMonth ? Number(editBirthMonth) : null;
+      const birthDay = editBirthDay ? Number(editBirthDay) : null;
       const { error } = await ((supabase as any)
         .from('customers')
         .update({
           name,
           phone: editPhone.trim(),
           email: editEmail.trim() || null,
+          birth_month: birthMonth,
+          birth_day: birthDay,
           updated_at: new Date().toISOString(),
         })
         .eq('id', clientToEdit.id)
@@ -108,7 +128,7 @@ export function DashboardClients() {
       setClients((prev) =>
         prev.map((c) =>
           c.id === clientToEdit.id
-            ? { ...c, name, phone: editPhone.trim(), email: editEmail.trim() || undefined }
+            ? { ...c, name, phone: editPhone.trim(), email: editEmail.trim() || undefined, birthMonth, birthDay }
             : c,
         ),
       );
@@ -152,9 +172,12 @@ export function DashboardClients() {
 
       const { data: customersData, error: customersError } = await supabase
         .from('customers')
-        .select('id, name, phone, email, business_id, created_at, archived_at')
+        .select('id, name, phone, email, business_id, created_at, archived_at, birth_month, birth_day')
         .eq('business_id', bizId)
-        .order('name', { ascending: true }) as { data: Customer[] | null; error: string | null };
+        .order('name', { ascending: true }) as unknown as {
+          data: (Customer & { birth_month: number | null; birth_day: number | null })[] | null;
+          error: string | null;
+        };
 
       if (customersError) throw customersError;
 
@@ -164,8 +187,8 @@ export function DashboardClients() {
       );
 
       const mapped: Client[] = (customersData || [])
-        .filter((row: Customer) => !row.archived_at)
-        .map((row: Customer) => {
+        .filter((row: Customer & { birth_month: number | null; birth_day: number | null }) => !row.archived_at)
+        .map((row: Customer & { birth_month: number | null; birth_day: number | null }) => {
         const stats = statsMap.get(row.id) || { totalVisits: 0, completedVisits: 0, lastVisit: '', name: '' };
 
         return {
@@ -176,6 +199,8 @@ export function DashboardClients() {
           totalVisits: stats.totalVisits,
           completedVisits: stats.completedVisits,
           lastVisit: stats.lastVisit,
+          birthMonth: row.birth_month ?? null,
+          birthDay: row.birth_day ?? null,
         };
       });
 
@@ -190,11 +215,38 @@ export function DashboardClients() {
             totalVisits: stats.totalVisits,
             completedVisits: stats.completedVisits,
             lastVisit: stats.lastVisit,
+            birthMonth: null,
+            birthDay: null,
           });
         }
       }
 
       setClients(mapped);
+
+      // Fidelidad: si el programa está activo, el badge "X/N ★" por teléfono
+      // (misma cuenta que usa el modal de turno: turnos COMPLETados).
+      try {
+        const program = await getLoyaltyProgram(bizId);
+        if (program?.enabled) {
+          const [completed, redeemed] = await Promise.all([
+            getCompletedCountsByPhone(bizId),
+            getRedeemedByPhone(bizId),
+          ]);
+          setClients((prev) =>
+            prev.map((c) => {
+              const key = (c.phone || '').trim();
+              if (!key) return c;
+              const progress = Math.max(
+                0,
+                program.start_count + (completed.get(key) ?? 0) - (redeemed.get(key) ?? 0),
+              );
+              return { ...c, loyaltyProgress: progress, loyaltyRequired: program.visits_required };
+            }),
+          );
+        }
+      } catch (e) {
+        console.error('Error cargando fidelidad:', e);
+      }
     } catch (e) {
       console.error('Error fetching clients:', e);
     } finally {
@@ -418,6 +470,16 @@ export function DashboardClients() {
                             >
                               {badge.label}
                             </span>
+                            {/* Fidelidad "X/N ★" (solo si el programa está activo) */}
+                            {client.loyaltyProgress != null && client.loyaltyRequired != null && (
+                              <span
+                                className="ed-badge ed-badge--warning"
+                                style={{ minWidth: '4.5rem', justifyContent: 'center' }}
+                                title="Estampitas de fidelidad"
+                              >
+                                {Math.min(client.loyaltyProgress, client.loyaltyRequired)}/{client.loyaltyRequired} ★
+                              </span>
+                            )}
                           </div>
 
                           {/* Mobile visit badge */}
@@ -500,8 +562,16 @@ export function DashboardClients() {
                               <h3 className="text-sm font-semibold tracking-tight truncate" style={{ color: 'var(--ed-ink)' }}>
                                 {client.name}
                               </h3>
-                              <span className={`ed-badge ed-badge--${badge.variant} shrink-0`}>
-                                {badge.label}
+                              <span className="flex items-center gap-1.5 shrink-0">
+                                <span className={`ed-badge ed-badge--${badge.variant}`}>
+                                  {badge.label}
+                                </span>
+                                {/* Fidelidad "X/N ★" (solo si el programa está activo) */}
+                                {client.loyaltyProgress != null && client.loyaltyRequired != null && (
+                                  <span className="ed-badge ed-badge--warning" title="Estampitas de fidelidad">
+                                    {Math.min(client.loyaltyProgress, client.loyaltyRequired)}/{client.loyaltyRequired} ★
+                                  </span>
+                                )}
                               </span>
                             </div>
 
@@ -687,6 +757,43 @@ export function DashboardClients() {
                   marginBottom: 4,
                 }}
               />
+
+              {/* Cumpleaños opcional (sin año) — para la campanita de Agenda. */}
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ed-muted)', marginBottom: 6 }}>
+                Cumpleaños (opcional)
+              </label>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                <select
+                  aria-label="Mes de cumpleaños"
+                  value={editBirthMonth}
+                  onChange={(e) => { setEditBirthMonth(e.target.value); setEditError(null); }}
+                  style={{
+                    flex: 1, padding: '10px 12px', fontSize: 14, fontWeight: 600,
+                    color: 'var(--ed-ink)', background: 'transparent',
+                    border: '1px solid var(--ed-hairline)', borderRadius: 12, outline: 'none',
+                  }}
+                >
+                  <option value="">Mes</option>
+                  {MONTH_NAMES.map((m, i) => (
+                    <option key={m} value={i + 1}>{m}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Día de cumpleaños"
+                  value={editBirthDay}
+                  onChange={(e) => { setEditBirthDay(e.target.value); setEditError(null); }}
+                  style={{
+                    width: 90, padding: '10px 12px', fontSize: 14, fontWeight: 600,
+                    color: 'var(--ed-ink)', background: 'transparent',
+                    border: '1px solid var(--ed-hairline)', borderRadius: 12, outline: 'none',
+                  }}
+                >
+                  <option value="">Día</option>
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
 
               {editError && (
                 <p style={{ fontSize: 12, color: '#E11D48', fontWeight: 600 }}>{editError}</p>

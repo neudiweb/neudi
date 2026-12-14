@@ -4,6 +4,7 @@ import AppearanceSettings from '@/components/ui/AppearanceSettings';
 import { PaymentsSettings } from '@/components/dashboard/PaymentsSettings';
 import { PlanSettings } from '@/components/dashboard/PlanSettings';
 import { TaxesSettings } from '@/components/dashboard/TaxesSettings';
+import { LoyaltySettings } from '@/components/dashboard/LoyaltySettings';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAccess } from '@/hooks/useAccess';
 import { NoAccess } from '@/components/common/NoAccess';
@@ -339,6 +340,14 @@ export function DashboardSettings() {
               </div>
             </div>
           </form>
+
+          {/* Fidelidad (estampitas): solo OWNER/ADMIN pueden guardar (RLS) */}
+          {(role === 'OWNER' || role === 'ADMIN') && businessId && (
+            <div className="mt-10 max-w-2xl">
+              <h2 className="ed-section-label mb-4">Fidelidad</h2>
+              <LoyaltySettings businessId={businessId} />
+            </div>
+          )}
 
           {/* Appearance */}
           <div className="mt-10 max-w-2xl">

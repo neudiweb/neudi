@@ -8,6 +8,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAccess } from '@/hooks/useAccess';
 import { supabase } from '@/lib/supabase';
 import { getTeamMembers, roleLabel, type TeamMember } from '@/services/teamService';
+import {
+  type LoyaltyProgram,
+  getLoyaltyProgram,
+  getCompletedCountsByPhone,
+  getRedeemedByPhone,
+  redeemLoyalty,
+  rewardLabel,
+} from '@/services/loyaltyService';
 import { createDepositPaymentLink, recordManualPayment, updateAppointmentServices, type ServiceOverlapConflict } from '@/services/appointmentService';
 import { buildGoogleCalendarUrl } from '@/utils/googleCalendar';
 import { ApStatusBadge } from './shared';
@@ -116,6 +124,72 @@ export function AppointmentModal({
   // registrar el pago tanto por transferencia como por efectivo.
   const [applyDiscount, setApplyDiscount] = React.useState(true);
   const [holdNow, setHoldNow] = React.useState(() => Date.now());
+
+  // Fidelidad: estampitas del cliente (conteo automático de turnos
+  // completados + offset inicial del programa). El canje lo puede hacer
+  // cualquier miembro con acceso a Agenda.
+  const [loyalty, setLoyalty] = React.useState<{
+    program: LoyaltyProgram;
+    progress: number;
+    ready: boolean;
+    serviceName: string | null;
+  } | null>(null);
+  const [loyaltyBusy, setLoyaltyBusy] = React.useState(false);
+
+  const reloadLoyalty = React.useCallback(async () => {
+    if (!businessId) { setLoyalty(null); return; }
+    try {
+      const program = await getLoyaltyProgram(businessId);
+      if (!program || !program.enabled) { setLoyalty(null); return; }
+      const phone = (appointment.clientPhone || '').trim();
+      const [completed, redeemed] = await Promise.all([
+        getCompletedCountsByPhone(businessId),
+        getRedeemedByPhone(businessId),
+      ]);
+      let serviceName: string | null = null;
+      if (program.reward_type === 'free_service' && program.reward_service_id) {
+        const { data } = await supabase
+          .from('services')
+          .select('name')
+          .eq('id', program.reward_service_id)
+          .maybeSingle();
+        serviceName = (data as { name: string } | null)?.name ?? null;
+      }
+      const progress = Math.max(0, program.start_count + (completed.get(phone) ?? 0) - (redeemed.get(phone) ?? 0));
+      setLoyalty({
+        program,
+        progress,
+        ready: progress >= program.visits_required,
+        serviceName,
+      });
+    } catch (e) {
+      console.error('Error cargando fidelidad:', e);
+      setLoyalty(null);
+    }
+  }, [businessId, appointment.clientPhone]);
+
+  React.useEffect(() => {
+    void reloadLoyalty();
+  }, [reloadLoyalty]);
+
+  const handleRedeem = async () => {
+    if (!loyalty || !businessId || loyaltyBusy) return;
+    setLoyaltyBusy(true);
+    try {
+      await redeemLoyalty({
+        businessId,
+        customerPhone: appointment.clientPhone,
+        customerName: appointment.clientName,
+        program: loyalty.program,
+        redeemedBy: user?.id ?? null,
+      });
+      await reloadLoyalty();
+    } catch (e) {
+      console.error('Error canjeando premio:', e);
+    } finally {
+      setLoyaltyBusy(false);
+    }
+  };
 
   // Popup de cobro en efectivo: el dueño ingresa cuánto pagó el cliente y se
   // muestra el vuelto (o lo que falta) en vivo. Se apila ENCIMA del modal del
@@ -1104,6 +1178,45 @@ export function AppointmentModal({
             </div>
           </div>
         </div>
+
+        {/* Fidelidad: estampitas del cliente + canje de premio */}
+        {loyalty && canManage && (
+          <div className="ap-card" style={{ padding: '12px 14px' }}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="ap-kicker" style={{ fontSize: 9, marginBottom: 4 }}>Fidelidad</p>
+                <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--ap-ink)' }}>
+                  {Math.min(loyalty.progress, loyalty.program.visits_required)}/{loyalty.program.visits_required} ★
+                  {loyalty.ready && (
+                    <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 600, color: 'var(--color-accent-ink)' }}>
+                      ¡Premio disponible!
+                    </span>
+                  )}
+                </p>
+                {loyalty.ready && (
+                  <p style={{ fontSize: 12, color: 'var(--ap-muted)', marginTop: 2 }}>
+                    {rewardLabel(loyalty.program, loyalty.serviceName)}
+                  </p>
+                )}
+              </div>
+              {loyalty.ready && (
+                <button
+                  type="button"
+                  onClick={() => void handleRedeem()}
+                  disabled={loyaltyBusy}
+                  style={{
+                    flexShrink: 0, padding: '8px 14px', fontSize: 13, fontWeight: 700,
+                    borderRadius: 10, cursor: loyaltyBusy ? 'wait' : 'pointer',
+                    background: 'var(--color-accent-600)', color: '#fff', border: 'none',
+                    opacity: loyaltyBusy ? 0.6 : 1,
+                  }}
+                >
+                  {loyaltyBusy ? 'Canjeando…' : 'Canjear premio'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Personal asignado — quién da el turno. Cualquier miembro con
             acceso a Agenda puede asignar (UPDATE directo de la columna). */}
