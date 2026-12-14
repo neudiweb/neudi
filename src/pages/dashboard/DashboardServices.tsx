@@ -611,7 +611,7 @@ export function DashboardServices() {
             )}
           </div>
 
-          <div className="flex items-end justify-between gap-4">
+          <div className="flex items-end justify-between gap-3">
             <div className="flex items-end gap-4 min-w-0">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest mb-0.5" style={{ color: 'var(--ed-muted)' }}>
@@ -621,39 +621,38 @@ export function DashboardServices() {
                   {formatPrice(service.price)}
                 </p>
               </div>
-              <div className="flex flex-col items-center gap-0.5">
-                <div
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-                  style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 3" strokeLinecap="round" />
-                  </svg>
-                  {service.durationMinutes} min
+              {(b.taxTotal > 0 || b.discPct > 0) && (
+                <div className="text-[11px] leading-snug" style={{ color: 'var(--ed-muted)' }}>
+                  {b.taxTotal > 0 && (
+                    <p>
+                      sin impuestos: <span className="font-semibold tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>{formatPrice(b.sinImpuestos)}</span>
+                    </p>
+                  )}
+                  {b.discPct > 0 && (
+                    <p>
+                      en efectivo: <span className="font-semibold tabular-nums" style={{ color: 'var(--color-accent-ink, var(--color-accent-700))' }}>{formatPrice(b.cashPrice)}</span>
+                      {' '}· −{b.discPct}%
+                    </p>
+                  )}
                 </div>
-                <span className="text-[10px] font-semibold tabular-nums" style={{ color: 'var(--ed-muted)' }}>
-                  {durationToHours(service.durationMinutes)}
-                </span>
-              </div>
+              )}
             </div>
 
-            {(b.taxTotal > 0 || b.discPct > 0) && (
-              <p className="text-right text-[11px] flex-shrink-0 max-w-[55%]" style={{ color: 'var(--ed-muted)' }}>
-                {b.taxTotal > 0 && (
-                  <>
-                    sin impuestos: <span className="font-semibold tabular-nums" style={{ color: 'var(--ed-ink-soft)' }}>{formatPrice(b.sinImpuestos)}</span>
-                  </>
-                )}
-                {b.taxTotal > 0 && b.discPct > 0 && ' · '}
-                {b.discPct > 0 && (
-                  <>
-                    en efectivo: <span className="font-semibold tabular-nums" style={{ color: 'var(--color-accent-ink, var(--color-accent-700))' }}>{formatPrice(b.cashPrice)}</span>
-                    {' '}· −{b.discPct}%
-                  </>
-                )}
-              </p>
-            )}
+            <div className="flex flex-col items-center gap-0.5 flex-shrink-0">
+              <div
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                style={{ background: 'var(--ed-paper-deep)', border: '1px solid var(--ed-hairline-soft)', color: 'var(--ed-ink-soft)' }}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 3" strokeLinecap="round" />
+                </svg>
+                {service.durationMinutes} min
+              </div>
+              <span className="text-[10px] font-semibold tabular-nums" style={{ color: 'var(--ed-muted)' }}>
+                {durationToHours(service.durationMinutes)}
+              </span>
+            </div>
           </div>
         </div>
 
