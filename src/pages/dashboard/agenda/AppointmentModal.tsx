@@ -103,6 +103,8 @@ export function AppointmentModal({
 
   const { role } = useAuth();
   const access = useAccess();
+  /** Modo solo lectura (agenda en 'read'): se ve el detalle, pero nada se edita. */
+  const canManage = access.canEdit('agenda');
   const [confirmingTransfer, setConfirmingTransfer] = React.useState(false);
   const [transferError, setTransferError] = React.useState<string | null>(null);
   // Check del descuento de configuración (Configuración → Pagos): solo se
@@ -219,6 +221,7 @@ export function AppointmentModal({
   // "¿continuar igualmente?". Si pagado > total nuevo → "saldo a favor"
   // (solo informativo, no se descuenta de futuros turnos).
   const canEditServices =
+    canManage &&
     ['OWNER', 'ADMIN', 'STAFF'].includes(role ?? '') &&
     ['pending', 'confirmed', 'requires_deposit', 'deposit_expired'].includes(appointment.status);
 
@@ -623,6 +626,7 @@ export function AppointmentModal({
   // la seña sigue impaga (ni por MP —evita links duplicados si el webhook aún
   // no marcó payment_status—) y queda saldo por cobrar.
   const canChargeDeposit =
+    canManage &&
     hasDeposit &&
     (appointment.status === 'requires_deposit' || appointment.status === 'pending') &&
     depositUnpaid &&
@@ -636,6 +640,7 @@ export function AppointmentModal({
   // después paga con el link de MP—), el hold no aplica, y SOLO si queda saldo:
   // un turno ya pago (total, parcial o saldado a mano) no muestra el botón.
   const canChargeTotal =
+    canManage &&
     ['requires_deposit', 'pending', 'deposit_expired', 'confirmed', 'completed'].includes(
       appointment.status,
     ) && appointment.totalPrice > 0 &&
@@ -991,24 +996,26 @@ export function AppointmentModal({
               <p style={{ fontWeight: 700, fontSize: 17, color: 'var(--ap-ink)', lineHeight: 1.2 }} className="truncate">{appointment.clientName}</p>
               {/* Botón "Editar": corrige nombre/teléfono/email de quien sacó
                   el turno. No toca el horario ni los servicios. */}
-              <button
-                type="button"
-                onClick={openEditClient}
-                aria-label="Editar datos del cliente"
-                title="Editar nombre, teléfono y email"
-                style={{
-                  flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5,
-                  padding: '4px 10px', fontSize: 12, fontWeight: 600,
-                  borderRadius: 999, cursor: 'pointer',
-                  background: 'color-mix(in srgb, var(--color-accent-fill) 12%, transparent)',
-                  color: 'var(--color-accent-ink)', border: 'none',
-                }}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Editar
-              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={openEditClient}
+                  aria-label="Editar datos del cliente"
+                  title="Editar nombre, teléfono y email"
+                  style={{
+                    flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5,
+                    padding: '4px 10px', fontSize: 12, fontWeight: 600,
+                    borderRadius: 999, cursor: 'pointer',
+                    background: 'color-mix(in srgb, var(--color-accent-fill) 12%, transparent)',
+                    color: 'var(--color-accent-ink)', border: 'none',
+                  }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  Editar
+                </button>
+              )}
             </div>
             <div className="flex items-center gap-2 mt-1">
               <a href={`tel:${appointment.clientPhone}`} style={{ fontSize: 13, color: 'var(--ap-muted)', fontWeight: 500 }}>
@@ -1379,7 +1386,7 @@ export function AppointmentModal({
               del ancho y el link de Calendar queda como botón redondo de solo
               ícono al lado derecho (1/5). */}
           <div style={{ display: 'flex', gap: 8 }}>
-            {(appointment.status === 'pending' || appointment.status === 'confirmed') && (
+            {canManage && (appointment.status === 'pending' || appointment.status === 'confirmed') && (
               <button onClick={() => onReschedule(appointment)} className="ap-today-btn" style={{ flex: '4 1 0', justifyContent: 'center', padding: '13px 18px', fontSize: 14, whiteSpace: 'nowrap' }}>
                 Reagendar turno
               </button>
@@ -1399,7 +1406,9 @@ export function AppointmentModal({
               </a>
             )}
           </div>
-          {(appointment.status === 'pending' || appointment.status === 'requires_deposit') && (
+          {/* Modo solo lectura: el detalle se ve completo pero nadie puede
+              cambiar el estado del turno (lo hace el propietario/admin). */}
+          {canManage && (appointment.status === 'pending' || appointment.status === 'requires_deposit') && (
             <>
               <button onClick={() => { onUpdateStatus(appointment.id, 'confirmed'); onClose(); }} className="ap-cta" style={{ width: '100%', justifyContent: 'center', padding: '13px 18px', fontSize: 14 }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ marginRight: 8 }} aria-hidden="true">
@@ -1412,12 +1421,12 @@ export function AppointmentModal({
               </button>
             </>
           )}
-          {appointment.status === 'deposit_expired' && (
+          {canManage && appointment.status === 'deposit_expired' && (
             <button onClick={() => { onUpdateStatus(appointment.id, 'cancelled'); onClose(); }} className="ap-today-btn" style={{ width: '100%', padding: '13px 18px', fontSize: 14, borderColor: 'rgba(244,63,94,0.4)', color: '#E11D48' }}>
               Cancelar turno
             </button>
           )}
-          {appointment.status === 'confirmed' && (
+          {canManage && appointment.status === 'confirmed' && (
             <>
               <button onClick={() => { onUpdateStatus(appointment.id, 'completed'); onClose(); }} className="ap-today-btn" style={{ width: '100%', padding: '13px 18px', fontSize: 14 }}>
                 Marcar como completado
@@ -1427,12 +1436,12 @@ export function AppointmentModal({
               </button>
             </>
           )}
-          {appointment.status === 'completed' && (
+          {canManage && appointment.status === 'completed' && (
             <button onClick={() => { onUpdateStatus(appointment.id, 'no_show'); onClose(); }} className="ap-today-btn" style={{ width: '100%', padding: '13px 18px', fontSize: 14, borderColor: 'rgba(244,63,94,0.4)', color: '#E11D48' }}>
               Marcar como no asistió
             </button>
           )}
-          {appointment.status === 'no_show' && (
+          {canManage && appointment.status === 'no_show' && (
             <>
               <button onClick={() => { onUpdateStatus(appointment.id, 'confirmed'); onClose(); }} className="ap-today-btn" style={{ width: '100%', padding: '13px 18px', fontSize: 14 }}>
                 Revertir a confirmado
@@ -1441,6 +1450,22 @@ export function AppointmentModal({
                 Marcar como completado
               </button>
             </>
+          )}
+          {!canManage && (
+            <div
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                padding: '12px 16px', borderRadius: 16, fontSize: 13, fontWeight: 600,
+                background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)',
+                color: 'var(--ap-muted)',
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              Modo solo lectura — solo el propietario o un administrador pueden modificar el turno.
+            </div>
           )}
         </div>
 

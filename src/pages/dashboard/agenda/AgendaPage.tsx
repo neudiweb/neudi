@@ -63,6 +63,8 @@ function getStoredVariant(): Variant {
 export function AgendaPage() {
   const { businessSlug } = useAuth();
   const access = useAccess();
+  /** 'read' en agenda → se puede ver pero no crear, reprogramar ni cambiar estados. */
+  const canManage = access.canEdit('agenda');
   const { business, businessId, timezone: bizTimezone } = useBusiness(businessSlug);
 
   const [variant, setVariantState] = React.useState<Variant>(() => {
@@ -184,7 +186,7 @@ export function AgendaPage() {
   }, []);
 
   const openRescheduleModal = (apt: SelectedAppointment | null) => {
-    if (!apt) return;
+    if (!apt || !canManage) return;
     setSelectedAppointment(apt);
     setShowRescheduleModal(true);
   };
@@ -200,6 +202,7 @@ export function AgendaPage() {
   };
 
   const openAddModal = () => {
+    if (!canManage) return;
     setShowAddModal(true);
   };
 
@@ -302,6 +305,7 @@ export function AgendaPage() {
   }, [searchParams, bizTimezone]);
 
   const updateStatus = async (id: string, status: AppointmentStatusLower) => {
+    if (!canManage) return;
     try {
       const { success, error } = await updateAppointmentStatusLower(id, status);
       if (!success) {
@@ -386,19 +390,36 @@ export function AgendaPage() {
 
               <div className="ap-pageheader-right">
                 <VariantToggle variant={variant} onChange={setVariant} />
-                <button
-                  onClick={openAddModal}
-                  className="ap-cta"
-                  style={{ justifyContent: 'center' }}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-                  </svg>
-                  Agregar turno
-                </button>
+                {canManage && (
+                  <button
+                    onClick={openAddModal}
+                    className="ap-cta"
+                    style={{ justifyContent: 'center' }}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                      <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+                    </svg>
+                    Agregar turno
+                  </button>
+                )}
               </div>
             </div>
           </div>
+
+          {/* Modo solo lectura (agenda en 'read'): se ve todo igual, pero
+              nadie puede crear, reprogramar ni cambiar estados. */}
+          {!canManage && (
+            <div
+              className="flex items-center gap-2.5 rounded-2xl px-4 py-3 mt-4 text-sm"
+              style={{ background: 'var(--ed-surface)', border: '1px solid var(--ed-hairline)', color: 'var(--ed-ink-soft)' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              Estás en modo solo lectura: solo el propietario o un administrador pueden crear o modificar turnos.
+            </div>
+          )}
 
           {/* Quick actions: appears once the header scrolls out of view */}
           <FloatingActionBar
@@ -408,6 +429,7 @@ export function AgendaPage() {
             onSelectedDateChange={setSelectedDate}
             showPast={showPast}
             onTogglePast={() => setShowPast((v) => !v)}
+            canAdd={canManage}
             onAddAppointment={openAddModal}
           />
 

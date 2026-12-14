@@ -54,19 +54,20 @@ function defaultAccess(): SectionAccess {
   };
 }
 
-const LEVEL_OPTIONS: { value: SectionLevel; label: string }[] = [
-  { value: 'full', label: 'Acceso total' },
-  { value: 'read', label: 'Solo lectura' },
-  { value: 'hidden', label: 'Oculto / sin acceso' },
-];
-
 const LEVEL_DOT: Record<SectionLevel, string> = {
   full: '#16a34a',
   read: '#d97706',
   hidden: 'var(--ed-muted)',
 };
 
-function LevelSelect({
+/** Pills segmentadas por nivel — más legible y táctil que un <select>. */
+const LEVEL_PILL: Record<SectionLevel, { label: string; activeBg: string; activeInk: string }> = {
+  full: { label: 'Total', activeBg: 'rgba(22,163,74,0.14)', activeInk: '#15803D' },
+  read: { label: 'Lectura', activeBg: 'rgba(217,119,6,0.16)', activeInk: '#B45309' },
+  hidden: { label: 'Oculto', activeBg: 'rgba(113,113,122,0.18)', activeInk: 'var(--ed-ink-soft)' },
+};
+
+function LevelPicker({
   value,
   onChange,
   allowFull,
@@ -77,23 +78,36 @@ function LevelSelect({
   allowFull: boolean;
   ariaLabel: string;
 }) {
-  const options = allowFull ? LEVEL_OPTIONS : LEVEL_OPTIONS.filter((o) => o.value !== 'full');
+  const levels: SectionLevel[] = allowFull ? ['full', 'read', 'hidden'] : ['read', 'hidden'];
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value as SectionLevel)}
+    <div
+      role="radiogroup"
       aria-label={ariaLabel}
-      className="w-full text-xs font-medium rounded-lg px-2.5 py-2 cursor-pointer"
-      style={{
-        background: 'var(--ed-surface)',
-        border: '1px solid var(--ed-hairline)',
-        color: 'var(--ed-ink-soft)',
-      }}
+      className="inline-flex items-center gap-0.5 rounded-full p-1 shrink-0"
+      style={{ background: 'var(--ed-surface-hover)', border: '1px solid var(--ed-hairline)' }}
     >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>{o.label}</option>
-      ))}
-    </select>
+      {levels.map((lv) => {
+        const active = value === lv;
+        const conf = LEVEL_PILL[lv];
+        return (
+          <button
+            key={lv}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(lv)}
+            className="px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all active:scale-[0.95]"
+            style={
+              active
+                ? { background: conf.activeBg, color: conf.activeInk, border: 'none' }
+                : { background: 'transparent', color: 'var(--ed-muted)', border: 'none', cursor: 'pointer' }
+            }
+          >
+            {conf.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -227,58 +241,72 @@ function MemberForm({
         </p>
       </div>
 
-      <div>
-        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ed-ink)' }}>Acceso por sección</p>
+      <div className="min-w-0">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <p className="text-sm font-medium" style={{ color: 'var(--ed-ink)' }}>Acceso por sección</p>
+          <AccessSummaryChips access={levels} />
+        </div>
         <div
           className="rounded-2xl border overflow-hidden"
           style={{ borderColor: 'var(--ed-hairline)' }}
         >
-          {MANAGEABLE_SECTIONS.map((section, idx) => (
-            <div
-              key={section.id}
-              className="flex items-center justify-between gap-3 px-3.5 py-2.5"
-              style={{
-                borderTop: idx === 0 ? 'none' : '1px solid var(--ed-hairline)',
-                background: 'var(--ed-surface)',
-              }}
-            >
-              <span className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--ed-ink)' }}>
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_DOT[levels[section.id] ?? 'full'] }} />
-                {section.label}
-              </span>
-              <div className="w-44 shrink-0">
-                <LevelSelect
-                  value={levels[section.id] ?? 'full'}
-                  onChange={(v) => setLevel(section.id, v)}
-                  allowFull
-                  ariaLabel={`Acceso a ${section.label}`}
-                />
+          {MANAGEABLE_SECTIONS.map((section, idx) => {
+            const level = levels[section.id] ?? 'full';
+            return (
+              <div
+                key={section.id}
+                className="px-3.5 py-3"
+                style={{
+                  borderTop: idx === 0 ? 'none' : '1px solid var(--ed-hairline)',
+                  background: 'var(--ed-surface)',
+                }}
+              >
+                {/* flex-wrap: en pantallas angostas el picker baja bajo el nombre
+                    en vez de provocar scroll horizontal. */}
+                <div className="flex items-center justify-between gap-x-3 gap-y-2 flex-wrap">
+                  <span className="flex items-center gap-2 text-sm font-medium min-w-0" style={{ color: 'var(--ed-ink)' }}>
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_DOT[level] }} />
+                    {section.label}
+                  </span>
+                  <LevelPicker
+                    value={level}
+                    onChange={(v) => setLevel(section.id, v)}
+                    allowFull
+                    ariaLabel={`Acceso a ${section.label}`}
+                  />
+                </div>
               </div>
-            </div>
-          ))}
-          {RESTRICTED_SECTIONS.map((section) => (
-            <div
-              key={section.id}
-              className="flex items-center justify-between gap-3 px-3.5 py-2.5"
-              style={{ borderTop: '1px solid var(--ed-hairline)', background: 'var(--ed-surface-hover)' }}
-            >
-              <span className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--ed-ink)' }}>
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_DOT[levels[section.id] ?? 'read'] }} />
-                {section.label}
-              </span>
-              <div className="w-44 shrink-0">
-                <LevelSelect
-                  value={levels[section.id] ?? 'read'}
-                  onChange={(v) => setLevel(section.id, v)}
-                  allowFull={false}
-                  ariaLabel={`Acceso a ${section.label}`}
-                />
+            );
+          })}
+          {RESTRICTED_SECTIONS.map((section) => {
+            const level = levels[section.id] ?? 'read';
+            return (
+              <div
+                key={section.id}
+                className="px-3.5 py-3"
+                style={{ borderTop: '1px solid var(--ed-hairline)', background: 'var(--ed-surface-hover)' }}
+              >
+                <div className="flex items-center justify-between gap-x-3 gap-y-2 flex-wrap">
+                  <span className="flex items-center gap-2 text-sm font-medium min-w-0" style={{ color: 'var(--ed-ink)' }}>
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: LEVEL_DOT[level] }} />
+                    {section.label}
+                    <span className="text-[10px] font-normal" style={{ color: 'var(--ed-muted)' }}>solo el propietario la modifica</span>
+                  </span>
+                  <LevelPicker
+                    value={level}
+                    onChange={(v) => setLevel(section.id, v)}
+                    allowFull={false}
+                    ariaLabel={`Acceso a ${section.label}`}
+                  />
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
-          Equipo y Configuración solo pueden ser de solo lectura u ocultos: los modifica únicamente el propietario.
+          <span style={{ color: '#15803D', fontWeight: 600 }}>Total</span>: entra y edita ·{' '}
+          <span style={{ color: '#B45309', fontWeight: 600 }}>Lectura</span>: solo ve ·{' '}
+          <span style={{ color: 'var(--ed-ink-soft)', fontWeight: 600 }}>Oculto</span>: no la ve.
         </p>
       </div>
 
@@ -600,21 +628,44 @@ export function DashboardTeam() {
           shellClassName="fixed inset-0 z-50 flex items-center justify-center px-4"
           backdropClassName="absolute inset-0 bg-black/40 backdrop-blur-sm"
           onBackdropClick={() => setFormOpen(false)}
-          panelClassName="relative w-full max-w-md rounded-3xl border shadow-2xl p-6 max-h-[90vh] overflow-y-auto"
+          panelClassName="relative w-full max-w-lg rounded-3xl border shadow-2xl p-5 sm:p-6 max-h-[90dvh] overflow-y-auto overflow-x-hidden"
           panelStyle={{ background: 'var(--ed-surface)', borderColor: 'var(--ed-hairline)' }}
           testId="member-form-modal"
           role="dialog"
           ariaModal
           ariaLabelledby="member-form-title"
         >
-          <div className="flex items-center justify-between mb-5">
-            <h3 id="member-form-title" className="text-lg font-bold" style={{ color: 'var(--ed-ink)' }}>
-              {editingMember ? `Editar a ${editingMember.full_name}` : 'Agregar miembro'}
-            </h3>
+          <div className="flex items-center gap-3 mb-5 min-w-0">
+            {editingMember ? (
+              <>
+                <div
+                  className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${getAvatarGradient(editingMember.full_name)} flex items-center justify-center text-white text-sm font-bold shrink-0`}
+                >
+                  {editingMember.full_name
+                    .split(' ')
+                    .map((w) => w.charAt(0))
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase() || '?'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 id="member-form-title" className="text-base font-bold truncate" style={{ color: 'var(--ed-ink)' }}>
+                    {editingMember.full_name}
+                  </h3>
+                  <p className="text-xs truncate" style={{ color: 'var(--ed-muted)' }}>
+                    {editingMember.member_title || roleLabel(editingMember.role)} · {editingMember.email}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <h3 id="member-form-title" className="text-lg font-bold flex-1 min-w-0" style={{ color: 'var(--ed-ink)' }}>
+                Agregar miembro
+              </h3>
+            )}
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors"
+              className="flex items-center justify-center w-8 h-8 rounded-lg transition-colors shrink-0"
               style={{ color: 'var(--ed-muted)' }}
               aria-label="Cerrar"
             >

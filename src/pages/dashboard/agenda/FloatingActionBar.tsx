@@ -13,13 +13,15 @@ import { PastToggle } from './shared';
  * top floating pill from `sm` up. An invisible sentinel rendered right
  * after the header controls drives the visibility via IntersectionObserver.
  */
-export function FloatingActionBar({ selectedDate, todayStr, bizTimezone, onSelectedDateChange, showPast, onTogglePast, onAddAppointment }: {
+export function FloatingActionBar({ selectedDate, todayStr, bizTimezone, onSelectedDateChange, showPast, onTogglePast, canAdd = true, onAddAppointment }: {
   selectedDate: string;
   todayStr: string;
   bizTimezone: string;
   onSelectedDateChange: (date: string) => void;
   showPast: boolean;
   onTogglePast: () => void;
+  /** false en modo solo lectura: esconde el CTA "Agregar turno". */
+  canAdd?: boolean;
   onAddAppointment: () => void;
 }) {
   const { sentinelRef, visible } = useScrollReveal<HTMLSpanElement>();
@@ -61,13 +63,15 @@ export function FloatingActionBar({ selectedDate, todayStr, bizTimezone, onSelec
           <PastToggle showPast={showPast} onToggle={onTogglePast} />
         </div>
 
-        <button onClick={onAddAppointment} className="ap-cta" style={{ justifyContent: 'center' }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-          </svg>
-          <span className="ap-floatbar-cta-full">Agregar turno</span>
-          <span className="ap-floatbar-cta-short">Turno</span>
-        </button>
+        {canAdd && (
+          <button onClick={onAddAppointment} className="ap-cta" style={{ justifyContent: 'center' }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+            </svg>
+            <span className="ap-floatbar-cta-full">Agregar turno</span>
+            <span className="ap-floatbar-cta-short">Turno</span>
+          </button>
+        )}
       </div>
     </>
   );
