@@ -34,6 +34,8 @@ interface AppointmentModalProps {
   onRefetch?: () => void;
   /** Avisa que cambiaron los datos del cliente del turno (para reabrir el detalle). */
   onClientEdited?: (appointmentId: string) => void;
+  /** Duplica el turno para la semana próxima (abre el alta precargado). */
+  onDuplicate?: (appointment: SelectedAppointment) => void;
 }
 
 const DEPOSIT_PAYMENT_LABELS: Record<string, string> = {
@@ -97,6 +99,7 @@ export function AppointmentModal({
   onUpdateStatus,
   onRefetch,
   onClientEdited,
+  onDuplicate,
 }: AppointmentModalProps) {
   // System back gesture (Android / iOS swipe) closes the modal instead of
   // leaving the app; closing from the UI keeps the history stack in sync.
@@ -1008,17 +1011,35 @@ export function AppointmentModal({
             <p className="ap-kicker" style={{ fontSize: 9 }}>Detalle</p>
             <h2 id="ap-modal-title" className="ap-display" style={{ fontSize: 20, color: 'var(--ap-ink)' }}>Turno</h2>
           </div>
-          <button
-            ref={closeBtnRef}
-            onClick={() => onClose()}
-            aria-label="Cerrar detalle"
-            className="ap-navbtn"
-            style={{ width: 38, height: 38 }}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
-            </svg>
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Duplicar para la semana próxima: abre el alta precargado con
+                los mismos datos; el turno original queda intacto. */}
+            {canManage && onDuplicate && (
+              <button
+                onClick={() => onDuplicate(appointment)}
+                aria-label="Duplicar para la semana próxima"
+                title="Duplicar para la semana próxima"
+                className="ap-navbtn"
+                style={{ width: 38, height: 38 }}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="9" y="9" width="12" height="12" rx="2" />
+                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" strokeLinecap="round" />
+                </svg>
+              </button>
+            )}
+            <button
+              ref={closeBtnRef}
+              onClick={() => onClose()}
+              aria-label="Cerrar detalle"
+              className="ap-navbtn"
+              style={{ width: 38, height: 38 }}
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
 

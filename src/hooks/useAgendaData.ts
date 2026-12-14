@@ -15,6 +15,10 @@ export interface AgendaAppointment {
   clientEmail?: string;
   services: string;
   serviceNames: string;
+  /** Ids de los servicios del turno (para "duplicar para la semana próxima"). */
+  serviceIds?: string[];
+  /** Notas del turno. */
+  notes?: string;
   totalDuration: number;
   totalPrice: number;
   date: string;
@@ -150,6 +154,10 @@ export function useAgendaData(
               paymentStatus: apt.payment_status ?? 'none',
               holdExpiresAt: apt.hold_expires_at ?? null,
               serviceDetails: serviceDetails.length > 0 ? serviceDetails : undefined,
+              serviceIds: (apt.appointment_services || [])
+                .map((aps: any) => aps.service_id)
+                .filter(Boolean),
+              notes: apt.notes ?? undefined,
               assignedEmployeeId: apt.assigned_employee_id ?? null,
               createdAt: apt.created_at,
               updatedAt: apt.updated_at,

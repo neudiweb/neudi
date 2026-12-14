@@ -121,4 +121,8 @@ export interface SelectedAppointment {
   serviceDetails?: Array<{ name: string; price: number; duration_minutes: number }>;
   /** Miembro del equipo asignado al turno (profiles.id) o null. */
   assignedEmployeeId?: string | null;
+  /** Ids de los servicios del turno (para duplicar). */
+  serviceIds?: string[];
+  /** Notas del turno. */
+  notes?: string;
 }

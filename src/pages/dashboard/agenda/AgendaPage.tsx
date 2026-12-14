@@ -24,7 +24,7 @@ import { mapDbStatus } from '@/utils/status';
 import { AppointmentModal } from './AppointmentModal';
 import { FloatingActionBar } from './FloatingActionBar';
 import { RescheduleModal } from '@/components/dashboard/RescheduleModal';
-import { AddAppointmentModal } from '@/components/dashboard/AddAppointmentModal';
+import { AddAppointmentModal, type AppointmentPrefill } from '@/components/dashboard/AddAppointmentModal';
 import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
 import {
   VariantToggle,
@@ -87,6 +87,9 @@ export function AgendaPage() {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedAppointment, setSelectedAppointment] = React.useState<SelectedAppointment | null>(null);
   const [showAddModal, setShowAddModal] = React.useState(false);
+  // Precarga del alta ("duplicar para la semana próxima"): null = alta normal.
+  const [addPrefill, setAddPrefill] = React.useState<AppointmentPrefill | null>(null);
+  const [addDateOverride, setAddDateOverride] = React.useState<string | null>(null);
   const [addSlotError, setAddSlotError] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [showSuccess, setShowSuccess] = React.useState(false);
@@ -208,11 +211,33 @@ export function AgendaPage() {
 
   const openAddModal = () => {
     if (!canManage) return;
+    setAddPrefill(null);
+    setAddDateOverride(null);
+    setShowAddModal(true);
+  };
+
+  // "Duplicar para la semana próxima": mismo cliente, servicios y horario,
+  // pero 7 días después. El turno original queda intacto.
+  const openDuplicateModal = (apt: SelectedAppointment) => {
+    if (!canManage) return;
+    setSelectedAppointment(null);
+    setAddPrefill({
+      clientName: apt.clientName,
+      clientPhone: apt.clientPhone,
+      clientEmail: apt.clientEmail,
+      serviceIds: apt.serviceIds ?? [],
+      notes: apt.notes,
+      assignedEmployeeId: apt.assignedEmployeeId ?? null,
+      time: apt.time,
+    });
+    setAddDateOverride(addDaysToDate(apt.date, 7, bizTimezone));
     setShowAddModal(true);
   };
 
   const closeAddModal = () => {
     setShowAddModal(false);
+    setAddPrefill(null);
+    setAddDateOverride(null);
   };
 
   const handleAddSaved = (info: { required: boolean; amount: number | null; appointmentId: string | null }) => {
@@ -243,7 +268,7 @@ export function AgendaPage() {
         .select(
           `id, customer_name, customer_phone, customer_email, start_at, end_at, status,
            deposit_amount, deposit_channel, payment_status, hold_expires_at, created_at, updated_at,
-           assigned_employee_id,
+           assigned_employee_id, notes,
            appointment_services:appointment_services(service_id, service_name, price, duration_minutes)`
         )
         .eq('id', id)
@@ -280,6 +305,8 @@ export function AgendaPage() {
         paymentStatus: apt.payment_status ?? 'none',
         holdExpiresAt: apt.hold_expires_at ?? null,
         assignedEmployeeId: apt.assigned_employee_id ?? null,
+        notes: apt.notes ?? undefined,
+        serviceIds: (apt.appointment_services || []).map((a: any) => a.service_id).filter(Boolean),
         createdAt: apt.created_at,
         updatedAt: apt.updated_at,
       });
@@ -467,6 +494,7 @@ export function AgendaPage() {
           onUpdateStatus={updateStatus}
           onRefetch={refetchAgenda}
           onClientEdited={openCreatedAppointment}
+          onDuplicate={openDuplicateModal}
         />
       )}
 
@@ -487,13 +515,14 @@ export function AgendaPage() {
       {/* Add appointment modal */}
       {showAddModal && (
         <AddAppointmentModal
-          initialDate={selectedDate || todayStr}
+          initialDate={addDateOverride || selectedDate || todayStr}
           businessSlug={businessSlug}
           businessId={businessId}
           bizTimezone={bizTimezone}
           onClose={closeAddModal}
           onSaved={handleAddSaved}
           onError={setAddSlotError}
+          prefill={addPrefill}
         />
       )}
 

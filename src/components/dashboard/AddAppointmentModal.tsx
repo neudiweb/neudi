@@ -9,6 +9,18 @@ import { useAuth } from '@/contexts/AuthContext';
 import { buildTimestampISO, getTodayInTimezone, parseLocalDate } from '@/utils/dateTime';
 import { CalendarPicker } from '@/components/ui/CalendarPicker';
 
+/** Datos precargados para "duplicar para la semana próxima": el turno
+ *  original queda intacto; se crea uno nuevo con los mismos datos. */
+export interface AppointmentPrefill {
+  clientName: string;
+  clientPhone: string;
+  clientEmail?: string;
+  serviceIds: string[];
+  notes?: string;
+  assignedEmployeeId?: string | null;
+  time?: string;
+}
+
 interface AddAppointmentModalProps {
   initialDate: string;
   businessSlug: string;
@@ -17,6 +29,8 @@ interface AddAppointmentModalProps {
   onClose: () => void;
   onSaved: (info: { required: boolean; amount: number | null; appointmentId: string | null }) => void;
   onError: (message: string | null) => void;
+  /** Opcional: precarga del formulario (duplicar turno). */
+  prefill?: AppointmentPrefill | null;
 }
 
 export function AddAppointmentModal({
@@ -27,21 +41,22 @@ export function AddAppointmentModal({
   onClose,
   onSaved,
   onError,
+  prefill,
 }: AddAppointmentModalProps) {
   // System back gesture closes the modal instead of leaving the app.
   useModalBackGesture(true, onClose);
 
   const [savingAppointment, setSavingAppointment] = React.useState(false);
   const [services, setServices] = React.useState<Service[]>([]);
-  const [selectedServiceIds, setSelectedServiceIds] = React.useState<string[]>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = React.useState<string[]>(prefill?.serviceIds ?? []);
   const [totalDuration, setTotalDuration] = React.useState(0);
   const [totalPrice, setTotalPrice] = React.useState(0);
-  const [formName, setFormName] = React.useState('');
-  const [formPhone, setFormPhone] = React.useState('');
-  const [formEmail, setFormEmail] = React.useState('');
+  const [formName, setFormName] = React.useState(prefill?.clientName ?? '');
+  const [formPhone, setFormPhone] = React.useState(prefill?.clientPhone ?? '');
+  const [formEmail, setFormEmail] = React.useState(prefill?.clientEmail ?? '');
   const [formDate, setFormDate] = React.useState(initialDate);
-  const [formTime, setFormTime] = React.useState('09:00');
-  const [formNotes, setFormNotes] = React.useState('');
+  const [formTime, setFormTime] = React.useState(prefill?.time ?? '09:00');
+  const [formNotes, setFormNotes] = React.useState(prefill?.notes ?? '');
   const [addSlots, setAddSlots] = React.useState<Array<{ time: string; available: boolean }>>([]);
   const [addLoadingSlots, setAddLoadingSlots] = React.useState(false);
   const [serviceSearch, setServiceSearch] = React.useState('');
@@ -49,7 +64,7 @@ export function AddAppointmentModal({
   // apenas la RPC de creación devuelve el id del turno.
   const { user } = useAuth();
   const [teamMembers, setTeamMembers] = React.useState<TeamMember[]>([]);
-  const [formAssigned, setFormAssigned] = React.useState('');
+  const [formAssigned, setFormAssigned] = React.useState(prefill?.assignedEmployeeId ?? '');
 
   React.useEffect(() => {
     if (!businessId) return;
