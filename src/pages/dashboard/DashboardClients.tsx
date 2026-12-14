@@ -48,7 +48,7 @@ function getVisitBadge(completedVisits: number) {
 }
 
 export function DashboardClients() {
-  const { businessSlug, role } = useAuth();
+  const { businessSlug } = useAuth();
   const access = useAccess();
   // Solo lectura: pueden buscar clientes, no borrarlos.
   const canDelete = access.canEdit('clients');

@@ -508,7 +508,9 @@ export function DashboardTeam() {
                         {member.member_phone && <> · {member.member_phone}</>}
                       </p>
                       <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                        {member.role !== 'OWNER' && <AccessSummaryChips access={member.section_access} />}
+                        {isOwner && member.role !== 'OWNER' && member.section_access && (
+                          <AccessSummaryChips access={member.section_access} />
+                        )}
                         <span className="text-[11px]" style={{ color: 'var(--ed-muted)' }}>
                           Miembro desde {formatDate(member.created_at)}
                         </span>

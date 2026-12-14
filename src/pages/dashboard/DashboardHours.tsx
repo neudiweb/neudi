@@ -78,7 +78,7 @@ const DEFAULT_RANGE: TimeRangeState = {
 };
 
 export function DashboardHours() {
-  const { businessSlug, role } = useAuth();
+  const { businessSlug } = useAuth();
   const access = useAccess();
   // Solo lectura: ven los horarios pero no los modifican.
   const canEdit = access.canEdit('hours');

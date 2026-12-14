@@ -43,7 +43,7 @@ function durationToHours(min: number): string {
 }
 
 export function DashboardServices() {
-  const { businessSlug, role } = useAuth();
+  const { businessSlug } = useAuth();
   const access = useAccess();
   // Solo lectura: ven los servicios pero no los modifican.
   const canEdit = access.canEdit('services');

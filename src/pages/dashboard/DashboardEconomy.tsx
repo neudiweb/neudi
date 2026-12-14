@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAccess } from '@/hooks/useAccess';
 import { useBusiness } from '@/hooks/useBusiness';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { NoAccess } from '@/components/common/NoAccess';
 import { LoadingSpinner } from '@/components/common/States';
 import { Modal } from '@/components/ui/Modal';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
@@ -343,6 +344,7 @@ function CashCloseSection({
   onHelp,
   onGoToAppointment,
   onRefunded,
+  canManage,
 }: {
   day: string; // 'YYYY-MM-DD'
   onDayChange: (day: string) => void;
@@ -354,6 +356,8 @@ function CashCloseSection({
   onGoToAppointment: (appointmentId: string) => void;
   /** Se dispara tras registrar una devolución ("Ya reintegré") para recargar. */
   onRefunded: () => void;
+  /** false en acceso de solo lectura: esconde las acciones de edición. */
+  canManage: boolean;
 }) {
   const todayStr = getTodayInTimezone(timezone);
   const dayLabel = React.useMemo(() => {
@@ -686,20 +690,22 @@ function CashCloseSection({
                         >
                           {formatMoney(Number(r.pending))}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRefunded(r)}
-                          disabled={refundBusyId != null}
-                          className="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-opacity"
-                          style={{
-                            background: 'color-mix(in srgb, #16a34a 14%, var(--ed-surface))',
-                            color: '#15803d',
-                            border: '1px solid color-mix(in srgb, #16a34a 35%, var(--ed-surface))',
-                            opacity: refundBusyId != null && refundBusyId !== r.appointment_id ? 0.5 : 1,
-                          }}
-                        >
-                          {refundBusyId === r.appointment_id ? '…' : 'Ya reintegré'}
-                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            onClick={() => handleRefunded(r)}
+                            disabled={refundBusyId != null}
+                            className="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-opacity"
+                            style={{
+                              background: 'color-mix(in srgb, #16a34a 14%, var(--ed-surface))',
+                              color: '#15803d',
+                              border: '1px solid color-mix(in srgb, #16a34a 35%, var(--ed-surface))',
+                              opacity: refundBusyId != null && refundBusyId !== r.appointment_id ? 0.5 : 1,
+                            }}
+                          >
+                            {refundBusyId === r.appointment_id ? '…' : 'Ya reintegré'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </li>
@@ -895,7 +901,7 @@ const ICON_DL = (
 );
 
 export function DashboardEconomy() {
-  const { businessId, role, businessSlug } = useAuth();
+  const { businessId, businessSlug } = useAuth();
   const access = useAccess();
   const canAccess = access.canSee('economy');
   const navigate = useNavigate();
@@ -1027,27 +1033,10 @@ export function DashboardEconomy() {
     [businessName, periodRangeNow, periodDays, taxes],
   );
 
-  // Gate: solo OWNER y ADMIN ven Economía (la RPC también lo valida en la BD).
+  // Gate: la sección Economía debe estar habilitada (no "hidden") para el
+  // miembro (042). La RPC también lo valida server-side.
   if (!canAccess) {
-    return (
-      <DashboardLayout currentTab="economy">
-        <div className="max-w-md mx-auto text-center py-20">
-          <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5"
-            style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-muted)' }}
-          >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </div>
-          <h1 className="text-xl font-bold" style={{ color: 'var(--ed-ink)' }}>Sin acceso</h1>
-          <p className="text-sm mt-2 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
-            La sección Economía está disponible solo para el propietario y los administradores del negocio.
-          </p>
-        </div>
-      </DashboardLayout>
-    );
+    return <NoAccess sectionLabel="de Economía" currentTab="economy" />;
   }
 
   return (
@@ -1337,6 +1326,7 @@ export function DashboardEconomy() {
               onHelp={() => setHelpKey('cierreCaja')}
               onGoToAppointment={(id) => navigate(`/dashboard/agenda?appointment=${id}`)}
               onRefunded={() => setCashReloadKey((k) => k + 1)}
+              canManage={access.canEdit('economy')}
             />
           </div>
         )}
