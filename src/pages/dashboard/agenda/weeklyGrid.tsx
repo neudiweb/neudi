@@ -59,74 +59,54 @@ export function dayNumber(dateStr: string): number {
 
 /* ---------------- Overlap helpers ---------------- */
 export interface ColouredAppointment extends AgendaAppointment {
-  /** Columna dentro de SU cluster de solapamiento (no del día entero). */
+  /** Columna dentro del reparto por día. */
   _colIndex: number;
-  /** Cantidad de columnas del cluster al que pertenece. */
+  /** Cantidad de columnas del día (máx. de turnos simultáneos). */
   _colCount: number;
-  /** Índice del cluster de solapamiento. */
+  /** (Reservado) índice de cluster — el reparto es por día. */
   _cluster: number;
-  /** Minuto del día en que arranca / termina el cluster (px por horas). */
   _clusterStartMin: number;
   _clusterEndMin: number;
 }
 
 /**
- * Asigna columnas POR CLUSTER de solapamiento (estilo Google Calendar):
- * los turnos que se pisan entre sí forman un cluster y reparten el ancho
- * dentro de ÉSE — un cluster de 8 turnos a las 10 no achica a los de las 15.
+ * Reparto de columnas POR DÍA (comportamiento original): el día se divide
+ * en tantas columnas como turnos simultáneos máximos tenga, así todos los
+ * bloques del día quedan pareja-anchos — si hay un momento con 10 turnos,
+ * los de arriba y abajo se ven igual de angostos que ese momento.
  */
 export function computeOverlaps(appointments: AgendaAppointment[]): ColouredAppointment[] {
   if (appointments.length === 0) return [];
   const sorted = [...appointments].sort((a, b) => minutesOfDay(a.time) - minutesOfDay(b.time));
 
+  const lastEnd: number[] = [];
   const colOf = new Map<string, number>();
-  const clusterOf = new Map<string, number>();
-  const colEnds: number[][] = [];   // por cluster: fin de cada columna
-  const clusterStart: number[] = []; // minuto de inicio de cada cluster
-  const clusterEnd: number[] = [];   // minuto de fin (max) de cada cluster
-
-  let cluster = -1;
   for (const apt of sorted) {
     const start = minutesOfDay(apt.time) / 60;
     const end = start + apt.totalDuration / 60;
-    // ¿Nuevo cluster? Arranca después de que TODOS los del cluster actual terminaron.
-    if (cluster < 0 || start >= (clusterEnd[cluster] ?? 0) / 60 - 0.01) {
-      cluster += 1;
-      clusterStart[cluster] = start * 60;
-      clusterEnd[cluster] = end * 60;
-      colEnds[cluster] = [];
-    } else {
-      clusterEnd[cluster] = Math.max(clusterEnd[cluster], end * 60);
-    }
-    clusterOf.set(apt.id, cluster);
-    // Columna libre más temprana dentro del cluster.
-    const ends = colEnds[cluster];
     let placed = false;
-    for (let i = 0; i < ends.length; i++) {
-      if (start >= ends[i] - 0.01) {
+    for (let i = 0; i < lastEnd.length; i++) {
+      if (start >= lastEnd[i] - 0.01) {
         colOf.set(apt.id, i);
-        ends[i] = end;
+        lastEnd[i] = end;
         placed = true;
         break;
       }
     }
     if (!placed) {
-      colOf.set(apt.id, ends.length);
-      ends.push(end);
+      colOf.set(apt.id, lastEnd.length);
+      lastEnd.push(end);
     }
   }
 
-  return sorted.map((apt) => {
-    const c = clusterOf.get(apt.id) ?? 0;
-    return {
-      ...apt,
-      _colIndex: colOf.get(apt.id) ?? 0,
-      _colCount: colEnds[c]?.length ?? 1,
-      _cluster: c,
-      _clusterStartMin: clusterStart[c] ?? 0,
-      _clusterEndMin: clusterEnd[c] ?? 0,
-    };
-  });
+  return sorted.map((apt) => ({
+    ...apt,
+    _colIndex: colOf.get(apt.id) ?? 0,
+    _colCount: lastEnd.length,
+    _cluster: 0,
+    _clusterStartMin: 0,
+    _clusterEndMin: 0,
+  }));
 }
 
 export interface RowedAppointment extends AgendaAppointment {
@@ -325,9 +305,9 @@ export function VerticalWeekGrid({
                   {placed.map((apt) => {
                     const top = (minutesOfDay(apt.time) / 60) * HOUR_HEIGHT;
                     const height = Math.max((apt.totalDuration / 60) * HOUR_HEIGHT, isMobile ? 16 : 20);
-                    // Solapamiento como siempre: los turnos que se pisan
-                    // reparten el ancho parejo dentro de SU cluster; los que
-                    // no se pisan con nadie ocupan el día completo.
+                    // Solapamiento por día: el día se divide en tantas columnas
+                    // como turnos simultáneos máximos, así todos los bloques
+                    // quedan pareja-anchos (arriba y abajo del momento pico).
                     const slotWidth = 100 / apt._colCount;
                     const left = apt._colIndex * slotWidth;
                     // Contenido adaptativo por ancho real:
