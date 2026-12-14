@@ -56,7 +56,13 @@ export function DashboardServices() {
   const [loading, setLoading] = React.useState(true);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
-  const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = React.useState<'grid' | 'list'>(() => {
+    try {
+      const saved = localStorage.getItem('services-view-mode');
+      if (saved === 'grid' || saved === 'list') return saved;
+    } catch { /* localStorage no disponible */ }
+    return window.innerWidth < 768 ? 'list' : 'grid';
+  });
   const [searchQuery, setSearchQuery] = React.useState('');
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [helpOpen, setHelpOpen] = React.useState(false);
@@ -811,7 +817,10 @@ export function DashboardServices() {
                 <span className="hidden sm:inline text-xs font-semibold" style={{ color: 'var(--ed-muted)' }}>Vista:</span>
                 <div className="flex items-center rounded-xl p-1" style={{ border: '1px solid var(--ed-hairline)', background: 'var(--ed-surface)' }}>
                   <button
-                    onClick={() => setViewMode('grid')}
+                    onClick={() => {
+                      setViewMode('grid');
+                      try { localStorage.setItem('services-view-mode', 'grid'); } catch { /* noop */ }
+                    }}
                     className="flex items-center justify-center w-9 h-8 rounded-lg text-xs font-semibold transition-all"
                     style={{
                       background: viewMode === 'grid' ? 'var(--ed-ink)' : 'transparent',
@@ -828,7 +837,10 @@ export function DashboardServices() {
                     </svg>
                   </button>
                   <button
-                    onClick={() => setViewMode('list')}
+                    onClick={() => {
+                      setViewMode('list');
+                      try { localStorage.setItem('services-view-mode', 'list'); } catch { /* noop */ }
+                    }}
                     className="flex items-center justify-center w-9 h-8 rounded-lg text-xs font-semibold transition-all"
                     style={{
                       background: viewMode === 'list' ? 'var(--ed-ink)' : 'transparent',
