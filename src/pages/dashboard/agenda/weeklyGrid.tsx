@@ -223,8 +223,10 @@ export function VerticalWeekGrid({
   const bodyRef = React.useRef<HTMLDivElement | null>(null);
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
 
-  /** Máximo de columnas visibles por cluster; el resto vive en el chip "+N". */
-  const MAX_VISIBLE_COLS = 3;
+  /** Un cluster muestra hasta 3 columnas. Si tiene MÁS de 3 turnos, se ven
+   *  solo 2 y el 3er lugar lo ocupa el chip "+N más" con el resto. */
+  const MAX_SLOTS = 3;
+  const VISIBLE_WITH_CHIP = 2;
 
   // Ancho real de un día (para decidir el contenido adaptativo de cada bloque)
   const [dayWidthPx, setDayWidthPx] = React.useState(0);
@@ -316,25 +318,30 @@ export function VerticalWeekGrid({
             <div aria-hidden="true" />
             {dates.map((date) => {
               const placed = computeOverlaps(filteredByDate[date] || []);
-              // Turnos que quedan más allá del límite de columnas → chip "+N".
+              // Clusters con MÁS de 3 turnos: se ven 2 columnas y el chip
+              // "+N más" ocupa el 3er lugar. Clusters de ≤3: se ven todos.
+              const overflowing = new Set<number>();
               const hiddenByCluster = new Map<number, ColouredAppointment[]>();
               for (const a of placed) {
-                if (a._colIndex >= MAX_VISIBLE_COLS) {
+                if (a._colCount > MAX_SLOTS) overflowing.add(a._cluster);
+              }
+              for (const a of placed) {
+                if (overflowing.has(a._cluster) && a._colIndex >= VISIBLE_WITH_CHIP) {
                   const arr = hiddenByCluster.get(a._cluster) ?? [];
                   arr.push(a);
                   hiddenByCluster.set(a._cluster, arr);
                 }
               }
-              const visible = placed.filter((a) => a._colIndex < MAX_VISIBLE_COLS);
+              const visible = placed.filter((a) => !overflowing.has(a._cluster) || a._colIndex < VISIBLE_WITH_CHIP);
               return (
                 <div key={date} className="ap-week-apptcol">
                   {visible.map((apt) => {
                     const top = (minutesOfDay(apt.time) / 60) * HOUR_HEIGHT;
                     const height = Math.max((apt.totalDuration / 60) * HOUR_HEIGHT, isMobile ? 16 : 20);
-                    // Clusters que desborran reparten el ancho entre las columnas
-                    // visibles; los demás, entre las columnas de su cluster.
-                    const colsForWidth = hiddenByCluster.has(apt._cluster)
-                      ? MAX_VISIBLE_COLS
+                    // Clusters desborrados reparten el ancho en 3 slots
+                    // (2 turnos + 1 chip); los demás, entre sus columnas.
+                    const colsForWidth = overflowing.has(apt._cluster)
+                      ? MAX_SLOTS
                       : apt._colCount;
                     const slotWidth = 100 / colsForWidth;
                     const left = apt._colIndex * slotWidth;
@@ -364,18 +371,23 @@ export function VerticalWeekGrid({
                     );
                   })}
 
-                  {/* Chips "+N" por cluster desborrado */}
+                  {/* Chips "+N más" en el 3er slot de cada cluster desborrado */}
                   {[...hiddenByCluster.entries()].map(([clusterIdx, hidden]) => {
                     const anchor = placed.find((a) => a._cluster === clusterIdx);
                     if (!anchor) return null;
-                    const chipTop = Math.min((anchor._clusterEndMin / 60) * HOUR_HEIGHT + 2, totalH - 20);
+                    const chipTop = Math.max((anchor._clusterStartMin / 60) * HOUR_HEIGHT + 1, 1);
+                    const chipLeft = (VISIBLE_WITH_CHIP * 100) / MAX_SLOTS;
                     const open = overflowOpen === `${date}:${clusterIdx}`;
                     return (
                       <button
                         key={`more-${date}-${clusterIdx}`}
                         type="button"
                         className="ap-week-morechip"
-                        style={{ top: `${chipTop}px`, left: 2 }}
+                        style={{
+                          top: `${chipTop}px`,
+                          left: `calc(${chipLeft}% + 2px)`,
+                          width: `calc(${100 / MAX_SLOTS}% - 4px)`,
+                        }}
                         aria-expanded={open}
                         aria-label={`Ver ${hidden.length} turnos más a esta hora`}
                         onClick={() => setOverflowOpen(open ? null : `${date}:${clusterIdx}`)}
@@ -391,7 +403,7 @@ export function VerticalWeekGrid({
                     const hidden = hiddenByCluster.get(clusterIdx);
                     if (!hidden || hidden.length === 0) return null;
                     const anchor = placed.find((a) => a._cluster === clusterIdx);
-                    const popTop = anchor ? Math.min((anchor._clusterEndMin / 60) * HOUR_HEIGHT + 2, totalH - 60) : 0;
+                    const popTop = anchor ? Math.min((anchor._clusterStartMin / 60) * HOUR_HEIGHT + 22, totalH - 60) : 0;
                     return (
                       <>
                         {/* Backdrop invisible: clic afuera cierra el popup */}

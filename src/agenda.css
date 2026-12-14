@@ -912,14 +912,16 @@ button.ap-card {
   text-overflow: ellipsis;
   max-width: 100%;
 }
-/* Chip "+N más" de un cluster desborrado en la grilla semanal vertical. */
+/* Chip "+N más" que ocupa el 3er slot de un cluster desborrado. */
 .ap-week-morechip {
   position: absolute;
   z-index: 6;
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  padding: 1px 8px;
+  justify-content: center;
+  padding: 1px 6px;
+  min-height: 16px;
   border-radius: 999px;
   border: 1px dashed var(--ap-hairline);
   background: var(--ap-paper-deep);
