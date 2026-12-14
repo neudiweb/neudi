@@ -371,11 +371,16 @@ export function VerticalWeekGrid({
                     );
                   })}
 
-                  {/* Chips "+N más" en el 3er slot de cada cluster desborrado */}
+                  {/* Chips "+N más" en el 3er slot de cada cluster desborrado.
+                      Alto = rango horario de los turnos que guarda (mín. alto
+                      de turno) para que se lea como un bloque más. */}
                   {[...hiddenByCluster.entries()].map(([clusterIdx, hidden]) => {
                     const anchor = placed.find((a) => a._cluster === clusterIdx);
                     if (!anchor) return null;
-                    const chipTop = Math.max((anchor._clusterStartMin / 60) * HOUR_HEIGHT + 1, 1);
+                    const startsMin = Math.min(...hidden.map((h) => minutesOfDay(h.time)));
+                    const endsMin = Math.max(...hidden.map((h) => minutesOfDay(h.time) + h.totalDuration));
+                    const chipTop = Math.max((startsMin / 60) * HOUR_HEIGHT + 1, 1);
+                    const chipHeight = Math.max(((endsMin - startsMin) / 60) * HOUR_HEIGHT, isMobile ? 24 : 30);
                     const chipLeft = (VISIBLE_WITH_CHIP * 100) / MAX_SLOTS;
                     const open = overflowOpen === `${date}:${clusterIdx}`;
                     return (
@@ -385,6 +390,7 @@ export function VerticalWeekGrid({
                         className="ap-week-morechip"
                         style={{
                           top: `${chipTop}px`,
+                          height: `${Math.min(chipHeight, totalH - chipTop - 2)}px`,
                           left: `calc(${chipLeft}% + 2px)`,
                           width: `calc(${100 / MAX_SLOTS}% - 4px)`,
                         }}

@@ -912,7 +912,8 @@ button.ap-card {
   text-overflow: ellipsis;
   max-width: 100%;
 }
-/* Chip "+N más" que ocupa el 3er slot de un cluster desborrado. */
+/* Chip "+N más" que ocupa el 3er slot de un cluster desborrado.
+   Se dibuja como un bloque de turno (alto según los turnos escondidos). */
 .ap-week-morechip {
   position: absolute;
   z-index: 6;
@@ -920,18 +921,20 @@ button.ap-card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 1px 6px;
-  min-height: 16px;
-  border-radius: 999px;
+  padding: 2px 6px;
+  min-height: 24px;
+  border-radius: 10px;
   border: 1px dashed var(--ap-hairline);
   background: var(--ap-paper-deep);
   color: var(--ap-ink-soft);
   font-family: var(--ap-font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   cursor: pointer;
   box-shadow: var(--ap-shadow-sm);
   transition: filter 0.15s ease;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .ap-week-morechip:hover { filter: brightness(1.06); z-index: 7; }
 
