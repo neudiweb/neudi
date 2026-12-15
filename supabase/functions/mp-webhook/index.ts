@@ -392,6 +392,17 @@ Deno.serve(async (req) => {
       const res = await fetch(`${MP_API}/v1/payments/${paymentId}`, { headers });
       if (res.ok) return (await res.json()) as MpPayment;
 
+      // Fallback 1: collections/{id} responde INMEDIATO (el índice de
+      // collections/search puede tardar minutos y el pago recién pagado
+      // todavía no está). Mismo shape (id/status/external_reference/
+      // transaction_amount).
+      const byId = await fetch(`${MP_API}/collections/${paymentId}`, { headers });
+      if (byId.ok) {
+        const j = (await byId.json()) as { id?: number | string; status?: string };
+        if (j?.id != null) return j as unknown as MpPayment;
+      }
+
+      // Fallback 2: collections/search por id (índice con demora).
       const alt = await fetch(
         `${MP_API}/collections/search?official_payment_id=${paymentId}`,
         { headers },
