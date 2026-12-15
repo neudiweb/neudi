@@ -415,10 +415,71 @@ export interface Database {
   };
 }
 
+// La sesión vive en una cookie de dominio .neudiweb.com para que la
+// plataforma (neudiweb.com) y la agenda (agenda.neudiweb.com) compartan
+// login. Fuera de neudiweb.com (localhost, pages.dev) la cookie es
+// host-only y cada subdominio tiene su propia sesión.
+const SESSION_COOKIE = 'neudi-session';
+
+function cookieDomain(): string | undefined {
+  const h = location.hostname;
+  return h === 'neudiweb.com' || h.endsWith('.neudiweb.com') ? '.neudiweb.com' : undefined;
+}
+
+function readCookie(): string | null {
+  const m = document.cookie.match(new RegExp(`(?:^|; )${SESSION_COOKIE}=([^;]*)`));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+function writeCookie(value: string | null) {
+  const d = cookieDomain();
+  const domain = d ? `; domain=${d}` : '';
+  if (value === null) {
+    document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0${domain}; secure; samesite=lax`;
+    return;
+  }
+  document.cookie = `${SESSION_COOKIE}=${encodeURIComponent(value)}; path=/; max-age=${60 * 60 * 24 * 30}${domain}; secure; samesite=lax`;
+}
+
+type CookieAuthStorage = {
+  getItem(key: string): Promise<string | null> | string | null;
+  setItem(key: string, value: string): Promise<void> | void;
+  removeItem(key: string): Promise<void> | void;
+};
+
+const authStorage: CookieAuthStorage = {
+  getItem(key: string) {
+    if (key !== 'neudi-auth-token') return null;
+    const fromCookie = readCookie();
+    if (fromCookie) return fromCookie;
+    // Migración: sesiones viejas en localStorage.
+    try {
+      const legacy = localStorage.getItem(key);
+      if (legacy) {
+        writeCookie(legacy);
+        localStorage.removeItem(key);
+        return legacy;
+      }
+    } catch {
+      /* localStorage no disponible */
+    }
+    return null;
+  },
+  setItem(key: string, value: string) {
+    if (key !== 'neudi-auth-token') return;
+    writeCookie(value);
+  },
+  removeItem(key: string) {
+    if (key !== 'neudi-auth-token') return;
+    writeCookie(null);
+  },
+};
+
 export const supabase = createClient<Database>(_url, _key, {
   auth: {
     autoRefreshToken: true,
     persistSession: true,
+    storage: authStorage,
     storageKey: 'neudi-auth-token',
     // El login con Google (OAuth) vuelve a la app con la sesión en el hash
     // de la URL; el cliente necesita procesarla. ResetPasswordPage sigue

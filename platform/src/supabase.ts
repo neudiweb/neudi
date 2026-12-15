@@ -1,4 +1,4 @@
-import { createClient, type AuthStorage } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js'
 
 const KEY = 'neudi-auth-token'
 const COOKIE = 'neudi-session'
@@ -26,7 +26,13 @@ function writeCookie(value: string | null) {
   document.cookie = `${COOKIE}=${encodeURIComponent(value)}; path=/; max-age=${60 * 60 * 24 * 30}${domain}; secure; samesite=lax`
 }
 
-const authStorage: AuthStorage = {
+type CookieAuthStorage = {
+  getItem(key: string): Promise<string | null> | string | null
+  setItem(key: string, value: string): Promise<void> | void
+  removeItem(key: string): Promise<void> | void
+}
+
+const authStorage: CookieAuthStorage = {
   getItem(key: string) {
     if (key !== KEY) return null
     const fromCookie = readCookie()
