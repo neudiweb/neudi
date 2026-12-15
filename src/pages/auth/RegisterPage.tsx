@@ -221,7 +221,7 @@ export function RegisterPage() {
         document.body.appendChild(overlay);
         document.getElementById('success-modal-btn')?.addEventListener('click', () => {
           overlay.remove();
-          window.location.href = '/neudi/login';
+          window.location.href = '/login';
         });
       }
     }

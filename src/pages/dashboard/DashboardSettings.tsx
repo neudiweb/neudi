@@ -314,7 +314,7 @@ export function DashboardSettings() {
                   <input
                     id="bookingUrl"
                     type="text"
-                    value="https://neudi.app/peluqueria-juan"
+                    value="https://agenda.neudiweb.com/peluqueria-juan"
                     readOnly
                     className="ed-input"
                     style={{

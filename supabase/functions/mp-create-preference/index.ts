@@ -38,7 +38,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const MP_PREFERENCES = "https://api.mercadolibre.com/checkout/preferences";
-const APP_BASE_PATH = "/neudi";
+const APP_BASE_PATH = "";
 
 const supabaseAdmin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -290,7 +290,7 @@ Deno.serve(async (req) => {
     }
 
     // 5. Preferencia en MP.
-    const origin = req.headers.get("Origin") ?? "https://neudiweb.github.io";
+    const origin = req.headers.get("Origin") ?? "https://agenda.neudiweb.com";
     const returnUrl = (outcome: string) =>
       `${origin}${APP_BASE_PATH}/${biz.slug}?appointment=${appt.id}&payment=${outcome}`;
 

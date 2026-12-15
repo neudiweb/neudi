@@ -85,7 +85,7 @@ export function LoginPage() {
       // en el proyecto y devolvía 404, cortando el flujo con "Error de red").
       // Supabase, además, responde igual sin revelar si el email existe o no.
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(resetEmail.trim(), {
-        redirectTo: `${window.location.origin}/neudi/reset-password`,
+        redirectTo: `${window.location.origin}/reset-password`,
       });
 
       setIsResetting(false);

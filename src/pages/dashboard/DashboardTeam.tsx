@@ -617,7 +617,7 @@ export function DashboardTeam() {
         {isOwner && (
           <p className="text-xs mt-4 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
             Para agregar a alguien, esa persona necesita tener una cuenta en Neudi creada con su email.
-            Si todavía no se registró, pedile que entre a neudiweb.github.io/neudi/register y cree su cuenta.
+            Si todavía no se registró, pedile que entre a agenda.neudiweb.com/register y cree su cuenta.
           </p>
         )}
       </div>

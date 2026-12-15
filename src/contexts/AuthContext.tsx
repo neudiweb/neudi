@@ -270,7 +270,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/neudi/login`,
+          redirectTo: `${window.location.origin}/login`,
           queryParams: { prompt: 'select_account' },
         },
       });
@@ -300,7 +300,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           password,
           options: {
             data: { full_name: name },
-            emailRedirectTo: `${window.location.origin}/neudi/login`,
+            emailRedirectTo: `${window.location.origin}/login`,
           },
         });
 
@@ -444,7 +444,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/neudi/reset-password`,
+        redirectTo: `${window.location.origin}/reset-password`,
       });
 
       if (error) {

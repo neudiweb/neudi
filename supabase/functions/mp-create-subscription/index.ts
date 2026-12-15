@@ -24,7 +24,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const MP_PREFERENCES = "https://api.mercadolibre.com/checkout/preferences";
-const APP_BASE_PATH = "/neudi";
+const APP_BASE_PATH = "";
 
 const supabaseAdmin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
     // MP exige back_urls HTTPS si auto_return está activo (en dev el
     // Origin es http://localhost → sin auto_return; el webhook igual
     // confirma el pago y el paywall reintenta la sesión).
-    const origin = req.headers.get("Origin") ?? "https://neudiweb.github.io";
+    const origin = req.headers.get("Origin") ?? "https://agenda.neudiweb.com";
     const isHttps = origin.startsWith("https://");
     const returnUrl = (outcome: string) =>
       `${origin}${APP_BASE_PATH}/dashboard?status=${outcome}`;

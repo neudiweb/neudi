@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
-  base: '/neudi/',
+  base: '/',
   plugins: [
     react(),
     tailwindcss(),
@@ -27,7 +27,7 @@ export default defineConfig({
         theme_color: '#000000',
         background_color: '#000000',
         display: 'standalone',
-        start_url: '/neudi/',
+        start_url: '/',
         icons: [
           {
             src: 'pwa-192x192.png',

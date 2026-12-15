@@ -33,10 +33,10 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title ?? 'Neudi', {
       body: data.body ?? '',
-      icon: '/neudi/pwa-192x192.png',
-      badge: '/neudi/pwa-192x192.png',
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
       tag: data.tag ?? 'neudi',
-      data: { url: data.url ?? '/neudi/dashboard/agenda' },
+      data: { url: data.url ?? '/dashboard/agenda' },
     }),
   )
 })
@@ -45,7 +45,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url =
     (event.notification.data as { url?: string } | undefined)?.url ??
-    '/neudi/dashboard/agenda'
+    '/dashboard/agenda'
 
   event.waitUntil(
     (async () => {
@@ -71,7 +71,7 @@ self.addEventListener('notificationclick', (event) => {
 // runtimeCaching que usaba la estrategia generateSW).
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
-  if (url.hostname !== 'xqywzrdxqxawrpkwfpgw.supabase.co') return
+  if (url.hostname !== 'ylpuhvwmtqjleyuaiglz.supabase.co') return
 
   event.respondWith(
     new NetworkFirst({

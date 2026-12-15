@@ -9,9 +9,6 @@
       var path = window.location.pathname;
       var search = window.location.search;
       var hash = window.location.hash;
-      var baseUrl = "/neudi";
-      var spaPath = path.replace(/^\/neudi\/?/, "/");
-      if (spaPath === "") spaPath = "/";
       if (search.indexOf("_route=") !== -1) return;
       // Conservar search y hash: el login de Google/Supabase vuelve con la
       // sesion en el hash (#access_token=...) y hay que llevarla intacta
@@ -19,7 +16,7 @@
       var extra = search.replace(/^\?/, "");
       if (extra) extra = "&" + extra;
       window.location.replace(
-        baseUrl + "/?_route=" + encodeURIComponent(spaPath) + extra + hash
+        "/?_route=" + encodeURIComponent(path) + extra + hash
       );
     })();
   </script>

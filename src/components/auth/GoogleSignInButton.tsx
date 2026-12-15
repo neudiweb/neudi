@@ -28,7 +28,7 @@ function GoogleLogo() {
 
 /**
  * Botón "Continuar con Google" para login/registro (OAuth vía Supabase).
- * Al tocarlo, Supabase redirige a Google y la vuelta cae en /neudi/login,
+ * Al tocarlo, Supabase redirige a Google y la vuelta cae en /login,
  * donde PublicGuard lleva al dashboard (o al onboarding si es cuenta nueva).
  */
 export function GoogleSignInButton({ label = 'Continuar con Google' }: { label?: string }) {

@@ -18,7 +18,7 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
     setIsSwitching(null);
     setIsOpen(false);
     if (!result.error) {
-      window.location.href = '/neudi/dashboard/agenda';
+      window.location.href = '/dashboard/agenda';
     }
   };
 
@@ -123,7 +123,7 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
               style={{ borderTop: '1px solid var(--ed-hairline)', background: 'var(--ed-paper-deep)' }}
             >
               <a
-                href="/neudi/onboarding"
+                href="/onboarding"
                 className="flex items-center gap-2 text-sm font-medium transition-colors hover:opacity-80"
                 style={{ color: 'var(--color-accent-600)' }}
                 onClick={() => setIsOpen(false)}

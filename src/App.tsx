@@ -49,7 +49,7 @@ function RouteRedirector() {
 
 function App() {
   return (
-    <BrowserRouter basename="/neudi">
+    <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
           <RouteRedirector />
