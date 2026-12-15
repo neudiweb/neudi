@@ -13,7 +13,7 @@
 //   - external_reference = sub:{business_id}:{product}:{epoch}
 //   - notification_url SIN ?biz= : el webhook usa el token de plataforma
 //     cuando la preferencia no trae business id (y re-consulta el pago).
-//   - back_urls → /neudi/dashboard?status=… (el PlanGuard lee el estado).
+//   - back_urls → /agenda?status=… (el PlanGuard lee el estado).
 //
 // Registra la intención en mp_payments (kind 'subscription', status
 // preference_created); la conciliación la hace mp-webhook.
@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
     const origin = req.headers.get("Origin") ?? "https://agenda.neudiweb.com";
     const isHttps = origin.startsWith("https://");
     const returnUrl = (outcome: string) =>
-      `${origin}${APP_BASE_PATH}/dashboard?status=${outcome}`;
+      `${origin}${APP_BASE_PATH}/agenda?status=${outcome}`;
     const epoch = Math.floor(Date.now() / 1000);
     const externalReference = `sub:${biz.id}:${product.code}:${epoch}`;
 

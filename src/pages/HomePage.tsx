@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { useAuth } from '@/contexts/AuthContext';
 import '@/landing.css';
 
 /* ═══════════════════════════════════════════════════════════
@@ -216,6 +217,14 @@ const STATS = [
 ];
 
 export function HomePage() {
+  const { user, isLoading, onboardingRequired } = useAuth();
+
+  // Con sesión iniciada, la landing no tiene sentido: directo al panel
+  // (o al onboarding si todavía no creó su negocio).
+  if (!isLoading && user) {
+    return <Navigate to={onboardingRequired ? '/onboarding' : '/agenda'} replace />;
+  }
+
   return (
     <div className="landing min-h-screen transition-colors duration-500">
       {/* ══════════ HEADER ══════════ */}

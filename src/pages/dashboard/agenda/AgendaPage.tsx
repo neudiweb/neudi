@@ -393,7 +393,7 @@ export function AgendaPage() {
     }
   };
 
-  // Deep-link desde Economía (cierre de caja): /dashboard/agenda?appointment=<id>
+  // Deep-link desde Economía (cierre de caja): /agenda?appointment=<id>
   // abre directo el turno para poder registrarle el pago. Una sola vez por
   // carga y se limpia el parámetro para que no reaparezca al cerrar el modal.
   const [searchParams, setSearchParams] = useSearchParams();

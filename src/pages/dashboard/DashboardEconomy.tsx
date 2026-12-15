@@ -1324,7 +1324,7 @@ export function DashboardEconomy() {
               loading={cashLoading}
               error={cashError}
               onHelp={() => setHelpKey('cierreCaja')}
-              onGoToAppointment={(id) => navigate(`/dashboard/agenda?appointment=${id}`)}
+              onGoToAppointment={(id) => navigate(`/agenda?appointment=${id}`)}
               onRefunded={() => setCashReloadKey((k) => k + 1)}
               canManage={access.canEdit('economy')}
             />

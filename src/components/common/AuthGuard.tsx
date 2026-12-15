@@ -332,7 +332,7 @@ export function PublicGuard({ children }: { children: React.ReactNode }) {
         sessionStorage.getItem('register_success');
       if (justRegistered) return;
       if (user) {
-        navigate('/dashboard', { replace: true });
+        navigate('/agenda', { replace: true });
       } else if (onboardingRequired) {
         navigate('/onboarding', { replace: true });
       }

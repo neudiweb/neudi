@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import * as React from 'react';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
@@ -47,6 +47,15 @@ function RouteRedirector() {
   return null;
 }
 
+// Legacy /dashboard/* → rutas planas (el prefijo vivía en el mismo nivel
+// que /:slug; ahora las secciones son rutas top-level). /dashboard solo →
+// /agenda. Query string se conserva (?appointment=... desde Economía).
+function LegacyDashboardRedirect() {
+  const location = useLocation();
+  const rest = location.pathname.replace(/^\/dashboard\/?/, '');
+  return <Navigate to={`${rest ? `/${rest}` : '/agenda'}${location.search}`} replace />;
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -76,53 +85,44 @@ function App() {
           <Route path="/:slug/not-found" element={<BusinessNotFoundPage />} />
           <Route path="/:slug" element={<BusinessPage />} />
 
-          {/* Dashboard routes */}
-          <Route path="/dashboard" element={
-            <ProtectedDashboard>
-              <Navigate to="agenda" replace />
-            </ProtectedDashboard>
-          } />
-          <Route path="/dashboard/agenda" element={
+          {/* Panel — rutas planas (antes vivían bajo /dashboard/) */}
+          <Route path="/agenda" element={
             <ProtectedDashboard>
               <AgendaPage />
             </ProtectedDashboard>
           } />
-          {/* Legacy route kept as a redirect for bookmarks */}
-          <Route path="/dashboard/agenda-prueba" element={
-            <ProtectedDashboard>
-              <Navigate to="/dashboard/agenda" replace />
-            </ProtectedDashboard>
-          } />
-          <Route path="/dashboard/services" element={
+          <Route path="/services" element={
             <ProtectedDashboard>
               <DashboardServices />
             </ProtectedDashboard>
           } />
-          <Route path="/dashboard/clients" element={
+          <Route path="/clients" element={
             <ProtectedDashboard>
               <DashboardClients />
             </ProtectedDashboard>
           } />
-          <Route path="/dashboard/hours" element={
+          <Route path="/hours" element={
             <ProtectedDashboard>
               <DashboardHours />
             </ProtectedDashboard>
           } />
-          <Route path="/dashboard/team" element={
+          <Route path="/team" element={
             <ProtectedDashboard>
               <DashboardTeam />
             </ProtectedDashboard>
           } />
-          <Route path="/dashboard/economy" element={
+          <Route path="/economy" element={
             <ProtectedDashboard>
               <DashboardEconomy />
             </ProtectedDashboard>
           } />
-          <Route path="/dashboard/settings" element={
+          <Route path="/settings" element={
             <ProtectedDashboard>
               <DashboardSettings />
             </ProtectedDashboard>
           } />
+          {/* Legacy: bookmarks y links viejos /dashboard/* → ruta nueva */}
+          <Route path="/dashboard/*" element={<LegacyDashboardRedirect />} />
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

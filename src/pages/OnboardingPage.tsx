@@ -66,7 +66,7 @@ export function OnboardingPage() {
       setError(result.error);
       return;
     }
-    navigate('/dashboard');
+    navigate('/agenda');
   };
 
   const handleRefreshMembership = async () => {
@@ -75,7 +75,7 @@ export function OnboardingPage() {
     const result = await reloadAuth();
     setIsRefreshing(false);
     if (result.user) {
-      navigate('/dashboard');
+      navigate('/agenda');
     } else {
       setNotYetMessage(true);
     }
@@ -270,7 +270,7 @@ export function OnboardingPage() {
           {/* Back link */}
           <div className="text-center mt-4">
             {user ? (
-              <Link to="/dashboard" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] inline-flex items-center gap-1.5">
+              <Link to="/agenda" className="text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] inline-flex items-center gap-1.5">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M19 12H5" strokeLinecap="round" />
                   <path d="M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />

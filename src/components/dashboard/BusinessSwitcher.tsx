@@ -18,7 +18,7 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
     setIsSwitching(null);
     setIsOpen(false);
     if (!result.error) {
-      window.location.href = '/dashboard/agenda';
+      window.location.href = '/agenda';
     }
   };
 

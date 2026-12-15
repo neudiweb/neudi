@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { supabase, type Profile, type BusinessMember } from '@/lib/supabase';
 import type { SectionAccess } from '@/lib/permissions';
-import { generateSlug } from '@/utils/validation';
+import { generateSlug, isReservedSlug } from '@/utils/validation';
 
 export interface UserBusiness {
   businessId: string;
@@ -340,6 +340,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const slug = generateSlug(businessName);
+
+      // Las rutas del panel viven en el mismo nivel que /:slug (páginas de
+      // reserva); un slug reservado volvería invisible la URL del negocio.
+      if (isReservedSlug(slug)) {
+        setState((prev) => ({ ...prev, isLoading: false }));
+        return {
+          error: `El link "${slug}.neudiweb.com" ya está reservado por la app. Probá con un nombre más específico (ej. "${businessName.trim()} 1").`,
+        };
+      }
 
       const { data, error: rpcError } = await supabase.rpc('create_business_for_current_user', {
         p_name: businessName,

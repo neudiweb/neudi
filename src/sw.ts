@@ -36,7 +36,7 @@ self.addEventListener('push', (event) => {
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
       tag: data.tag ?? 'neudi',
-      data: { url: data.url ?? '/dashboard/agenda' },
+      data: { url: data.url ?? '/agenda' },
     }),
   )
 })
@@ -45,7 +45,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url =
     (event.notification.data as { url?: string } | undefined)?.url ??
-    '/dashboard/agenda'
+    '/agenda'
 
   event.waitUntil(
     (async () => {

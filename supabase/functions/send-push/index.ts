@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
   let title = "Neudi";
   let body = "";
   let tag = "neudi";
-  let url = "/neudi/dashboard/agenda";
+  let url = "/agenda";
 
   if (type === "new_appointment") {
     const { data: appt } = await supabase
@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
     }
     body = "Activá tu suscripción para seguir usando Neudi sin cortes.";
     tag = `sub-reminder-${businessId}-${payload.product_code ?? ""}`;
-    url = "/neudi/dashboard/settings";
+    url = "/settings";
   } else if (type === "subscription_activated") {
     // Lo manda mp-webhook cuando un pago de suscripción queda approved.
     const productName = payload.product_name ?? "Neudi";

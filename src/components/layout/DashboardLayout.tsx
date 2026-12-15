@@ -185,8 +185,8 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
     return (
       <Link
         key={tab.id}
-        to={`/dashboard/${tab.id}`}
-        onClick={(e) => handleNavClick(e, `/dashboard/${tab.id}`)}
+        to={`/${tab.id}`}
+        onClick={(e) => handleNavClick(e, `/${tab.id}`)}
         data-active={isActive}
         className="ed-nav-item"
         title={!sidebarOpen ? tab.label : undefined}
@@ -274,8 +274,8 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
         {/* Settings */}
         <div className="ed-collapse-hide border-t px-3 py-3" style={{ borderColor: 'var(--ed-hairline)' }}>
           <Link
-            to="/dashboard/settings"
-            onClick={(e) => handleNavClick(e, '/dashboard/settings')}
+            to="/settings"
+            onClick={(e) => handleNavClick(e, '/settings')}
             data-active={currentTab === 'settings'}
             className="ed-nav-item"
           >

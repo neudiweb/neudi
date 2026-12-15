@@ -56,7 +56,7 @@ export default function App() {
       <div className="center">
         <h2>¿Qué querés abrir?</h2>
         <div className="app-grid">
-          <a className="app-card" href={AGENDA_URL}>
+          <a className="app-card" href={`${AGENDA_URL}/agenda`}>
             <div className="emoji">📅</div>
             <h3>Agenda</h3>
             <p>Turnos y reservas para tu negocio.</p>

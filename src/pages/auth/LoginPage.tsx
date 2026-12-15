@@ -67,7 +67,7 @@ export function LoginPage() {
       return;
     }
     
-    navigate('/dashboard/agenda');
+    navigate('/agenda');
   };
 
   const handleReset = async (e: React.FormEvent) => {
