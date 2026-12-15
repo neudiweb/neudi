@@ -279,10 +279,12 @@ export function DashboardClients() {
     setDeleteError(null);
   };
 
+  // Búsqueda insensible a tildes/mayúsculas: "peluqueria" encontra "Peluquería".
+  const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const filtered = clients.filter((c) => {
     if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return c.name.toLowerCase().includes(q) || c.phone.includes(q) || (c.email && c.email.toLowerCase().includes(q));
+    const q = normalize(searchQuery);
+    return normalize(c.name).includes(q) || c.phone.includes(q) || (c.email && normalize(c.email).includes(q));
   });
 
   // Lista móvil agrupada por inicial (estilo agenda de contactos):

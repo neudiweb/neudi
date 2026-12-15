@@ -26,10 +26,62 @@ export function DashboardSettings() {
   const access = useAccess();
   const { business, businessId } = useBusiness(businessSlug);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // ---- Datos del negocio (form real, los guarda la RLS del OWNER) ----------
+  const [formName, setFormName] = React.useState('');
+  const [formPhone, setFormPhone] = React.useState('');
+  const [formEmail, setFormEmail] = React.useState('');
+  const [formAddress, setFormAddress] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+  const [copied, setCopied] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!business) return;
+    setFormName(business.name ?? '');
+    setFormPhone(business.phone ?? '');
+    setFormEmail(business.email ?? '');
+    setFormAddress((business as { address?: string | null }).address ?? '');
+  }, [business]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!businessId || saving) return;
+    const name = formName.trim();
+    if (!name) {
+      setSaveError('El nombre del negocio no puede quedar vacío.');
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    const { error } = await ((supabase as any)
+      .from('businesses')
+      .update({
+        name,
+        phone: formPhone.trim() || null,
+        email: formEmail.trim() || null,
+        address: formAddress.trim() || null,
+      })
+      .eq('id', businessId)) as { error: string | null };
+    setSaving(false);
+    if (error) {
+      console.error('Error guardando la configuración del negocio:', error);
+      setSaveError('No se pudo guardar. Intentá de nuevo.');
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
+  };
+
+  const bookingUrl = businessSlug ? `https://agenda.neudiweb.com/${businessSlug}` : '';
+  const handleCopyBookingUrl = async () => {
+    if (!bookingUrl) return;
+    try {
+      await navigator.clipboard.writeText(bookingUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard bloqueado: seleccionable a mano, no pasa nada.
+    }
   };
 
   // ---- Notificaciones ------------------------------------------------------
@@ -283,38 +335,76 @@ export function DashboardSettings() {
             </div>
           )}
 
-          {/* Form */}
+          {/* Save error */}
+          {saveError && (
+            <div
+              className="flex items-center gap-2 text-sm font-semibold rounded-xl px-4 py-3 mb-6"
+              style={{
+                color: '#BE123C',
+                background: 'rgba(244,63,94,0.08)',
+                border: '1px solid rgba(244,63,94,0.28)',
+              }}
+            >
+              {saveError}
+            </div>
+          )}
+
+          {/* Form — datos reales del negocio (RLS: solo OWNER actualiza) */}
           <form onSubmit={handleSubmit} className="ed-card p-6 max-w-2xl">
             <div className="space-y-5">
               <div>
                 <label htmlFor="businessName" className="ed-section-label">Nombre del negocio</label>
-                <input id="businessName" type="text" placeholder="Peluquería Juan" defaultValue="Peluquería Juan" className="ed-input" />
-              </div>
-              <div>
-                <label htmlFor="ownerName" className="ed-section-label">Nombre del titular</label>
-                <input id="ownerName" type="text" placeholder="Juan Pérez" defaultValue="Juan Pérez" className="ed-input" />
+                <input
+                  id="businessName"
+                  type="text"
+                  placeholder="Peluquería Juan"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  className="ed-input"
+                />
               </div>
               <div>
                 <label htmlFor="email" className="ed-section-label">Email de contacto</label>
-                <input id="email" type="email" placeholder="contacto@peluqueriajuan.com" defaultValue="info@peluqueriajuan.com" className="ed-input" />
+                <input
+                  id="email"
+                  type="email"
+                  placeholder="contacto@tunegocio.com"
+                  value={formEmail}
+                  onChange={(e) => setFormEmail(e.target.value)}
+                  className="ed-input"
+                />
               </div>
               <div>
                 <label htmlFor="phone" className="ed-section-label">Teléfono</label>
-                <input id="phone" type="tel" placeholder="+54 9 11 2345-6789" defaultValue="+54 9 11 2345-6789" className="ed-input" />
+                <input
+                  id="phone"
+                  type="tel"
+                  placeholder="+54 9 11 2345-6789"
+                  value={formPhone}
+                  onChange={(e) => setFormPhone(e.target.value)}
+                  className="ed-input"
+                />
               </div>
               <div>
                 <label htmlFor="address" className="ed-section-label">Dirección</label>
-                <input id="address" type="text" placeholder="Av. Corrientes 1234, CABA" defaultValue="Av. Corrientes 1234, CABA" className="ed-input" />
+                <input
+                  id="address"
+                  type="text"
+                  placeholder="Av. Corrientes 1234, CABA"
+                  value={formAddress}
+                  onChange={(e) => setFormAddress(e.target.value)}
+                  className="ed-input"
+                />
               </div>
 
-              {/* Booking URL */}
+              {/* Booking URL — se genera del slug real del negocio */}
               <div>
                 <label htmlFor="bookingUrl" className="ed-section-label">Link de reserva</label>
                 <div className="flex gap-2">
                   <input
                     id="bookingUrl"
                     type="text"
-                    value="https://agenda.neudiweb.com/peluqueria-juan"
+                    value={bookingUrl}
                     readOnly
                     className="ed-input"
                     style={{
@@ -324,19 +414,24 @@ export function DashboardSettings() {
                       fontSize: '12px',
                     }}
                   />
-                  <button type="button" className="ed-btn shrink-0">Copiar</button>
+                  <button type="button" onClick={handleCopyBookingUrl} className="ed-btn shrink-0">
+                    {copied ? '¡Copiado!' : 'Copiar'}
+                  </button>
                 </div>
+                <p className="text-xs mt-1.5" style={{ color: 'var(--ed-muted)' }}>
+                  Compartí este link para que tus clientes reserven online.
+                </p>
               </div>
 
               {/* Save */}
               <div className="pt-2">
-                <button type="submit" className="ed-cta">
+                <button type="submit" className="ed-cta" disabled={saving || !access.canEdit('settings')}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                     <polyline points="17,21 17,13 7,13 7,21" />
                     <polyline points="7,3 7,8 15,8" />
                   </svg>
-                  Guardar cambios
+                  {saving ? 'Guardando…' : 'Guardar cambios'}
                 </button>
               </div>
             </div>

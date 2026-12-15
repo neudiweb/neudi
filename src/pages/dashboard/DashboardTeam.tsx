@@ -41,7 +41,8 @@ function getAvatarGradient(name: string): string {
 }
 
 /** Default sensato: agenda completa, secciones principales en lectura,
- *  Economía oculta. Equipo y Configuración en lectura (nunca total). */
+ *  Economía oculta. Equipo en lectura (nunca total). Configuración es
+ *  solo del owner (no se elige acá). */
 function defaultAccess(): SectionAccess {
   return {
     agenda: 'full',
@@ -50,7 +51,6 @@ function defaultAccess(): SectionAccess {
     hours: 'read',
     economy: 'hidden',
     team: 'read',
-    settings: 'read',
   };
 }
 
@@ -732,9 +732,13 @@ export function DashboardTeam() {
               "Manicurista"). No define ningún permiso: los permisos se eligen
               sección por sección, persona por persona.
             </HelpItem>
-            <HelpItem term="Equipo y Configuración">
+            <HelpItem term="Equipo">
               Solo se les puede dar "solo lectura" u "oculto" — nunca acceso
               total. Las modificaciones las hace únicamente el propietario.
+            </HelpItem>
+            <HelpItem term="Configuración">
+              Es solo del propietario: los datos del negocio (nombre, teléfono,
+              link de reserva) los edita únicamente el dueño.
             </HelpItem>
           </ul>
         </HelpModal>

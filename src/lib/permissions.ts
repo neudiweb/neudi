@@ -25,11 +25,17 @@ export const MANAGEABLE_SECTIONS = [
 
 export type ManageableSectionId = (typeof MANAGEABLE_SECTIONS)[number]['id'];
 
-/** Equipo y Configuración: el owner solo puede dar lectura u ocultar. */
+/** Equipo: el owner solo puede dar lectura u ocultar. */
 export const RESTRICTED_SECTIONS = [
   { id: 'team', label: 'Equipo' },
-  { id: 'settings', label: 'Configuración' },
 ] as const;
+
+/**
+ * Secciones exclusivas del propietario: Configuración edita el negocio
+ * (nombre, teléfono, link de reserva) y la RLS solo lo permite al OWNER,
+ * así que no tiene sentido elegirlo en Equipo — el no-owner ni la ve.
+ */
+export const OWNER_ONLY_SECTIONS = new Set(['settings']);
 
 export type RestrictedSectionId = (typeof RESTRICTED_SECTIONS)[number]['id'];
 
@@ -51,6 +57,7 @@ export function canSeeSection(
   section: string
 ): boolean {
   if (isOwnerRole(role)) return true;
+  if (OWNER_ONLY_SECTIONS.has(section)) return false;
   return sectionLevel(access, section) !== 'hidden';
 }
 
@@ -61,6 +68,7 @@ export function canEditSection(
   section: string
 ): boolean {
   if (isOwnerRole(role)) return true;
+  if (OWNER_ONLY_SECTIONS.has(section)) return false;
   return sectionLevel(access, section) === 'full';
 }
 

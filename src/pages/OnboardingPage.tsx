@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { LoadingSpinner } from '@/components/common/States';
 import { PRODUCTS } from '@/data/products';
+import { generateSlug, isReservedSlug } from '@/utils/validation';
 
 export function OnboardingPage() {
   const [businessName, setBusinessName] = React.useState('');
@@ -40,13 +41,8 @@ export function OnboardingPage() {
     return `Esta cuenta ya tiene un negocio llamado '${businessName.trim()}' de tipo ${p?.shortName ?? code}.`;
   };
 
-  const slugPreview = businessName
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
+  const slugPreview = generateSlug(businessName);
+  const slugReserved = !!slugPreview && isReservedSlug(slugPreview);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,6 +52,10 @@ export function OnboardingPage() {
     }
     if (isComboTaken(productCode)) {
       setError(`${takenMessage(productCode)} Elegí otro tipo o cambiá el nombre.`);
+      return;
+    }
+    if (slugReserved) {
+      setError(`El identificador "${slugPreview}" está reservado por la app. Probá con un nombre más específico.`);
       return;
     }
     setIsSubmitting(true);
@@ -239,12 +239,19 @@ export function OnboardingPage() {
               <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-1.5">
                 Identificador público
               </label>
-              <div className="w-full px-3 py-2 bg-[var(--color-bg-surface-hover)] border border-[var(--color-border-primary)] rounded-lg text-sm text-[var(--color-text-secondary)]">
-                neudi.app/{slugPreview || 'nombre-negocio'}
+              <div className="w-full px-3 py-2 bg-[var(--color-bg-surface-hover)] border border-[var(--color-border-primary)] rounded-lg text-sm text-[var(--color-text-secondary)] break-all">
+                agenda.neudiweb.com/{slugPreview || 'nombre-negocio'}
               </div>
-              <p className="text-xs text-[var(--color-text-secondary)] mt-1.5">
-                Se genera automáticamente a partir del nombre
-              </p>
+              {slugReserved ? (
+                <p className="text-xs mt-1.5 text-[var(--color-danger-600,#BE123C)]">
+                  Ese identificador está reservado por la app (como «agenda» o «login»).
+                  Probá con un nombre más específico.
+                </p>
+              ) : (
+                <p className="text-xs text-[var(--color-text-secondary)] mt-1.5">
+                  Se genera automáticamente a partir del nombre
+                </p>
+              )}
             </div>
 
             {/* Default settings */}
