@@ -15,4 +15,4 @@ create trigger wsp_templates_updated_at before update on public.wsp_templates fo
 alter table public.wsp_templates enable row level security;
 
 create policy "Members can view wsp templates" on public.wsp_templates for select to authenticated using (is_business_member(business_id));
-create policy "Owners and admins manage wsp templates" on public.wsp_templates for all to authenticated using (has_business_role(business_id, array['OWNER'::business_role,'ADMIN'::business_role])) with check (has_business_role(business_id, array['OWNER'::business_role,'ADMIN'::business_role]));
+create policy "Owners and admins manage wsp templates" on public.wsp_templates for all to authenticated using (has_business_role(business_id, '{OWNER,ADMIN}'::business_role[])) with check (has_business_role(business_id, '{OWNER,ADMIN}'::business_role[]));

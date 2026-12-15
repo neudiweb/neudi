@@ -44,7 +44,7 @@ alter table public.loyalty_programs enable row level security;
 alter table public.loyalty_redemptions enable row level security;
 
 create policy "Members can view loyalty programs" on public.loyalty_programs for select to authenticated using (is_business_member(business_id));
-create policy "Owners and admins manage loyalty programs" on public.loyalty_programs for all to authenticated using (has_business_role(business_id, array['OWNER'::business_role,'ADMIN'::business_role])) with check (has_business_role(business_id, array['OWNER'::business_role,'ADMIN'::business_role)));
+create policy "Owners and admins manage loyalty programs" on public.loyalty_programs for all to authenticated using (has_business_role(business_id, '{OWNER,ADMIN}'::business_role[])) with check (has_business_role(business_id, '{OWNER,ADMIN}'::business_role[]));
 
 create policy "Members can view redemptions" on public.loyalty_redemptions for select to authenticated using (is_business_member(business_id));
 -- El canje lo puede hacer cualquier miembro con acceso (el front lo limita a agenda).
