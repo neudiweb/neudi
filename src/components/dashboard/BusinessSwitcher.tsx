@@ -6,7 +6,9 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
   const [isOpen, setIsOpen] = React.useState(false);
   const [isSwitching, setIsSwitching] = React.useState<string | null>(null);
 
-  if (!user?.businesses || user.businesses.length <= 1) return null;
+  // Se muestra con 1 o más negocios: aunque el único sea el de otro (empleado),
+  // desde acá se puede entrar a "Crear nuevo negocio" (link del footer).
+  if (!user?.businesses || user.businesses.length === 0) return null;
 
   const current = user.businesses.find(
     (b) => b.businessId === user.businessId
