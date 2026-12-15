@@ -83,21 +83,37 @@ export function WspSettings({ businessId }: { businessId: string }) {
             }}
           />
           <p className="text-[11px]" style={{ color: 'var(--ed-muted)' }}>
-            Variables: {d.vars.map((v) => <code key={v} className="mr-2 font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>{v}</code>)}
-            {' '}· dejalo vacío para usar el predeterminado.
+            Variables:{' '}
+            {d.vars.map((v) => <code key={v} className="mr-2 font-semibold" style={{ color: 'var(--ed-ink-soft)' }}>{v}</code>)}
+            · dejalo asi para usar el predeterminado.
           </p>
           {savedKey === d.key && (
             <p className="text-sm font-semibold" style={{ color: 'var(--color-accent-ink)' }}>Guardado.</p>
           )}
-          <button
-            type="button"
-            onClick={() => void handleSave(d.key)}
-            disabled={savingKey === d.key}
-            className="ed-cta"
-            style={{ opacity: savingKey === d.key ? 0.6 : 1 }}
-          >
-            {savingKey === d.key ? 'Guardando…' : 'Guardar'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSave(d.key)}
+              disabled={savingKey === d.key}
+              className="ed-cta"
+              style={{ opacity: savingKey === d.key ? 0.6 : 1 }}
+            >
+              {savingKey === d.key ? 'Guardando…' : 'Guardar'}
+            </button>
+            {/* Restaura el texto predeterminado en el editor (sin guardar
+                hasta que presiones Guardar). */}
+            <button
+              type="button"
+              onClick={() => setTexts((prev) => ({ ...prev, [d.key]: d.defaultMessage }))}
+              style={{
+                padding: '10px 16px', fontSize: 13, fontWeight: 600, borderRadius: 12,
+                cursor: 'pointer', background: 'transparent',
+                color: 'var(--ed-ink-soft)', border: '1px solid var(--ed-hairline)',
+              }}
+            >
+              Restaurar
+            </button>
+          </div>
         </div>
       ))}
       {error && (
