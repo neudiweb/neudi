@@ -38,6 +38,7 @@ import { VariantC } from './variantC';
 import { VariantD } from './variantD';
 import { VariantHoy } from './variantHoy';
 import { HolidaysStrip } from './HolidaysStrip';
+import { loadWspOverrides, setWspBizName, wspMessage } from '@/services/wspTemplateService';
 import '@/agenda.css';
 
 const VARIANT_STORAGE_KEY = 'agenda-variant';
@@ -111,6 +112,8 @@ export function AgendaPage() {
     let cancelled = false;
     (async () => {
       try {
+        // Plantillas de WhatsApp del negocio (campanita usa la de cumpleaños).
+        await loadWspOverrides(businessId);
         const { data } = await (supabase as any)
           .from('customers')
           .select('id, name, phone, birth_month, birth_day, archived_at')
@@ -222,8 +225,14 @@ export function AgendaPage() {
   const bdayWaLink = React.useCallback((phone: string, name: string) => {
     const digits = phone.replace(/\D/g, '');
     const intl = digits.startsWith('54') ? digits : `549${digits}`;
-    return `https://wa.me/${intl}?text=${encodeURIComponent(`¡Feliz cumpleaños, ${name}! 🎉`)}`;
+    const message = wspMessage('birthday', { nombre: name });
+    return `https://wa.me/${intl}?text=${encodeURIComponent(message)}`;
   }, []);
+
+  // Nombre del negocio para la variable {negocio} de las plantillas.
+  React.useEffect(() => {
+    if (business) setWspBizName(business.name);
+  }, [business]);
 
   const dayAppointments = React.useMemo(() => {
     const localToday = getTodayInTimezone(bizTimezone);

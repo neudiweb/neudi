@@ -3,6 +3,7 @@ import type { AppointmentStatusLower, SelectedAppointment } from '@/types/index'
 import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import { STATUS_LABELS } from '@/utils/status';
 import { formatDate, addDaysToDate } from '@/utils/dateTime';
+import { wspMessage } from '@/services/wspTemplateService';
 
 /* ----------------------------------------------------------------
    Variant type + constants
@@ -155,7 +156,12 @@ export function WhatsAppLink({ apt, bizTimezone, className = '', title = 'Enviar
 }) {
   const phone = (apt.clientPhone || '').replace(/[^0-9+]/g, '');
   if (!phone) return null;
-  const message = `Hola ${apt.clientName}, recordá que el día ${formatDate(apt.date, bizTimezone)} a las ${apt.time} tenés turno para: ${apt.serviceNames}. ¡Te esperamos!`;
+  const message = wspMessage('appointment_reminder', {
+    nombre: apt.clientName,
+    fecha: formatDate(apt.date, bizTimezone),
+    hora: apt.time,
+    servicios: apt.serviceNames,
+  });
   const href = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
   return (
     <a

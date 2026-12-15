@@ -17,6 +17,7 @@ import {
   redeemLoyalty,
   rewardLabel,
 } from '@/services/loyaltyService';
+import { loadWspOverrides, wspMessage } from '@/services/wspTemplateService';
 import { createDepositPaymentLink, recordManualPayment, updateAppointmentServices, type ServiceOverlapConflict } from '@/services/appointmentService';
 import { buildGoogleCalendarUrl } from '@/utils/googleCalendar';
 import { ApStatusBadge } from './shared';
@@ -140,6 +141,8 @@ export function AppointmentModal({
   const reloadLoyalty = React.useCallback(async () => {
     if (!businessId) { setLoyalty(null); return; }
     try {
+      // Plantillas de WhatsApp del negocio (mensaje de recordatorio).
+      await loadWspOverrides(businessId);
       const program = await getLoyaltyProgram(businessId);
       if (!program || !program.enabled) { setLoyalty(null); return; }
       const phone = (appointment.clientPhone || '').trim();
@@ -681,7 +684,12 @@ export function AppointmentModal({
   }, [onClose]);
 
   const phone = (appointment.clientPhone || '').replace(/[^0-9+]/g, '');
-  const whatsappMessage = `Hola ${appointment.clientName}, recordá que el día ${formatDate(appointment.date, bizTimezone)} a las ${appointment.time} tenés turno para: ${appointment.serviceNames}. ¡Te esperamos!`;
+  const whatsappMessage = wspMessage('appointment_reminder', {
+    nombre: appointment.clientName,
+    fecha: formatDate(appointment.date, bizTimezone),
+    hora: appointment.time,
+    servicios: appointment.serviceNames,
+  });
   const whatsappHref = `https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage)}`;
 
   // Link plantilla de Google Calendar: abre el evento precargado y el usuario

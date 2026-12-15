@@ -5,6 +5,7 @@ import { PaymentsSettings } from '@/components/dashboard/PaymentsSettings';
 import { PlanSettings } from '@/components/dashboard/PlanSettings';
 import { TaxesSettings } from '@/components/dashboard/TaxesSettings';
 import { LoyaltySettings } from '@/components/dashboard/LoyaltySettings';
+import { WspSettings } from '@/components/dashboard/WspSettings';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAccess } from '@/hooks/useAccess';
 import { NoAccess } from '@/components/common/NoAccess';
@@ -346,6 +347,14 @@ export function DashboardSettings() {
             <div className="mt-10 max-w-2xl">
               <h2 className="ed-section-label mb-4">Fidelidad</h2>
               <LoyaltySettings businessId={businessId} />
+            </div>
+          )}
+
+          {/* Mensajes de WhatsApp predeterminados: solo OWNER/ADMIN (RLS) */}
+          {(role === 'OWNER' || role === 'ADMIN') && businessId && (
+            <div className="mt-10 max-w-2xl">
+              <h2 className="ed-section-label mb-4">Mensajes de WhatsApp</h2>
+              <WspSettings businessId={businessId} />
             </div>
           )}
 
