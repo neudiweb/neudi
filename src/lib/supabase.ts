@@ -419,6 +419,12 @@ export interface Database {
 // plataforma (neudiweb.com) y la agenda (agenda.neudiweb.com) compartan
 // login. Fuera de neudiweb.com (localhost, pages.dev) la cookie es
 // host-only y cada subdominio tiene su propia sesión.
+//
+// OJO: el límite de una cookie es ~4KB. El JSON de sesión de Supabase
+// (sobre todo con Google: identities, metadata) supera ese límite y
+// document.cookie falla en silencio. Guardamos una sesión MINIMA
+// (solo lo que la app usa: tokens + id/email del user) en base64url,
+// que no necesita escaping y queda holgadamente abajo del límite.
 const SESSION_COOKIE = 'neudi-session';
 
 function cookieDomain(): string | undefined {
@@ -426,9 +432,57 @@ function cookieDomain(): string | undefined {
   return h === 'neudiweb.com' || h.endsWith('.neudiweb.com') ? '.neudiweb.com' : undefined;
 }
 
+function toBase64Url(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(str: string): string {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (str.length % 4)) % 4);
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+/** Recorta la sesión al mínimo que consume la app (id + email). */
+function minimalSession(raw: string): string {
+  try {
+    const s = JSON.parse(raw);
+    const u = s.user ?? {};
+    return JSON.stringify({
+      access_token: s.access_token,
+      refresh_token: s.refresh_token,
+      expires_at: s.expires_at,
+      expires_in: s.expires_in,
+      token_type: s.token_type ?? 'Bearer',
+      user: { id: u.id, email: u.email, aud: 'authenticated', role: 'authenticated' },
+    });
+  } catch {
+    return raw;
+  }
+}
+
+function encodeSession(raw: string): string {
+  return toBase64Url(minimalSession(raw));
+}
+
+/** Devuelve el JSON de sesión; acepta base64url (nuevo) y JSON plano (legacy). */
+function decodeSession(raw: string): string | null {
+  if (/^[A-Za-z0-9_-]+$/.test(raw)) {
+    try {
+      return fromBase64Url(raw);
+    } catch {
+      return null;
+    }
+  }
+  return raw.startsWith('{') ? raw : null;
+}
+
 function readCookie(): string | null {
   const m = document.cookie.match(new RegExp(`(?:^|; )${SESSION_COOKIE}=([^;]*)`));
-  return m ? decodeURIComponent(m[1]) : null;
+  return m ? decodeSession(m[1]) : null;
 }
 
 function writeCookie(value: string | null) {
@@ -438,7 +492,7 @@ function writeCookie(value: string | null) {
     document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0${domain}; secure; samesite=lax`;
     return;
   }
-  document.cookie = `${SESSION_COOKIE}=${encodeURIComponent(value)}; path=/; max-age=${60 * 60 * 24 * 30}${domain}; secure; samesite=lax`;
+  document.cookie = `${SESSION_COOKIE}=${encodeSession(value)}; path=/; max-age=${60 * 60 * 24 * 30}${domain}; secure; samesite=lax`;
 }
 
 type CookieAuthStorage = {
