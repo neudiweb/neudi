@@ -3,6 +3,57 @@
 Pendientes acordados después del E2E con pagos de prueba (spa-cio y Neudiweb, dic 2026).
 Estos ítems NO bloquean el paso a producción, pero conviene resolverlos antes o apenas se pase a live.
 
+## Registro del E2E completo — dic 15 2026 (neudiweb test, MP test user 3916762105)
+
+### Infraestructura verificada
+- DB: 22 tablas, migraciones hasta 047, triggers y pg_net OK.
+- Schedules (pg_cron): `neudi-upcoming-reminders` */30, `neudi-expire-deposits` */5, `neudi-subscriptions` 0 13 UTC — los 3 corren.
+- 5 edge functions desplegadas; secrets `MP_ACCESS_TOKEN` (plataforma) y `NEUDI_WEBHOOK_SECRET` OK.
+- `mp_encryption_config`: la tabla estaba VACÍA y `mp-validate` devolvía 500 `save_error`; se insertó la fila de cifrado (fix por dato, no código).
+- `businesses.mp_enabled=false` aunque el negocio estaba conectado; se habilitó desde el front (switch "Acepto pagos con Mercado Pago" + "Guardar cambios de pagos"), no por DB directa.
+
+### E2E suscripción ✅
+- Pago Checkout Pro $29.273 (plan agenda, 1x) → approved `195523431792`.
+- Webhook → `mp_payments.status=approved`; `business_product_access` `status=active`, `valid_until=2027-01-14` (+30 días). Trial `trial_until=2026-12-29` intacto.
+
+### E2E seña ✅
+- Turno `add8ffc1` (Coloración $15.000, seña opcional 30% = $4.500, jue 17 dic 09:15) → botón "Mercado Pago · Seña" → preferencia `dep:add8ffc1…` → checkout guest con Visa test (titular `APRO` + DNI 12345678) → approved `195525851660`.
+- Webhook procesó **sin re-lanzar a mano** (gracias al fix) → `mp_payments` deposit approved; turno `CONFIRMED` + `payment_status=paid` + `deposit_paid_at` seteado; push `deposit_paid` enviado.
+
+### Fix de webhook (commit `ddfffae`, pusheado y desplegado)
+- `collections/search` tiene demora de minutos en el índice: un webhook de pago recién aprobado caía en `mp_query_failed` y había que re-lanzar a mano.
+- Se agregó fallback `GET /collections/{id}` (respuesta inmediata, mismo shape) entre `/v1/payments/{id}` y `collections/search`. Verificado: seña E2E funcionó de punta a punta sin intervención.
+
+### E2E "pago que no entra" (rechazo) ✅
+- Cobro del resto del turno $10.500 (botón "Mercado Pago", referencia `tot:add8ffc1…`) con Visa test titular `OTHE` + DNI 12345678 → checkout `congrats/rejected`.
+- Webhook registró `mp_payments.status=rejected` (pago `195526718894`) y **no tocó el turno**: sigue `CONFIRMED`/`paid` por la seña, sin `deposit_paid_at` nuevo. Comportamiento correcto: rejected/cancelled solo se registran, 200 siempre.
+
+### Devoluciones — NO testeado E2E (queda pendiente)
+- Intent de refund vía API (`POST /v1/payments/195525851660/refunds`) con el token del test user:
+  - desde el runtime local → 403 (WAF de MP);
+  - desde el browser (Playwright) → **401 "Unauthorized use of live credentials"** (MP bloquea ese uso de la credencial fuera del servidor; el GET de consulta sí pasa, 200).
+- El stack no tiene función de refund: `mp-webhook` no maneja el topic refund y registra `status=refunded` en `mp_payments` sin tocar turnos (por diseño, el webhook solo confirma, nunca revierte).
+- El flujo de devolución real es **manual**: el seller devuelve desde el dashboard de MP, y en la app se registra con "Ya reintegré" (Economía → cierre de caja → `app_refunds`, migración 040).
+- [ ] Pendiente: probar una devolución end-to-end real (devolver desde panel del seller de prueba → verificar webhook `refunded` + registro en `app_refunds`).
+
+### Tarjetas de prueba (test user 3916762105, todas venc 11/30 CVV 123)
+| Tarjeta | Número | Titular | Resultado |
+|---|---|---|---|
+| Visa | 4509 9535 6623 3704 | `APRO` + DNI 12345678 | approved |
+| Visa | 4509 9535 6623 3704 | `OTHE` + DNI 12345678 | rejected |
+| Mastercard | 5031 7557 3453 0604 | — | no probada |
+| Visa débito | 4002 7686 9439 5619 | — | no probada |
+| (cualquiera) | — | titular `CONT` | queda `in_process` |
+
+### Datos de prueba creados (para limpiar o mantener)
+- Turnos: `db7125eb` (CANCELLED, click equivocado), `add8ffc1` (CONFIRMED/paid, seña $4.500 pagada), `3b9b6c01` (COMPLETED) — cliente "Cliente Prueba MP", jue 17 dic.
+- `mp_payments`: `195523431792` (subscription approved), `195525851660` (deposit approved), `195526718894` (total rejected).
+- `business_product_access` (neudiweb-test/agenda): active hasta 2027-01-14.
+
+### Pendiente de producción
+- [ ] Pasar el **token de producción real** (cuenta MP del negocio/Neudi live) — el actual es del test user 3916762105; al conectar la cuenta real, `mp-validate` + un pago de seña real de verificación.
+- [ ] Verificar `x-signature` (ítem 4 abajo).
+
 ## 4. Verificar la firma `x-signature` del webhook de MP
 
 Hoy `mp-webhook` se despliega con `--no-verify-jwt` y no valida la firma
@@ -44,4 +95,5 @@ Tareas:
 
 Contexto E2E ya validado (dic 2026): seña por servicio, suscripción
 Checkout Pro, webhook con atribución exacta + idempotencia, trial 14 días,
-grace 3 días, recordatorio push 3 días antes, vencimientos, paywall.
+grace 3 días, recordatorio push 3 días antes, vencimientos, paywall,
+rechazo de pago registrado sin efecto en el turno.
