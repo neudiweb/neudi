@@ -1348,7 +1348,9 @@ button.ap-card {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex: 1 1 auto;
+  /* Desktop: ancho natural. Con flex-grow, al expandir el panel semanal
+     el contenedor (fit-content) ensancha y el label se estira. */
+  flex: 0 1 auto;
   min-width: 0;
   padding: 9px 16px;
   border-radius: 12px;
