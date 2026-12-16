@@ -1,8 +1,17 @@
 import * as React from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Business } from '@/lib/supabase';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 type MpStatus = { connected: boolean; environment?: string; mp_user_id?: string | null; last_validated_at?: string | null };
+
+const UnplugIcon = (
+  <div className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/50 flex items-center justify-center mx-auto mb-4">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-500 dark:text-red-400">
+      <path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0V7zM12 17v4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </div>
+);
 
 interface Props {
   business: Business;
@@ -39,6 +48,8 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
   const [connecting, setConnecting] = React.useState(false);
   const [connectMsg, setConnectMsg] = React.useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [guideOpen, setGuideOpen] = React.useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = React.useState(false);
+  const [disconnecting, setDisconnecting] = React.useState(false);
 
   const canManage = userRole === 'OWNER' || userRole === 'ADMIN';
 
@@ -102,8 +113,11 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
   };
 
   const handleDisconnect = async () => {
-    if (!window.confirm('¿Desconectar tu cuenta de Mercado Pago? Los clientes ya no podrán pagar con MP.')) return;
+    if (disconnecting) return;
+    setDisconnecting(true);
     const { error } = await (supabase as any).rpc('disconnect_business_mp', { p_business_id: businessId });
+    setDisconnecting(false);
+    setConfirmDisconnect(false);
     if (error) {
       setConnectMsg({ kind: 'err', text: error.message });
       return;
@@ -209,7 +223,7 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
 
                 <div style={hairline} />
 
-                <button type="button" onClick={handleDisconnect} className="ed-btn-danger">
+                <button type="button" onClick={() => setConfirmDisconnect(true)} className="ed-btn-danger">
                   Desconectar Mercado Pago
                 </button>
               </>
@@ -444,6 +458,17 @@ export function PaymentsSettings({ business, businessId, role: userRole }: Props
           </p>
         )}
       </form>
+
+      {confirmDisconnect && (
+        <ConfirmDialog
+          title="Desconectar Mercado Pago"
+          icon={UnplugIcon}
+          message="Los clientes ya no podrán pagar señas ni turnos con tarjeta. Tus datos y turnos no se borran, y podés volver a conectar la cuenta cuando quieras."
+          confirmLabel={disconnecting ? 'Desconectando…' : 'Desconectar'}
+          onConfirm={() => void handleDisconnect()}
+          onCancel={() => setConfirmDisconnect(false)}
+        />
+      )}
     </div>
   );
 }
