@@ -2,23 +2,26 @@
 
 Anotadas 15/12/2026. Nada de esto es urgente; son mejoras a evaluar.
 
-## 1. Limpieza de turnos antiguos (cron mensual o bimestral)
+## 1. Limpieza de turnos antiguos — IMPLEMENTADO (049) ✅
 
-Borrar de `appointments` los turnos con más de 2 meses de antigüedad para
-no engrosar la base. **A evaluar antes de hacerlo:**
-- Qué depende del histórico: cierre de caja (economía), estadísticas de
-  clientes (`DashboardClients`), `app_refunds`, `mp_payments`, fidelidad/
-  cumpleaños (045), WhatsApp.
-- Alternativa menos destructiva: **archivar** (columna `archived_at`) o
-  mover a una tabla `appointments_archive` en vez de DELETE.
-- Decidir retención real con el usuario (¿2 meses basta? ¿algún negocio
-  necesita más historial?).
+Decidido 15/12/2026: borrado SECO, retención máxima 3 meses (90 días).
+Cron `neudi-purge-old-appointments` (día 1, 04:00 UTC) borra turnos
+terminales (COMPLETED/CANCELLED/EXPIRED/REJECTED/NO_SHOW) con `end_at`
+>+90 días; en cascada borra sus servicios/pagos/refunds (aceptado: a los
+90 días venció la ventana de refunds de MP y economía solo muestra el
+período reciente). El histórico de 3 meses se consulta en la web.
+Función probada a mano: 0 filas (no hay turnos tan viejos). Pendiente
+realizado en la DB live 15/12/2026.
 
-## 2. Informe mensual por email (CSV Google Sheets + PDF)
+## 2. Informe mensual por email (CSV Google Sheets + PDF) — DISEÑO ACORDADO, falta proveedor de mail
 
-Generar por negocio, cada mes, un archivo de todos los turnos del mes
-formato Google Sheets (CSV) + PDF y enviarlo al dueño (o al email que se
-configura como destinatario).
+Diseño acordado 15/12/2026: informe MES A MES (no trimestral), cron el día 1
+a las 03:00 UTC (ANTES de la purga 04:00), cubre el mes inmediatamente
+anterior. Lo de "+3 meses" se ve solo en la web (Economía/Clientes), no se
+maila. Falta: proveedor de envío (el repo NO tiene ninguno configurado; el
+auth mail de Supabase solo manda mails de login). Opciones free: Resend
+(~3000/mes, requiere API key + dominio remitente verificado) o Brevo
+(~300/día). Destinatario: OWNER del negocio (email de profiles/auth).
 
 **A evaluar:**
 - Origen del email: el usuario menciona "mail gratis" — confirmar cuál se
