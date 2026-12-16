@@ -1,10 +1,12 @@
 import * as React from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   getProductAccesses,
   createSubscriptionPayment,
   daysUntil,
   type ProductAccess,
 } from '@/services/subscriptionService';
+import { useModalBackGesture } from '@/hooks/useModalBackGesture';
 
 interface Props {
   businessId: string;
@@ -53,8 +55,17 @@ export function PlanSettings({ businessId, role: userRole }: Props) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [payingCode, setPayingCode] = React.useState<string | null>(null);
   const [payError, setPayError] = React.useState<string | null>(null);
+  // Link de checkout generado: se ofrece QR (pagar desde el celular) o
+  // redirección directa (pagar desde esta PC). Mismo link, mismos precios.
+  const [payLink, setPayLink] = React.useState<{
+    initPoint: string;
+    amount: number;
+    productName: string;
+  } | null>(null);
 
   const canPay = userRole === 'OWNER';
+
+  useModalBackGesture(payLink !== null, () => setPayLink(null));
 
   const load = React.useCallback(async () => {
     const { accesses: list, error } = await getProductAccesses(businessId);
@@ -72,8 +83,13 @@ export function PlanSettings({ businessId, role: userRole }: Props) {
     setPayError(null);
     const result = await createSubscriptionPayment(businessId, a.productCode);
     if (result.success && result.initPoint) {
-      window.location.href = result.initPoint;
-      return; // sale hacia el checkout de MP
+      setPayingCode(null);
+      setPayLink({
+        initPoint: result.initPoint,
+        amount: result.amount ?? 0,
+        productName: a.productName ?? a.productCode,
+      });
+      return;
     }
     setPayError(result.error ?? 'No pudimos iniciar el pago. Intentá de nuevo.');
     setPayingCode(null);
@@ -211,6 +227,62 @@ export function PlanSettings({ businessId, role: userRole }: Props) {
           Solo el dueño puede activarla.
         </p>
       </div>
+
+      {payLink && (
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
+            onClick={() => setPayLink(null)}
+          />
+          <div className="fixed inset-x-4 bottom-8 z-[60] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-sm">
+            <div className="rounded-3xl border border-[var(--ed-hairline)] bg-[var(--ed-surface)] shadow-2xl overflow-hidden">
+              <div className="p-6 text-center">
+                <h3 className="text-base font-semibold text-[var(--ed-ink)] mb-1">
+                  Pagar suscripción
+                </h3>
+                <p className="text-sm text-[var(--ed-muted)] mb-4">
+                  {payLink.productName} — $ {payLink.amount.toLocaleString('es-AR')}/mes
+                </p>
+
+                <div
+                  className="inline-block bg-white p-3 rounded-2xl mb-3"
+                  style={{ boxShadow: 'var(--ed-shadow-sm, 0 1px 3px rgba(0,0,0,0.1))' }}
+                >
+                  <QRCodeSVG
+                    value={payLink.initPoint}
+                    size={168}
+                    level="M"
+                    bgColor="#FFFFFF"
+                    fgColor="#111827"
+                  />
+                </div>
+                <p className="text-xs text-[var(--ed-muted)] mb-5">
+                  Escaneá el QR con la cámara del celular para pagar con Mercado Pago.
+                </p>
+
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPayLink(null)}
+                    className="flex-1 px-4 py-2.5 rounded-2xl text-sm font-semibold text-[var(--ed-ink-soft)] bg-[var(--ed-surface-hover)] border-2 border-[var(--ed-hairline)] hover:bg-[var(--ed-paper-deep)] transition-colors active:scale-[0.97]"
+                  >
+                    Cerrar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.href = payLink.initPoint;
+                    }}
+                    className="flex-1 px-4 py-2.5 rounded-2xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors active:scale-[0.97]"
+                  >
+                    Pagar en esta PC
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
