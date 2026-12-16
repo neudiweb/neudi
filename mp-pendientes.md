@@ -168,3 +168,61 @@ modificaciones: todos los probes fueron de lectura o rechazos verificados.
 - Repo privado en GitHub: Actions deploya igual ✅; **Pages en repo privado
   requiere plan Pro** — alternativa: dejar el repo público (no hay secretos)
   o usar otro hosting para el front.
+
+## 8. E2E de suscripción con dinero REAL (15/12/2026) ✅
+
+- Precio de prueba: `products.price_ars` `agenda` → $1.000 (cambio UPDATE
+  puntual, aprobado por el usuario; **revertido a $29.273** después de la
+  prueba exitosa, verificado en DB).
+- Preferencia creada vía `mp-create-subscription` con JWT de la sesión
+  (cookie `neudi-session`) para `neudiweb-test` (`673b1f80`): 200, monto
+  $1.000, link Checkout Pro de 24h.
+- El pago lo hizo la cuenta de la novia del usuario ("ro spa",
+  `a51e48f4`): aprobado. El pago `a2affbf1` quedó con
+  `external_reference=sub:a51e48f4…:agenda` → la extensión +30d cayó en
+  **ro spa** (active hasta 2027-01-15 01:18) ✅. Confirmado por el usuario:
+  es válido, no es bug — el negocio dueño del link es el que se extiende.
+- Webhook → `mp_payments.status=approved`, `tx_amount=1000`, acceso
+  extendido. Cadena completa verificada en DB (read-only).
+- Quedan 4 preferencias `preference_created` sin pagar ($1.000 neudiweb-test
+  y $29.273 Estudio Prueba Segundo): vencen solas en 24h, no cobran nada.
+  Se conservan como dato de prueba (decisión del usuario).
+
+### Precio: ¿alterable desde el front? NO (verificado)
+- `products` solo tiene política `products_select_public` (SELECT);
+  no hay UPDATE/INSERT/DELETE para anon/authenticated.
+- El front solo **lee** `price_ars` (display); nunca manda montos.
+- `mp-create-subscription` no acepta amount del request: lee
+  `products.price_ars` server-side. El webhook concilia contra la API MP.
+- Único lugar donde se cambia el precio: la DB (acceso directo del dueño).
+
+## 9. UX de pagos (15/12/2026)
+
+- **Modal de desconexión MP** (`1bef355`, deployado): reemplaza
+  `window.confirm` feo por el `ConfirmDialog` de la app (bottom-sheet móvil /
+  centrado desktop, tema oscuro, ícono desenchufar, gesto atrás). Probado en
+  vivo: abre, cancelar cierra, token intacto.
+- **Modal de pago de suscripción con QR** (`0fdd8b9`, deployado,
+  bundle `index-B2zgTP56.js`): al click "Activar por $X/mes" se genera la
+  preferencia y se abre un modal con QR del `init_point` (escanear con el
+  celu) + botones "Pagar en esta PC" (mismo link) y "Cerrar". Se probaron
+  las dos opciones: cerrar (sin pagar) ✅ y pagar en esta PC.
+  Mismo patrón que el QR de señas de `AppointmentModal`.
+
+## 10. Cuenta MP del negocio — aparece "Jorge Neuendorf" en el checkout
+
+El checkout de suscripción muestra la cuenta del **titular del token de
+plataforma** (user `143513240`, cuenta personal). Para que figure la marca:
+
+- **No hace falta crear otra cuenta**: la "Cuenta Negocio" de MP se activa
+  **dentro de la cuenta actual**, 100% digital, en minutos (panel → Cuenta
+  Negocio, o la app de MP).
+- Requisitos: **CUIT activo** (monotributo, responsable inscripto o sociedad),
+  datos del negocio (razón social exacta de ARCA, domicilio, actividad) y
+  validación de identidad del representante (DNI + rostro; si es sociedad,
+  además powers/estatuto).
+- Al activarla, el receptor de los cobros queda a nombre del negocio/razón
+  social en vez de la persona física.
+- [ ] Pendiente: activar Cuenta Negocio de MP con el CUIT de Neudi y
+  verificar que el checkout muestre la razón social; confirmar con el
+  usuario qué datos fiscales usar.
