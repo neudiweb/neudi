@@ -51,8 +51,15 @@ Estos ítems NO bloquean el paso a producción, pero conviene resolverlos antes 
 - `business_product_access` (neudiweb-test/agenda): active hasta 2027-01-14.
 
 ### Pendiente de producción
-- [ ] Pasar el **token de producción real** (cuenta MP del negocio/Neudi live) — el actual es del test user 3916762105; al conectar la cuenta real, `mp-validate` + un pago de seña real de verificación.
+- [x] Pasar el **token de producción real** — hecho 15/12: token del user
+      `143513240` como secret `MP_ACCESS_TOKEN` + negocio neudiweb-test
+      reconectado en live (sección 6).
+- [x] Primera suscripción real — hecha 15/12: $1.000 aprobado (ro spa),
+      acceso +30d (sección 8).
 - [ ] Verificar `x-signature` (ítem 4 abajo).
+- [ ] Cuenta Negocio de MP con CUIT (sección 10) — lo gestiona el usuario;
+      al activarla, avisar para cambiar el token y verificar que el checkout
+      muestre la razón social.
 
 ## 4. Verificar la firma `x-signature` del webhook de MP
 
