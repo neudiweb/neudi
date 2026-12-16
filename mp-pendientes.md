@@ -97,3 +97,63 @@ Contexto E2E ya validado (dic 2026): seña por servicio, suscripción
 Checkout Pro, webhook con atribución exacta + idempotencia, trial 14 días,
 grace 3 días, recordatorio push 3 días antes, vencimientos, paywall,
 rechazo de pago registrado sin efecto en el turno.
+
+---
+
+## Auditoría de seguridad pre-producción (15/12/2026)
+
+Simulación de atacante **externo**: solo se usó lo público (repo, bundle
+live, key publishable) — ningún dato ni credencial de esta PC. Sin
+modificaciones: todos los probes fueron de lectura o rechazos verificados.
+
+### Resultado general: ✅ APTO para producción (sin hallazgos críticos)
+
+### 1. Secretos en el repo / código
+- **Historial de git**: sin secretos reales. `service_role` y `APP_USR-`
+  aparecen solo como referencias en código/docs (nombres de env vars,
+  placeholders), nunca valores.
+- `.env.example` viejo (borrado en `047b894`) quedó en el history con la
+  key anon de un **proyecto anterior** (`hvafniqbmwwdcrlxymir`) — inocuo:
+  es la key pública de otro proyecto, no del actual.
+- El token de MP **nunca** se commiteó (el README de tests lo referencia
+  desde un archivo externo).
+
+### 2. Bundle live (agenda.neudiweb.com)
+- Scan de `index-1x1mY6sg.js` (1 MB): sin tokens MP, sin `sb_secret`,
+  sin JWT de service_role, sin secretos de webhook, sin passwords.
+  Solo la publishable key (**pública por diseño**) y la URL del proyecto.
+
+### 3. RLS / PostgREST (probes con key anon)
+- Las 22 tablas tienen RLS activo; sin tablas huérfanas.
+- Solo `businesses`, `business_exceptions` y `products` son legibles por
+  anon (páginas públicas de reserva) — esperado.
+- `clients`, `profiles` (ajenos), `appointments`: sin filas visibles.
+- `mp_payments`, `mp_encryption_config`, `manual_payments`: 401 (privilegios
+  revocados a anon/authenticated).
+- Inyección: filtros PostgREST con payloads clásicos → rechazados/errores
+  de columna; sin embedding cruzado a tablas prohibidas.
+
+### 4. RPCs sensibles como anon (todas rechazadas ✅)
+| RPC | Respuesta |
+| --- | --- |
+| `add_business_member_by_email` | NOT_AUTHENTICATED |
+| `update_appointment_services` | NOT_AUTHENTICATED |
+| `mark_deposit_paid_by_transfer` | FORBIDDEN (chequeo interno de rol) |
+| `record_manual_payment` | FORBIDDEN (chequeo interno, antes de escribir) |
+| `disconnect_business_mp` | FORBIDDEN |
+| `get_appointment_payment_history` | "No sos miembro de este negocio" |
+
+### 5. Edge functions
+- Todas exigen `Authorization` → 401 sin header.
+- `send-push`: además exige el secreto del webhook → 401.
+- `mp-create-subscription`: valida sesión + rol OWNER (referencia correcta).
+- `mp-create-preference`: acepta JWT anon **por diseño** (reserva pública);
+  el monto se calcula server-side y valida el estado del turno
+  (`invalid_status` sobre un turno ya pago). Impacto bajo.
+
+### 6. Pendientes de seguridad (no bloquean)
+- `mp-webhook` no valida `x-signature` (ver sección anterior) — hoy solo
+  puede re-procesar pagos existentes, no forjar montos (viene de la API MP).
+- Repo privado en GitHub: Actions deploya igual ✅; **Pages en repo privado
+  requiere plan Pro** — alternativa: dejar el repo público (no hay secretos)
+  o usar otro hosting para el front.
