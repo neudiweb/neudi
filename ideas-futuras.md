@@ -13,15 +13,19 @@ período reciente). El histórico de 3 meses se consulta en la web.
 Función probada a mano: 0 filas (no hay turnos tan viejos). Pendiente
 realizado en la DB live 15/12/2026.
 
-## 2. Informe mensual por email (CSV Google Sheets + PDF) — DISEÑO ACORDADO, falta proveedor de mail
+## 2. Informe mensual por email (CSV Google Sheets + PDF) — IMPLEMENTADO ✅
 
-Diseño acordado 15/12/2026: informe MES A MES (no trimestral), cron el día 1
-a las 03:00 UTC (ANTES de la purga 04:00), cubre el mes inmediatamente
-anterior. Lo de "+3 meses" se ve solo en la web (Economía/Clientes), no se
-maila. Falta: proveedor de envío (el repo NO tiene ninguno configurado; el
-auth mail de Supabase solo manda mails de login). Opciones free: Resend
-(~3000/mes, requiere API key + dominio remitente verificado) o Brevo
-(~300/día). Destinatario: OWNER del negocio (email de profiles/auth).
+Hecho 15/12/2026: edge function `send-monthly-report` + cron
+`neudi-monthly-reports` (día 1, 03:00 UTC, ANTES de la purga 04:00) +
+RPC `get_monthly_report_data` (050). Envía por Resend (remitente
+`informes@neudiweb.com`, key como secret `RESEND_API_KEY`) al OWNER de
+cada negocio activo (email de auth.users; fallback businesses.email) con
+CSV (UTF-8 BOM, abre en Google Sheets) + PDF (writer propio, sin deps)
+del mes que cerró: turnos, estados, facturado vs cobrado (MP aprobado +
+manuales), devoluciones. Probado end-to-end 15/12: mail con 7 turnos de
+diciembre (neudiweb test) → nneejjii1996@gmail.com, ok.
+Parámetros de prueba: `business_id`, `period {start,end}`, `test_email`,
+`dry_run`.
 
 **A evaluar:**
 - Origen del email: el usuario menciona "mail gratis" — confirmar cuál se
