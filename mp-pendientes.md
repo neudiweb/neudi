@@ -151,7 +151,18 @@ modificaciones: todos los probes fueron de lectura o rechazos verificados.
   el monto se calcula server-side y valida el estado del turno
   (`invalid_status` sobre un turno ya pago). Impacto bajo.
 
-### 6. Pendientes de seguridad (no bloquean)
+### 6. Switch a producción de suscripciones (15/12/2026)
+- Token de producción de la cuenta MP de la plataforma (user `143513240`)
+  validado contra la API de MP y seteado como secret `MP_ACCESS_TOKEN`
+  (Supabase project `ylpuhvwmtqjleyuaiglz`). El valor NO se escribe en el repo.
+- Verificado: `mp-create-subscription` responde 401 sin auth (el secret está,
+  antes devolvía 503 `mp_not_configured`).
+- Efecto: las suscripciones a Neudi cobran plata REAL en la cuenta de
+  plataforma. Los tokens de negocios (señas) siguen siendo independientes
+  (DB cifrada, conectados por cada negocio desde el front).
+- Pendiente: primera suscripción real de prueba cuando el dueño quiera.
+
+### 7. Pendientes de seguridad (no bloquean)
 - `mp-webhook` no valida `x-signature` (ver sección anterior) — hoy solo
   puede re-procesar pagos existentes, no forjar montos (viene de la API MP).
 - Repo privado en GitHub: Actions deploya igual ✅; **Pages en repo privado
