@@ -8,7 +8,7 @@ const p = await d.newPage();
 await p.goto(file, { waitUntil: 'networkidle' });
 await p.waitForTimeout(800);
 await p.screenshot({ path: 'landing/assets/v-hero.png' });
-for (const [id, name] of [['#neudi', 'v-neudi'], ['#recorrido', 'v-recorrido'], ['#apps', 'v-apps'], ['#medida', 'v-medida']]) {
+for (const [id, name] of [['#trabajos', 'v-neudi'], ['#servicios', 'v-recorrido'], ['#proceso', 'v-apps'], ['#contacto', 'v-medida']]) {
   await p.evaluate((s) => document.querySelector(s).scrollIntoView(), id);
   await p.waitForTimeout(900);
   await p.screenshot({ path: `landing/assets/${name}.png` });
