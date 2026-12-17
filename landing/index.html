@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neudiweb — Software con oficio</title>
+<meta name="description" content="Estudio digital: webs, micro-apps y soluciones a medida. Conocé Neudi, la agenda online con turnos, señas y pagos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0d1311;
+  --ink-2:#131b18;
+  --cream:#f2efe6;
+  --cream-dim:#b9b6ac;
+  --green:#2fae88;
+  --green-deep:#177a5e;
+  --line:rgba(242,239,230,.14);
+  --serif:"Fraunces",Georgia,serif;
+  --sans:"Space Grotesk",system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--ink);color:var(--cream);
+  font-family:var(--sans);font-size:16px;line-height:1.6;
+  overflow-x:hidden;
+}
+::selection{background:var(--green);color:var(--ink)}
+
+/* ---------- grain ---------- */
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:60;opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+/* ---------- header ---------- */
+header{
+  position:fixed;top:0;left:0;right:0;z-index:50;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 40px;
+  background:linear-gradient(to bottom,rgba(13,19,17,.9),rgba(13,19,17,0));
+}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--cream)}
+.logo-mark{
+  width:34px;height:34px;border-radius:10px;background:var(--green-deep);
+  display:grid;place-items:center;font-family:var(--serif);font-weight:700;font-size:18px;color:var(--cream);
+  transition:transform .3s ease, background .3s ease;
+}
+.logo:hover .logo-mark{transform:rotate(-8deg);background:var(--green)}
+.logo span{font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.01em}
+.nav{display:flex;align-items:center;gap:28px}
+.nav a{color:var(--cream-dim);text-decoration:none;font-size:14px;position:relative;transition:color .25s}
+.nav a:not(.login)::after{
+  content:"";position:absolute;left:0;bottom:-4px;width:0;height:1px;background:var(--green);transition:width .3s ease;
+}
+.nav a:not(.login):hover{color:var(--cream)}
+.nav a:not(.login):hover::after{width:100%}
+.login{
+  font-size:13px;color:var(--cream-dim);border:1px solid var(--line);border-radius:999px;
+  padding:7px 16px;transition:all .25s ease;
+}
+.login:hover{color:var(--cream);border-color:var(--green);background:rgba(47,174,136,.08)}
+
+/* ---------- hero ---------- */
+.hero{
+  min-height:100svh;display:flex;flex-direction:column;justify-content:center;
+  padding:120px 40px 0;position:relative;
+}
+.hero-kicker{
+  font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--green);
+  display:flex;align-items:center;gap:12px;margin-bottom:28px;
+}
+.hero-kicker::before{content:"";width:36px;height:1px;background:var(--green)}
+h1{
+  font-family:var(--serif);font-weight:340;font-size:clamp(44px,7.2vw,104px);
+  line-height:1.02;letter-spacing:-.02em;max-width:10.5em;
+}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+.hero-sub{
+  margin-top:32px;max-width:34em;color:var(--cream-dim);font-size:17px;
+}
+.hero-cta{display:flex;gap:16px;margin-top:40px;flex-wrap:wrap}
+.btn{
+  display:inline-flex;align-items:center;gap:10px;text-decoration:none;
+  font-size:15px;font-weight:600;padding:14px 26px;border-radius:999px;
+  transition:transform .25s ease,box-shadow .25s ease,background .25s ease;
+}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--green);color:var(--ink)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(47,174,136,.35)}
+.btn-ghost{color:var(--cream);border:1px solid var(--line)}
+.btn-ghost:hover{border-color:var(--green);transform:translateY(-2px)}
+.hero-ticket{
+  position:absolute;right:5vw;top:26vh;width:min(280px,24vw);
+  background:var(--cream);color:var(--ink);border-radius:14px;padding:22px 24px;
+  transform:rotate(4deg);box-shadow:0 30px 60px rgba(0,0,0,.45);
+  animation:float 6s ease-in-out infinite;
+}
+.hero-ticket .t-head{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#6b7a72;margin-bottom:14px}
+.hero-ticket .t-day{font-family:var(--serif);font-size:26px;font-weight:600}
+.hero-ticket .t-time{font-family:var(--serif);font-size:20px;color:var(--green-deep);font-weight:600}
+.hero-ticket .t-row{display:flex;justify-content:space-between;font-size:12px;color:#4c5852;margin-top:10px;border-top:1px dashed #c9c4b6;padding-top:10px}
+.hero-ticket .t-tag{
+  display:inline-block;margin-top:14px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  background:rgba(23,122,94,.12);color:var(--green-deep);border:1px solid rgba(23,122,94,.3);
+  padding:5px 10px;border-radius:6px;
+}
+@keyframes float{0%,100%{transform:rotate(4deg) translateY(0)}50%{transform:rotate(3deg) translateY(-12px)}}
+.scroll-cue{
+  position:absolute;bottom:90px;left:40px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--cream-dim);
+  display:flex;align-items:center;gap:10px;
+}
+.scroll-cue::after{content:"↓";animation:bounce 1.8s ease-in-out infinite;color:var(--green)}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+
+/* ---------- marquee ---------- */
+.marquee{
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  overflow:hidden;padding:18px 0;background:var(--ink-2);
+  display:flex;gap:0;white-space:nowrap;
+}
+.marquee-track{display:flex;gap:48px;animation:scroll 28s linear infinite;will-change:transform}
+.marquee span{font-family:var(--serif);font-size:20px;font-style:italic;color:var(--cream-dim)}
+.marquee b{color:var(--green);font-weight:400}
+@keyframes scroll{to{transform:translateX(-50%)}}
+
+/* ---------- sections ---------- */
+section{padding:110px 40px}
+.sec-head{max-width:1200px;margin:0 auto 56px}
+.sec-kicker{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--green);margin-bottom:14px;display:block}
+h2{font-family:var(--serif);font-weight:380;font-size:clamp(32px,4.4vw,56px);line-height:1.08;letter-spacing:-.015em}
+h2 em{font-style:italic;color:var(--green)}
+
+/* ---------- neudi showcase ---------- */
+.showcase{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:minmax(280px,1fr) 1.4fr;gap:64px;align-items:start}
+.showcase-sticky{position:sticky;top:120px}
+.showcase-sticky p{color:var(--cream-dim);margin:20px 0 28px;font-size:16px}
+.feat-list{list-style:none;display:flex;flex-direction:column;gap:14px}
+.feat-list li{display:flex;gap:12px;font-size:15px;color:var(--cream)}
+.feat-list li::before{content:"◆";color:var(--green);font-size:10px;margin-top:5px}
+.shots{display:flex;flex-direction:column;gap:28px}
+.shot{
+  border-radius:16px;overflow:hidden;border:1px solid var(--line);
+  background:var(--ink-2);box-shadow:0 24px 60px rgba(0,0,0,.4);
+  transition:transform .35s ease,box-shadow .35s ease;
+}
+.shot:hover{transform:translateY(-4px);box-shadow:0 34px 80px rgba(0,0,0,.55)}
+.shot img{width:100%;display:block;transition:transform .6s ease}
+.shot:hover img{transform:scale(1.025)}
+
+/* ---------- recorrido strip ---------- */
+.strip-wrap{max-width:1200px;margin:0 auto}
+.strip{
+  display:flex;gap:24px;overflow-x:auto;padding-bottom:16px;
+  scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:var(--green-deep) transparent;
+}
+.strip .shot{min-width:min(560px,80vw);scroll-snap-align:start;flex-shrink:0}
+
+/* ---------- apps placeholder ---------- */
+.apps-grid{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
+.app-card{
+  border:1px dashed var(--line);border-radius:16px;padding:32px 26px;
+  background:rgba(242,239,230,.02);transition:all .3s ease;position:relative;overflow:hidden;
+}
+.app-card:hover{border-color:var(--green);background:rgba(47,174,136,.05);transform:translateY(-3px)}
+.app-card.live{border-style:solid}
+.app-card h3{font-family:var(--serif);font-size:22px;font-weight:500;margin-bottom:8px}
+.app-card p{font-size:14px;color:var(--cream-dim)}
+.app-card .pill{
+  position:absolute;top:18px;right:18px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--cream-dim);
+}
+.app-card.live .pill{border-color:var(--green);color:var(--green)}
+.app-card a{color:var(--green);text-decoration:none;font-size:14px;display:inline-block;margin-top:14px}
+.app-card a:hover{text-decoration:underline}
+
+/* ---------- a medida ---------- */
+.svc{max-width:1200px;margin:0 auto;border-top:1px solid var(--line)}
+.svc-row{
+  display:grid;grid-template-columns:70px 1fr 1.2fr;gap:28px;align-items:baseline;
+  padding:34px 8px;border-bottom:1px solid var(--line);transition:all .3s ease;
+}
+.svc-row:hover{background:rgba(47,174,136,.04);padding-left:20px}
+.svc-row .num{font-family:var(--serif);font-style:italic;font-size:22px;color:var(--green)}
+.svc-row h3{font-family:var(--serif);font-size:26px;font-weight:500}
+.svc-row p{color:var(--cream-dim);font-size:15px}
+
+/* ---------- cta ---------- */
+.cta{text-align:center;padding:130px 40px}
+.cta h2{max-width:16em;margin:0 auto 22px}
+.cta p{color:var(--cream-dim);max-width:32em;margin:0 auto 36px}
+
+/* ---------- footer ---------- */
+footer{
+  border-top:1px solid var(--line);padding:36px 40px;
+  display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;
+  color:var(--cream-dim);font-size:13px;
+}
+footer a{color:var(--cream-dim);text-decoration:none;margin-left:22px;transition:color .25s}
+footer a:hover{color:var(--green)}
+
+/* ---------- reveal ---------- */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+.reveal-d1{transition-delay:.1s}.reveal-d2{transition-delay:.2s}.reveal-d3{transition-delay:.3s}
+
+@media (max-width:900px){
+  header{padding:14px 20px}
+  .nav a:not(.login){display:none}
+  .hero{padding:110px 20px 0}
+  .hero-ticket{display:none}
+  .scroll-cue{left:20px}
+  section{padding:70px 20px}
+  .showcase{grid-template-columns:1fr;gap:36px}
+  .showcase-sticky{position:static}
+  .svc-row{grid-template-columns:44px 1fr;gap:14px}
+  .svc-row p{grid-column:2}
+  footer{justify-content:center;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="#top">
+    <span class="logo-mark">N</span>
+    <span>Neudiweb</span>
+  </a>
+  <nav class="nav">
+    <a href="#neudi">Neudi</a>
+    <a href="#apps">Apps</a>
+    <a href="#medida">A medida</a>
+    <a class="login" href="https://agenda.neudiweb.com/login">Ingresar</a>
+  </nav>
+</header>
+
+<section class="hero" id="top">
+  <div class="hero-kicker reveal">Estudio digital · Buenos Aires</div>
+  <h1 class="reveal reveal-d1">Software con <em>oficio</em>, hecho a tu medida.</h1>
+  <p class="hero-sub reveal reveal-d2">Webs, micro-apps y soluciones digitales para negocios reales. Una ya está andando: <strong>Neudi</strong>, la agenda online con turnos, señas y pagos por Mercado Pago.</p>
+  <div class="hero-cta reveal reveal-d3">
+    <a class="btn btn-primary" href="https://agenda.neudiweb.com">Ver Neudi en vivo →</a>
+    <a class="btn btn-ghost" href="#medida">Quiero algo a medida</a>
+  </div>
+  <div class="hero-ticket" aria-hidden="true">
+    <div class="t-head"><span>Ticket de turno</span><span>● En vivo</span></div>
+    <div class="t-day">Miércoles</div>
+    <div class="t-time">10:30 — 11:00</div>
+    <div class="t-row"><span>Servicio</span><span>Corte + Barba</span></div>
+    <div class="t-row"><span>Cliente</span><span>María López</span></div>
+    <span class="t-tag">✓ Confirmado · seña paga</span>
+  </div>
+  <div class="scroll-cue">Seguí bajando</div>
+</section>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <span>Turnos online <b>◆</b></span><span>Señas con QR <b>◆</b></span><span>Cierre de caja <b>◆</b></span><span>Apps a medida <b>◆</b></span><span>Pagos con Mercado Pago <b>◆</b></span><span>Informes por email <b>◆</b></span>
+    <span>Turnos online <b>◆</b></span><span>Señas con QR <b>◆</b></span><span>Cierre de caja <b>◆</b></span><span>Apps a medida <b>◆</b></span><span>Pagos con Mercado Pago <b>◆</b></span><span>Informes por email <b>◆</b></span>
+  </div>
+</div>
+
+<section id="neudi">
+  <div class="showcase">
+    <div class="showcase-sticky">
+      <span class="sec-kicker reveal">En producción · agenda.neudiweb.com</span>
+      <h2 class="reveal">Neudi: tu negocio con <em>turnos resueltos</em>.</h2>
+      <p class="reveal reveal-d1">Publicás tu agenda online en minutos. Tus clientes reservan 24/7 desde su celular, pagan la seña con QR y vos confirmás todo desde el panel. Sin planillas, sin WhatsApp perdido.</p>
+      <ul class="feat-list reveal reveal-d2">
+        <li>Reservas 24/7 con tu propia página pública</li>
+        <li>Seña online con QR de Mercado Pago</li>
+        <li>Cierre de caja por forma de pago</li>
+        <li>Informe mensual por email (CSV + PDF)</li>
+        <li>App instalable en el celular, sin App Store</li>
+      </ul>
+    </div>
+    <div class="shots">
+      <figure class="shot reveal"><img src="assets/app-agenda.png" alt="Agenda del día en Neudi" loading="lazy"></figure>
+      <figure class="shot reveal"><img src="assets/app-economy.png" alt="Economía: facturación y cobros" loading="lazy"></figure>
+      <figure class="shot reveal"><img src="assets/public-booking.png" alt="Página pública de reserva" loading="lazy"></figure>
+    </div>
+  </div>
+</section>
+
+<section id="recorrido">
+  <div class="strip-wrap">
+    <span class="sec-kicker reveal">El panel completo</span>
+    <h2 class="reveal" style="margin-bottom:40px">Clientes, servicios, equipo — <em>en un lugar</em>.</h2>
+    <div class="strip">
+      <figure class="shot reveal"><img src="assets/app-clients.png" alt="Clientes" loading="lazy"></figure>
+      <figure class="shot reveal"><img src="assets/app-services.png" alt="Servicios" loading="lazy"></figure>
+      <figure class="shot reveal"><img src="assets/app-team.png" alt="Equipo" loading="lazy"></figure>
+      <figure class="shot reveal"><img src="assets/app-settings.png" alt="Configuración" loading="lazy"></figure>
+    </div>
+  </div>
+</section>
+
+<section id="apps">
+  <div class="sec-head">
+    <span class="sec-kicker reveal">El estudio</span>
+    <h2 class="reveal">Una andando, <em>varias en camino</em>.</h2>
+  </div>
+  <div class="apps-grid">
+    <div class="app-card live reveal">
+      <span class="pill">Live</span>
+      <h3>Neudi · Agenda</h3>
+      <p>Turnos, señas, pagos y economía para negocios de servicios.</p>
+      <a href="https://agenda.neudiweb.com">agenda.neudiweb.com →</a>
+    </div>
+    <div class="app-card reveal reveal-d1">
+      <span class="pill">Próximamente</span>
+      <h3>Stock simple</h3>
+      <p>Control de inventario para Commerce chico, sin ERP.</p>
+    </div>
+    <div class="app-card reveal reveal-d2">
+      <span class="pill">Próximamente</span>
+      <h3>Presupuestos</h3>
+      <p>Presupuestos y facturas en minutos, con tu marca.</p>
+    </div>
+    <div class="app-card reveal reveal-d3">
+      <span class="pill">Tu idea</span>
+      <h3>La tuya</h3>
+      <p>¿Tenés un problema que nadie resolvió? Lo construimos.</p>
+      <a href="#medida">Contala →</a>
+    </div>
+  </div>
+</section>
+
+<section id="medida">
+  <div class="sec-head">
+    <span class="sec-kicker reveal">Soluciones a medida</span>
+    <h2 class="reveal">Micro-apps y webs, <em>sin relleno</em>.</h2>
+  </div>
+  <div class="svc">
+    <div class="svc-row reveal"><span class="num">01</span><h3>Micro-apps web</h3><p>Una herramienta puntual que resuelve un problema concreto: reservas, cobros, turnos, listados. Rápida, instalable en el celular, sin App Store.</p></div>
+    <div class="svc-row reveal"><span class="num">02</span><h3>Webs y landings</h3><p>Páginas que venden: carga rápida, diseño propio, integradas con pagos y formularios. Nada de plantillas genéricas.</p></div>
+    <div class="svc-row reveal"><span class="num">03</span><h3>Integraciones</h3><p>Mercado Pago, WhatsApp, email, planillas. Conectamos tu negocio con las herramientas que ya usás.</p></div>
+    <div class="svc-row reveal"><span class="num">04</span><h3>Automatizaciones</h3><p>Reportes automáticos, recordatorios, cobros recurrentes. Lo que hoy hacés a mano, que lo haga el sistema.</p></div>
+  </div>
+</section>
+
+<section class="cta">
+  <span class="sec-kicker reveal">Empecemos</span>
+  <h2 class="reveal">Tu negocio merece <em>mejor software</em>.</h2>
+  <p class="reveal reveal-d1">Probá Neudi gratis, o contanos qué necesitás y te armamos una propuesta.</p>
+  <div class="hero-cta reveal reveal-d2" style="justify-content:center">
+    <a class="btn btn-primary" href="https://agenda.neudiweb.com">Probar Neudi gratis</a>
+    <a class="btn btn-ghost" href="mailto:neudiweb@gmail.com">Escribinos</a>
+  </div>
+</section>
+
+<footer>
+  <span>© 2026 Neudiweb · Software con oficio</span>
+  <nav>
+    <a href="https://agenda.neudiweb.com">Agenda</a>
+    <a href="https://agenda.neudiweb.com/login">Ingresar</a>
+    <a href="mailto:neudiweb@gmail.com">Contacto</a>
+  </nav>
+</footer>
+
+<script>
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+</script>
+</body>
+</html>
