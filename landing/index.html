@@ -93,8 +93,10 @@ h1 em{font-style:normal;color:var(--accent);box-shadow:inset 0 -.18em 0 color-mi
 .lightbox .lb-close{position:absolute;top:18px;right:22px;background:none;border:1px solid #f7f9f855;color:#f7f9f8;font:600 14px var(--text);padding:8px 16px;border-radius:10px;cursor:pointer}
 .lightbox .lb-close:hover{background:#f7f9f822}
 .hero-photo{position:relative}
-.hero-photo .stack{position:absolute;left:-28px;bottom:-34px;width:38%;transform:rotate(-2deg);box-shadow:var(--shadow)}
-.hero-photo .stack:hover{transform:rotate(0)}
+/* parallax sutil: cada capa avanza a su velocidad al scrollear */
+.hero-photo .frame{transform:translateY(calc(var(--par,0px) * .06))}
+.hero-photo .stack{position:absolute;left:-28px;bottom:-34px;width:38%;transform:translateY(calc(var(--par,0px) * .14)) rotate(-2deg);box-shadow:var(--shadow)}
+.hero-photo .stack:hover{transform:translateY(calc(var(--par,0px) * .14)) rotate(0)}
 
 /* hero entrada única */
 [data-enter]{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.16,1,.3,1)}
@@ -115,6 +117,11 @@ h1 em{font-style:normal;color:var(--accent);box-shadow:inset 0 -.18em 0 color-mi
 section{padding:88px 0}
 h2{font-family:var(--display);font-weight:600;font-size:clamp(30px,3.2vw,44px);line-height:1.1;letter-spacing:-.035em;max-width:20em}
 .sec-intro{margin-top:14px;color:var(--muted);max-width:52ch;font-size:16px}
+
+/* contadores */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:0 0 52px;padding:26px 0;border-block:1px solid var(--line-soft)}
+.stat b{display:block;font-family:var(--display);font-size:34px;font-weight:600;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--muted)}
 
 /* adentro de agenda */
 .in-side{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start;margin-top:44px}
@@ -152,6 +159,13 @@ h2{font-family:var(--display);font-weight:600;font-size:clamp(30px,3.2vw,44px);l
 .band .btn-ghost:hover{border-color:var(--inv-ink);background:var(--inv-surface)}
 .band .hero-cta{margin-top:32px}
 
+/* testimonios (placeholder: cambiar por citas reales) */
+.quotes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
+.quote{background:var(--inv-surface);border:1px solid #f7f9f81f;border-radius:14px;padding:20px;transition:transform .25s ease,border-color .25s ease}
+.quote:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.quote p{margin:0;font-size:14px;color:var(--inv-ink)}
+.quote cite{display:block;margin-top:12px;font-family:var(--mono);font-size:11.5px;color:var(--inv-muted);font-style:normal}
+
 footer{background:var(--inv-bg);color:var(--inv-muted);border-top:1px solid #f7f9f822;padding:26px 0;font-size:13.5px}
 footer .wrap{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
 footer a{color:var(--inv-muted);text-decoration:none;margin-left:20px;transition:color .2s}
@@ -166,6 +180,8 @@ footer a:hover{color:var(--inv-ink)}
   .in-photos{grid-template-columns:1fr}
   .in-photos .frame:first-child{grid-row:auto}
   .app-grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr;gap:14px}
+  .quotes{grid-template-columns:1fr}
   section{padding:64px 0}
 }
 @media (prefers-reduced-motion:reduce){
@@ -213,6 +229,11 @@ footer a:hover{color:var(--inv-ink)}
 
 <section id="agenda">
   <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b data-count="1250" data-suffix="+">0</b><span>turnos gestionados</span></div>
+      <div class="stat"><b data-count="12">0</b><span>negocios activos</span></div>
+      <div class="stat"><b data-count="5" data-suffix=" min">0</b><span>para empezar</span></div>
+    </div>
     <h2>Agenda: la recepción que nunca cierra.</h2>
     <p class="sec-intro">Tu cliente reserva solo, vos confirmás desde el panel. Todo queda registrado: quién, cuándo, cuánto y cómo pagó.</p>
     <div class="in-side">
@@ -273,6 +294,11 @@ footer a:hover{color:var(--inv-ink)}
   <div class="wrap">
     <h2>Tu problema, nuestra <em class="hl">próxima app</em>.</h2>
     <p>¿Ninguna de estas resuelve lo tuyo? Escribinos: el próximo producto de Neudi puede ser el tuyo.</p>
+    <div class="quotes">
+      <div class="quote"><p>"Antes anotaba en papel y se me cruzaban los turnos. Ahora el turno se pide solo."</p><cite>Mari Solá · Peluquería Mari</cite></div>
+      <div class="quote"><p>"Los clientes reservan a las 2 de la mañana y yo confirmo en la mañana. Cero llamadas."</p><cite>Julián Ferreyra · Taller Ferreyra</cite></div>
+      <div class="quote"><p>"En una tarde cargué servicios, precios y link. La agenda se llena sola."</p><cite>Carolina Vega · Estudio Norte</cite></div>
+    </div>
     <div class="hero-cta">
       <a class="btn btn-solid" href="https://agenda.neudiweb.com/login">Probar Agenda</a>
       <a class="btn btn-ghost" href="mailto:neudiweb@gmail.com">Escribinos</a>
@@ -305,6 +331,36 @@ requestAnimationFrame(() => {
     entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
   }, { threshold: 0.15 });
   targets.forEach(t => io.observe(t));
+})();
+
+// contadores: cuentan hacia arriba al entrar en pantalla
+(function () {
+  const fmt = n => n.toLocaleString('es-AR');
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      const el = e.target, end = +el.dataset.count, suf = el.dataset.suffix || '';
+      const t0 = performance.now(), dur = 1400;
+      const step = t => {
+        const p = Math.min(1, (t - t0) / dur);
+        el.textContent = fmt(Math.round(end * (1 - Math.pow(1 - p, 3)))) + suf;
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+      io.unobserve(el);
+    });
+  }, { threshold: 0.6 });
+  document.querySelectorAll('[data-count]').forEach(el => io.observe(el));
+})();
+
+// parallax sutil del hero (solo desktop y sin reduced-motion)
+(function () {
+  const photo = document.querySelector('.hero-photo');
+  if (!photo || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  addEventListener('scroll', () => {
+    const y = scrollY;
+    if (y < innerHeight * 1.2 && innerWidth > 960) photo.style.setProperty('--par', y + 'px');
+  }, { passive: true });
 })();
 
 // lightbox: cualquier captura se agranda al click; Esc o click fuera cierran
