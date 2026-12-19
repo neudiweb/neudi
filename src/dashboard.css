@@ -23,7 +23,7 @@
 
   --ed-font-display: 'Fraunces', Georgia, serif;
   --ed-font-body: 'Inter', system-ui, sans-serif;
-  --ed-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ed-font-mono: 'Inter', system-ui, sans-serif;
 }
 
 [data-theme='pastel-oscuro'],

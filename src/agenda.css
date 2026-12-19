@@ -23,7 +23,7 @@
 
   --ap-font-display: 'Fraunces', Georgia, serif;
   --ap-font-body: 'Inter', system-ui, sans-serif;
-  --ap-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ap-font-mono: 'Inter', system-ui, sans-serif;
 }
 
 [data-theme='pastel-oscuro'],
@@ -883,6 +883,15 @@ button.ap-card {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
+/* Mobile: el scroll vive en la página, no en la grilla — el contenedor
+   interno capturaba el touch y trababa el desplazamiento libre. */
+@media (max-width: 767px) {
+  .ap-week-fixed .ap-week-body {
+    overflow: visible;
+    overscroll-behavior: auto;
+    scrollbar-gutter: auto;
+  }
+}
 .ap-week-rows {
   display: grid;
   position: relative;
@@ -1598,14 +1607,17 @@ button.ap-card {
   }
 }
 
-/* Very small phones: shrink the primary CTA */
-@media (max-width: 400px) {
+/* Teléfonos chicos: el CTA se vuelve icono "+" sin texto para que entre
+   donde debe ir (header, sin wrapping). */
+@media (max-width: 460px) {
   .ap-cta {
-    padding: 9px 13px;
-    font-size: 12px;
-    gap: 6px;
-    border-radius: 12px;
+    padding: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    gap: 0;
   }
+  .ap-cta .ap-cta-label { display: none; }
 }
 
 /* ---------------- Page header (Agenda | holidays / controls) ---------------- */

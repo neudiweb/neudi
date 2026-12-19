@@ -113,7 +113,7 @@
 }
 
 .landing .lp-mono {
-  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 /* faint engineering-paper grid for the hero */
