@@ -1,292 +1,311 @@
 <!DOCTYPE html>
-<html lang="es">
+<!--
+  Neudi — landing de producto (kind: software)
+  Deal: palette teal-on-paper (papel cálido + teal profundo: software de
+  gestión que se lee tranquilo y confiably), pairing Urbanist + DM Mono,
+  hero split con la app a tamaño real, un momento dealt: banda oscura final.
+  Fotos: capturas reales de la app (agenda, servicios, turno, clientes).
+-->
+<html lang="es" data-type="software" data-radius="soft">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Neudiweb — Studio digital</title>
-<meta name="description" content="Studio digital: micro-apps, webs y soluciones a medida. Software con oficio, hecho desde cero.">
+<title>Neudi — Agenda y apps para tu negocio</title>
+<meta name="description" content="Neudi hace apps de gestión para negocios de servicios. Agenda ya vive: reservas 24/7, clientes, servicios y plata en un solo lugar.">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta property="og:title" content="Neudi — Agenda y apps para tu negocio">
+<meta property="og:description" content="Reservas 24/7, clientes, servicios y plata en un solo lugar. Agenda en vivo.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f7f9f8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bone:#f7f5f0;
-  --bone-2:#efece4;
-  --ink:#181512;
-  --ink-70:#57534b;
-  --ink-40:#8b867c;
-  --line:#18151226;
-  --acc:#9a3b22;
-  --acc-soft:#f3e3dc;
-  --serif:"Newsreader",Georgia,serif;
-  --sans:"Schibsted Grotesk",system-ui,sans-serif;
-  --shadow:0 24px 60px -24px #18151233, 0 4px 16px -8px #1815121a;
+  --bg:#f7f9f8; --surface:#ebf0ee; --ink:#06525c; --muted:#2f737d;
+  --accent:#06525c; --accent-ink:#f7f9f8; --action:#06525c; --action-ink:#f7f9f8;
+  --inv-bg:#06525c; --inv-surface:#0d6a76; --inv-ink:#f7f9f8; --inv-muted:#c1d0d2;
+  --line:#06525c1f; --line-soft:#06525c14;
+  --display:"Urbanist",system-ui,sans-serif;
+  --text:"Urbanist",system-ui,sans-serif;
+  --mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
+  --shadow:0 24px 60px -28px #06525c40, 0 4px 16px -8px #06525c1a;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{background:var(--bone);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;overflow-x:hidden}
-::selection{background:var(--acc);color:var(--bone)}
-:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
-::-webkit-scrollbar{width:10px}
-::-webkit-scrollbar-thumb{background:#18151233;border-radius:8px}
-::-webkit-scrollbar-track{background:var(--bone)}
+body{background:var(--bg);color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.6;overflow-x:hidden}
+::selection{background:var(--accent);color:var(--accent-ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 img{display:block;max-width:100%}
+.skip{position:absolute;left:-9999px;top:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:0 0 10px 0;z-index:99}
+.skip:focus{left:0}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
 
-/* ---------- header ---------- */
-header{
-  position:fixed;top:0;left:0;right:0;z-index:50;
-  display:flex;align-items:center;justify-content:space-between;
-  padding:16px 40px;border-bottom:1px solid var(--line);
-  background:color-mix(in srgb,var(--bone) 90%,transparent);backdrop-filter:blur(10px);
-}
-.brand{font-family:var(--serif);font-size:21px;font-weight:500;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
-.brand i{font-style:italic;color:var(--acc)}
-nav{display:flex;align-items:center;gap:28px}
-nav a{font-size:14px;font-weight:500;color:var(--ink-70);text-decoration:none;position:relative;transition:color .2s}
-nav a:not(.ingresar)::after{content:"";position:absolute;left:0;bottom:-5px;width:0;height:1px;background:var(--acc);transition:width .3s ease}
-nav a:not(.ingresar):hover{color:var(--ink)}
-nav a:not(.ingresar):hover::after{width:100%}
-.ingresar{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:8px 18px;color:var(--ink);transition:all .25s}
-.ingresar:hover{border-color:var(--acc);color:var(--acc);background:var(--acc-soft)}
+/* ---------- nav ---------- */
+header{position:fixed;top:0;left:0;right:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line-soft)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-family:var(--display);font-weight:700;font-size:19px;letter-spacing:-.02em}
+.brand .mark{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:15px}
+.nav a.link{font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;transition:color .2s}
+.nav a.link:hover{color:var(--ink)}
 
 /* ---------- hero ---------- */
-.hero{
-  min-height:100svh;display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center;
-  padding:130px 40px 90px;max-width:1360px;margin:0 auto;
-}
-.hero h1{
-  font-family:var(--serif);font-weight:380;font-size:clamp(44px,5.6vw,76px);
-  line-height:1.04;letter-spacing:-.025em;
-}
-.hero h1 em{font-style:normal;color:var(--acc)}
-.hero .lede{margin-top:26px;max-width:56ch;color:var(--ink-70);font-size:17px}
-.hero .lede strong{color:var(--ink);font-weight:600}
-.hero-cta{display:flex;gap:14px;margin-top:36px;flex-wrap:wrap}
-.btn{
-  display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:15px;font-weight:600;
-  padding:14px 26px;border-radius:12px;transition:transform .22s ease,box-shadow .22s ease,background .22s ease;
-}
+.hero{padding:148px 0 96px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center}
+.kicker{font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(40px,4.6vw,64px);line-height:1.05;letter-spacing:-.04em;margin-top:14px}
+h1 em{font-style:normal;color:var(--accent);box-shadow:inset 0 -.18em 0 #06525c26}
+.lede{margin-top:20px;max-width:46ch;color:var(--muted);font-size:17px}
+.hero-cta{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--text);font-size:15px;font-weight:600;text-decoration:none;padding:13px 24px;border-radius:12px;transition:transform .2s ease,box-shadow .2s ease}
 .btn:hover{transform:translateY(-2px)}
 .btn:active{transform:translateY(0)}
-.btn-solid{background:var(--ink);color:var(--bone)}
+.btn-solid{background:var(--action);color:var(--action-ink)}
 .btn-solid:hover{box-shadow:var(--shadow)}
-.btn-line{border:1px solid var(--line);color:var(--ink)}
-.btn-line:hover{border-color:var(--ink);box-shadow:0 8px 24px -12px #18151233}
-.hero-meta{
-  grid-column:1 / -1;display:flex;gap:40px;align-items:center;border-top:1px solid var(--line);
-  padding-top:22px;font-size:13px;color:var(--ink-40);flex-wrap:wrap;
-}
-.hero-meta b{color:var(--ink);font-weight:600}
-.hero-photos{position:relative}
-.frame{
-  border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;
-  box-shadow:var(--shadow);
-}
-.frame img{width:100%;transition:transform .7s ease}
-.frame:hover img{transform:scale(1.03)}
-.frame.small{
-  position:absolute;right:-24px;bottom:-40px;width:46%;transform:rotate(2deg);
-}
-.frame.small:hover{transform:rotate(0deg)}
+.btn-ghost{border:1px solid var(--line);color:var(--ink)}
+.btn-ghost:hover{border-color:var(--accent);background:var(--surface)}
+.hero-fact{margin-top:26px;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.hero-fact b{color:var(--ink);font-weight:500}
 
-/* line-mask reveal */
-.mask{display:block;overflow:hidden}
-.mask>span{display:block;transform:translateY(110%);transition:transform .9s cubic-bezier(.16,1,.3,1)}
-.mask.in>span{transform:translateY(0)}
-.mask:nth-child(2)>span{transition-delay:.12s}
-.mask:nth-child(3)>span{transition-delay:.24s}
+.frame{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+/* respiración: escala mínima y lenta para que la página "vivita";
+   desfasada por imagen y apagada en hover (donde manda el zoom) */
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.018)}}
+.frame img{width:100%;transition:transform .6s ease;cursor:zoom-in;animation:breathe 8s ease-in-out infinite}
+.frame:hover img{animation:none;transform:scale(1.03)}
+.hero-photo .stack img{animation-duration:9s;animation-delay:-4s}
+.in-photos .frame:nth-child(2) img{animation-delay:-2.5s}
+.in-photos .frame:nth-child(3) img{animation-delay:-5.5s}
 
-/* ---------- sections ---------- */
-section{padding:110px 40px;max-width:1360px;margin:0 auto}
-h2{font-family:var(--serif);font-weight:400;font-size:clamp(32px,3.8vw,52px);line-height:1.1;letter-spacing:-.02em;max-width:18em}
-h2 em{font-style:italic;color:var(--acc)}
-.sec-intro{color:var(--ink-70);max-width:62ch;margin-top:18px;font-size:16px}
+/* lightbox: click en cualquier captura → ampliada a pantalla completa */
+.lightbox{position:fixed;inset:0;z-index:100;background:color-mix(in srgb,var(--ink) 82%,transparent);backdrop-filter:blur(8px);display:grid;place-items:center;padding:4vmin;cursor:zoom-out}
+.lightbox[hidden]{display:none}
+.lightbox img{max-width:96vw;max-height:92vh;border-radius:14px;box-shadow:var(--shadow);cursor:default}
+.lightbox .lb-close{position:absolute;top:18px;right:22px;background:none;border:1px solid #f7f9f855;color:#f7f9f8;font:600 14px var(--text);padding:8px 16px;border-radius:10px;cursor:pointer}
+.lightbox .lb-close:hover{background:#f7f9f822}
+.hero-photo{position:relative}
+.hero-photo .stack{position:absolute;left:-28px;bottom:-34px;width:38%;transform:rotate(-2deg);box-shadow:var(--shadow)}
+.hero-photo .stack:hover{transform:rotate(0)}
 
-/* ---------- trabajos ---------- */
-.work-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:28px;margin-top:56px}
-.work{grid-column:span 7}
-.work.alt{grid-column:span 5}
-.work .frame{margin-bottom:20px}
-.work h3{font-family:var(--serif);font-size:24px;font-weight:500;letter-spacing:-.01em}
-.work p{color:var(--ink-70);font-size:15px;margin-top:8px;max-width:52ch}
-.work .go{display:inline-flex;align-items:center;gap:8px;margin-top:14px;color:var(--acc);text-decoration:none;font-size:14px;font-weight:600}
-.work .go:hover{text-decoration:underline;text-underline-offset:4px}
-.soon{
-  grid-column:span 4;border:1px dashed #18151240;border-radius:16px;padding:28px;
-  transition:all .3s ease;background:transparent;
-}
-.soon:hover{border-color:var(--acc);background:var(--acc-soft)}
-.soon .st{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-40)}
-.soon:hover .st{color:var(--acc)}
-.soon h3{font-family:var(--serif);font-size:21px;font-weight:500;margin-top:10px}
-.soon p{font-size:14px;color:var(--ink-70);margin-top:6px}
+/* hero entrada única */
+[data-enter]{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.16,1,.3,1)}
+[data-enter].in{opacity:1;transform:none}
+[data-enter="2"]{transition-delay:.12s}
+[data-enter="3"]{transition-delay:.24s}
 
-/* ---------- servicios ---------- */
-.svc{margin-top:48px;border-top:1px solid var(--line)}
-.svc-row{
-  display:grid;grid-template-columns:1fr 1.4fr;gap:32px;align-items:baseline;
-  padding:30px 10px;border-bottom:1px solid var(--line);transition:all .28s ease;
-}
-.svc-row:hover{background:var(--bone-2);padding-left:22px}
-.svc-row h3{font-family:var(--serif);font-size:26px;font-weight:500;letter-spacing:-.01em;transition:color .25s}
-.svc-row:hover h3{color:var(--acc)}
-.svc-row p{color:var(--ink-70);font-size:15px}
+/* ---------- secciones ---------- */
+section{padding:88px 0}
+h2{font-family:var(--display);font-weight:600;font-size:clamp(30px,3.2vw,44px);line-height:1.1;letter-spacing:-.035em;max-width:20em}
+.sec-intro{margin-top:14px;color:var(--muted);max-width:52ch;font-size:16px}
 
-/* ---------- proceso ---------- */
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:36px;margin-top:56px}
-.step{border-top:2px solid var(--ink);padding-top:20px;transition:border-color .25s}
-.step:hover{border-color:var(--acc)}
-.step .n{font-family:var(--serif);font-style:italic;font-size:30px;color:var(--acc)}
-.step h3{font-size:17px;font-weight:600;margin:10px 0 8px}
-.step p{font-size:14px;color:var(--ink-70)}
+/* adentro de agenda */
+.in-side{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start;margin-top:44px}
+.feat{list-style:none;display:flex;flex-direction:column;gap:18px}
+.feat li{display:grid;grid-template-columns:34px 1fr;gap:14px;align-items:start}
+.feat .ic{width:34px;height:34px;border-radius:10px;background:var(--surface);display:grid;place-items:center;color:var(--accent)}
+.feat b{display:block;font-size:15.5px;font-weight:600}
+.feat span{font-size:14px;color:var(--muted)}
+.in-photos{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.in-photos .frame:first-child{grid-row:span 2}
 
-/* ---------- cta ---------- */
-.cta{
-  max-width:none;background:var(--ink);color:var(--bone);
-}
-.cta .inner{max-width:1360px;margin:0 auto;display:flex;justify-content:space-between;align-items:flex-end;gap:48px;flex-wrap:wrap}
-.cta h2{color:var(--bone)}
-.cta h2 em{color:#e08d6f}
-.cta p{color:#c9c4bb;max-width:44ch;margin-top:16px}
-.cta .btn-solid{background:var(--bone);color:var(--ink)}
-.cta .btn-line{border-color:#ffffff40;color:var(--bone)}
-.cta .btn-line:hover{border-color:var(--bone)}
-.cta .hero-cta{margin-top:0}
+/* apps */
+.apps{background:var(--surface);border-block:1px solid var(--line-soft)}
+.app-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:44px}
+.app-card{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:26px;display:flex;flex-direction:column;gap:10px;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.app-card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:var(--accent)}
+.app-card .st{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.app-card .st.live{color:var(--accent)}
+.app-card h3{font-family:var(--display);font-size:21px;font-weight:600;letter-spacing:-.02em}
+.app-card p{font-size:14px;color:var(--muted)}
+.app-card a{margin-top:auto;font-size:14px;font-weight:600;color:var(--accent);text-decoration:none}
+.app-card a:hover{text-decoration:underline;text-underline-offset:4px}
 
-/* ---------- footer ---------- */
-footer{
-  padding:30px 40px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
-  border-top:1px solid #ffffff26;background:var(--ink);color:#a49e94;font-size:13px;
-}
-footer a{color:#a49e94;text-decoration:none;margin-left:22px;transition:color .2s}
-footer a:hover{color:var(--bone)}
+/* momento dealt: banda oscura de cierre, con los enlaces del footer adentro */
+.band{background:var(--inv-bg);color:var(--inv-ink);padding:110px 0 36px}
+.band .foot{margin-top:64px;padding-top:26px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid #f7f9f822;font-size:13.5px;color:var(--inv-muted)}
+.band .foot a{color:var(--inv-muted);text-decoration:none;margin-left:20px;transition:color .2s}
+.band .foot a:hover{color:var(--inv-ink)}
+.band h2{color:var(--inv-ink);font-size:clamp(36px,4.4vw,60px);max-width:16em}
+.band p{margin-top:16px;color:var(--inv-muted);max-width:44ch;font-size:16px}
+.band .btn-solid{background:var(--inv-ink);color:var(--inv-bg)}
+.band .btn-ghost{border-color:#f7f9f840;color:var(--inv-ink)}
+.band .btn-ghost:hover{border-color:var(--inv-ink);background:var(--inv-surface)}
+.band .hero-cta{margin-top:32px}
 
-/* ---------- reveal ---------- */
-.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s cubic-bezier(.16,1,.3,1)}
-.reveal.in{opacity:1;transform:none}
-.d1{transition-delay:.1s}.d2{transition-delay:.2s}
+footer{background:var(--inv-bg);color:var(--inv-muted);border-top:1px solid #f7f9f822;padding:26px 0;font-size:13.5px}
+footer .wrap{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+footer a{color:var(--inv-muted);text-decoration:none;margin-left:20px;transition:color .2s}
+footer a:hover{color:var(--inv-ink)}
 
-@media (max-width:980px){
-  header{padding:14px 20px}
-  nav a:not(.ingresar){display:none}
-  .hero{grid-template-columns:1fr;padding:110px 20px 70px;gap:40px}
-  .frame.small{position:static;width:70%;transform:none;margin-top:20px}
-  section{padding:70px 20px}
-  .work,.work.alt{grid-column:span 12}
-  .soon{grid-column:span 12}
-  .svc-row{grid-template-columns:1fr;gap:8px}
-  .steps{grid-template-columns:1fr 1fr;gap:24px}
-  footer{justify-content:center;text-align:center}
+@media (max-width:960px){
+  .wrap{padding:0 20px}
+  .hero{padding:120px 0 72px}
+  .hero-grid{grid-template-columns:1fr;gap:44px}
+  .hero-photo .stack{position:static;width:60%;transform:none;margin:16px 0 0 auto}
+  .in-side{grid-template-columns:1fr;gap:36px}
+  .in-photos{grid-template-columns:1fr}
+  .in-photos .frame:first-child{grid-row:auto}
+  .app-grid{grid-template-columns:1fr}
+  section{padding:64px 0}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   html{scroll-behavior:auto}
-  .reveal,.mask>span{opacity:1;transform:none}
+  [data-enter]{opacity:1;transform:none}
 }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Saltar al contenido</a>
 
 <header>
-  <a class="brand" href="#top">Neudi<i>web</i></a>
-  <nav>
-    <a href="#trabajos">Trabajos</a>
-    <a href="#servicios">Servicios</a>
-    <a href="#proceso">Proceso</a>
-    <a class="ingresar" href="https://agenda.neudiweb.com/login">Ingresar</a>
-  </nav>
+  <div class="wrap nav">
+    <a class="brand" href="#top"><span class="mark">N</span>Neudi</a>
+    <nav style="display:flex;align-items:center;gap:22px">
+      <a class="link" href="#agenda">Agenda</a>
+      <a class="link" href="#apps">Apps</a>
+      <a class="btn btn-solid" style="padding:10px 20px" href="https://agenda.neudiweb.com/login">Ingresar</a>
+    </nav>
+  </div>
 </header>
 
+<main id="main">
+
 <section class="hero" id="top">
-  <div>
-    <h1>
-      <span class="mask"><span>Software con <em>oficio</em>,</span></span>
-      <span class="mask"><span>hecho a tu</span></span>
-      <span class="mask"><span>medida.</span></span>
-    </h1>
-    <p class="lede reveal d1">Studio digital de <strong>micro-apps, webs y soluciones a medida</strong> para negocios reales. Cada proyecto se diseña y se escribe desde cero, y se entrega andando.</p>
-    <div class="hero-cta reveal d2">
-      <a class="btn btn-solid" href="#trabajos">Ver trabajos ↓</a>
-      <a class="btn btn-line" href="mailto:neudiweb@gmail.com">Escribinos</a>
-    </div>
-  </div>
-  <div class="hero-photos reveal d1">
-    <figure class="frame"><img src="assets/app-agenda.png" alt="Agenda de turnos en uso" loading="eager"></figure>
-    <figure class="frame small"><img src="assets/public-booking.png" alt="Página pública de reserva" loading="lazy"></figure>
-  </div>
-  <div class="hero-meta reveal d2">
-    <span><b>Studio digital</b> — Buenos Aires, AR</span>
-    <span><b>3 apps</b> en producción</span>
-    <span>Diseño · Código · Deploy</span>
-  </div>
-</section>
-
-<section id="trabajos">
-  <h2 class="reveal">Trabajos que <em>ya viven</em>.</h2>
-  <p class="sec-intro reveal d1">No mostramos mockups: mostramos software corriendo. Lo primero es nuestro; lo segundo y tercero, los que vienen.</p>
-  <div class="work-grid">
-    <article class="work reveal">
-      <figure class="frame"><img src="assets/app-agenda.png" alt="Panel de agenda" loading="lazy"></figure>
-      <h3>Agenda & turnos</h3>
-      <p>Reservas 24/7 con página pública, señas con QR de Mercado Pago, cierre de caja por forma de pago e informes mensuales por email.</p>
-      <a class="go" href="https://agenda.neudiweb.com">Ver en vivo →</a>
-    </article>
-    <article class="work alt reveal d1">
-      <figure class="frame"><img src="assets/app-economy.png" alt="Panel de economía" loading="lazy"></figure>
-      <h3>Economía</h3>
-      <p>Facturación contra plata cobrada, impuestos estimados y exportación en un click.</p>
-    </article>
-    <div class="soon reveal"><h3>Stock</h3><p>Próximamente: inventario simple para commerce chico, sin ERP.</p></div>
-    <div class="soon reveal d1"><h3>Presupuestos</h3><p>Próximamente: presupuestos y facturas con tu marca en minutos.</p></div>
-    <div class="soon reveal d2"><h3>La tuya</h3><p>¿Un problema que nadie resolvió? Ese es el próximo trabajo.</p></div>
-  </div>
-</section>
-
-<section id="servicios">
-  <h2 class="reveal">Qué <em>hacemos</em>.</h2>
-  <div class="svc">
-    <div class="svc-row reveal"><h3>Micro-apps web</h3><p>Una herramienta puntual que resuelve un problema concreto: turnos, cobros, listados. Rápida, instalable en el celular, sin App Store.</p></div>
-    <div class="svc-row reveal"><h3>Webs & landings</h3><p>Páginas que venden: carga rápida, diseño propio, integradas con pagos y formularios. Nada de plantillas genéricas.</p></div>
-    <div class="svc-row reveal"><h3>Integraciones</h3><p>Mercado Pago, WhatsApp, email, planillas. Conectamos tu negocio con las herramientas que ya usás.</p></div>
-    <div class="svc-row reveal"><h3>Automatizaciones</h3><p>Reportes, recordatorios y cobros recurrentes que corren solos mientras vos atendés.</p></div>
-  </div>
-</section>
-
-<section id="proceso">
-  <h2 class="reveal">Cómo <em>trabajamos</em>.</h2>
-  <div class="steps">
-    <div class="step reveal"><span class="n">1.</span><h3>Charla</h3><p>Nos contás el problema. Una llamada alcanza, sin reuniones eternas.</p></div>
-    <div class="step reveal d1"><span class="n">2.</span><h3>Propuesta</h3><p>Alcance, precio y plazo claros. Si no cierra, no arrancamos.</p></div>
-    <div class="step reveal d2"><span class="n">3.</span><h3>Build</h3><p>Diseño y código propios, deploy incluido. Vos ves avances reales.</p></div>
-    <div class="step reveal d2"><span class="n">4.</span><h3>Ship</h3><p>Entrega andando y soporte. Lo que no anda, lo arreglamos.</p></div>
-  </div>
-</section>
-
-<section class="cta" id="contacto">
-  <div class="inner">
+  <div class="wrap hero-grid">
     <div>
-      <h2 class="reveal">Tu idea merece <em>código</em>, no humo.</h2>
-      <p class="reveal d1">Contanos qué necesitás y te respondemos con una propuesta. O probá las apps del studio.</p>
+      <p class="kicker" data-enter>Apps de gestión</p>
+      <h1 data-enter="2">Tu negocio, <em>en una app</em>.</h1>
+      <p class="lede" data-enter="3">Neudi hace software para negocios de servicios. Agenda ya vive: turnos, clientes, servicios y plata, en un solo lugar.</p>
+      <div class="hero-cta" data-enter="3">
+        <a class="btn btn-solid" href="https://agenda.neudiweb.com/login">Probar Agenda</a>
+        <a class="btn btn-ghost" href="#apps">Ver las apps</a>
+      </div>
+      <p class="hero-fact" data-enter="3"><b>En producción:</b> reservas 24/7 con tu propio link.</p>
     </div>
-    <div class="hero-cta reveal d2">
-      <a class="btn btn-solid" href="mailto:neudiweb@gmail.com">Escribinos →</a>
-      <a class="btn btn-line" href="https://agenda.neudiweb.com">Ver app live</a>
+    <div class="hero-photo" data-enter="2">
+      <figure class="frame"><img src="assets/land-agenda.png" alt="Agenda semanal de Neudi con el panel y el detalle de un turno" loading="eager"></figure>
+      <figure class="frame stack"><img src="assets/land-turno.png" alt="Detalle de un turno con servicios y formas de pago" loading="lazy"></figure>
     </div>
   </div>
 </section>
 
-<footer>
-  <span>© 2026 Neudiweb — Studio digital</span>
-  <span><a href="https://agenda.neudiweb.com">Apps</a><a href="https://agenda.neudiweb.com/login">Ingresar</a><a href="mailto:neudiweb@gmail.com">Contacto</a></span>
-</footer>
+<section id="agenda">
+  <div class="wrap">
+    <h2>Agenda: la recepción que nunca cierra.</h2>
+    <p class="sec-intro">Tu cliente reserva solo, vos confirmás desde el panel. Todo queda registrado: quién, cuándo, cuánto y cómo pagó.</p>
+    <div class="in-side">
+      <ul class="feat">
+        <li>
+          <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+          <span><b>Reservas 24/7</b><span>Tu link público, sin apps del medio.</span></span>
+        </li>
+        <li>
+          <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M17 8h5M17 12h4"/></svg></span>
+          <span><b>Clientes con historial</b><span>Cada visita, gasto y contacto, en su ficha.</span></span>
+        </li>
+        <li>
+          <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+          <span><b>Servicios con precio real</b><span>IVA y comisiones dentro del precio, sin sorpresas.</span></span>
+        </li>
+        <li>
+          <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M3 21h18"/></svg></span>
+          <span><b>Tu plata, en orden</b><span>Facturación e impuestos estimados, exportables.</span></span>
+        </li>
+      </ul>
+      <div class="in-photos">
+        <figure class="frame"><img src="assets/land-servicios.png" alt="Catálogo de servicios con precios reales" loading="lazy"></figure>
+        <figure class="frame"><img src="assets/land-clientes.png" alt="Lista de clientes con historial de visitas" loading="lazy"></figure>
+        <figure class="frame"><img src="assets/land-economia.png" alt="Panel de economía con facturación e impuestos" loading="lazy"></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="apps" id="apps">
+  <div class="wrap">
+    <h2>Una app resuelve. Las siguientes, las mismas reglas.</h2>
+    <div class="app-grid">
+      <article class="app-card">
+        <span class="st live">En vivo</span>
+        <h3>Agenda</h3>
+        <p>Turnos, clientes, servicios, señas y economía. Ya atiende negocios reales.</p>
+        <a href="https://agenda.neudiweb.com/login">Probar ahora →</a>
+      </article>
+      <article class="app-card">
+        <span class="st">Próximamente</span>
+        <h3>Stock</h3>
+        <p>Inventario simple para commerce chico, sin ERP.</p>
+        <a href="mailto:neudiweb@gmail.com">Quiero una →</a>
+      </article>
+      <article class="app-card">
+        <span class="st">Próximamente</span>
+        <h3>Presupuestos</h3>
+        <p>Presupuestos y facturas con tu marca, en minutos.</p>
+        <a href="mailto:neudiweb@gmail.com">Quiero una →</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Tu problema, nuestra próxima app.</h2>
+    <p>¿Ninguna de estas resuelve lo tuyo? Escribinos: el próximo producto de Neudi puede ser el tuyo.</p>
+    <div class="hero-cta">
+      <a class="btn btn-solid" href="https://agenda.neudiweb.com/login">Probar Agenda</a>
+      <a class="btn btn-ghost" href="mailto:neudiweb@gmail.com">Escribinos</a>
+    </div>
+    <div class="foot">
+      <span>© 2026 Neudi</span>
+      <span><a href="https://agenda.neudiweb.com">Agenda</a><a href="mailto:neudiweb@gmail.com">Contacto</a></span>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Captura ampliada" hidden>
+  <button type="button" class="lb-close" id="lbClose">Cerrar ✕</button>
+  <img id="lbImg" src="" alt="">
+</div>
 
 <script>
-const io = new IntersectionObserver((es) => {
-  for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-}, { threshold: 0.12 });
-document.querySelectorAll('.reveal, .mask').forEach(el => io.observe(el));
-// el hero entra apenas carga, sin esperar scroll
-requestAnimationFrame(() => document.querySelectorAll('.hero .mask').forEach(el => el.classList.add('in')));
+// entrada única del hero
+requestAnimationFrame(() => {
+  document.querySelectorAll('[data-enter]').forEach(el => el.classList.add('in'));
+});
+
+// lightbox: cualquier captura se agranda al click; Esc o click fuera cierran
+(function () {
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lbImg');
+  const lbClose = document.getElementById('lbClose');
+  let lastFocus = null;
+  function open(src, alt) {
+    lastFocus = document.activeElement;
+    lbImg.src = src; lbImg.alt = alt;
+    lb.hidden = false;
+    document.body.style.overflow = 'hidden';
+    lbClose.focus();
+  }
+  function close() {
+    lb.hidden = true; lbImg.src = '';
+    document.body.style.overflow = '';
+    if (lastFocus) lastFocus.focus();
+  }
+  document.querySelectorAll('.frame img').forEach(img => {
+    img.tabIndex = 0;
+    img.setAttribute('role', 'button');
+    img.setAttribute('aria-label', 'Ampliar: ' + (img.alt || 'captura'));
+    img.addEventListener('click', () => open(img.src, img.alt));
+    img.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img.src, img.alt); } });
+  });
+  lb.addEventListener('click', e => { if (e.target === lb) close(); });
+  lbClose.addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.hidden) close(); });
+})();
 </script>
 </body>
 </html>
