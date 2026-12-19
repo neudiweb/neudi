@@ -1718,6 +1718,12 @@ button.ap-card {
     display: none;
   }
 }
+/* ≤460: el "+" vuelve a vivir dentro del botón circular */
+@media (max-width: 460px) {
+  .ap-pageheader-right .ap-cta svg {
+    display: block;
+  }
+}
 
 /* Zona intermedia (1100–1439): el día un poco más achicado para que entre
    todo sin solaparse. La pastilla "Hoy" sobra acá: con el día actual a la

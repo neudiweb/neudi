@@ -1152,17 +1152,16 @@ export function AppointmentModal({
                   aria-label="Editar datos del cliente"
                   title="Editar nombre, teléfono y email"
                   style={{
-                    flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5,
-                    padding: '4px 10px', fontSize: 12, fontWeight: 600,
+                    flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    padding: 5, fontSize: 12, fontWeight: 600,
                     borderRadius: 999, cursor: 'pointer',
                     background: 'color-mix(in srgb, var(--color-accent-fill) 12%, transparent)',
                     color: 'var(--color-accent-ink)', border: 'none',
                   }}
                 >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
-                  Editar
                 </button>
               )}
             </div>
@@ -1316,17 +1315,16 @@ export function AppointmentModal({
                 aria-label="Editar servicios"
                 title="Cambiar los servicios del turno"
                 style={{
-                  flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5,
-                  padding: '4px 10px', fontSize: 12, fontWeight: 600,
+                  flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  padding: 5, fontSize: 12, fontWeight: 600,
                   borderRadius: 999, cursor: 'pointer',
                   background: 'color-mix(in srgb, var(--color-accent-fill) 12%, transparent)',
                   color: 'var(--color-accent-ink)', border: 'none',
                 }}
               >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                Editar
               </button>
             )}
           </div>
