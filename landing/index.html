@@ -83,8 +83,6 @@ h1 em{font-style:normal;color:var(--accent);box-shadow:inset 0 -.18em 0 color-mi
 .frame img{width:100%;transition:transform .6s ease;cursor:zoom-in;animation:breathe 8s ease-in-out infinite}
 .frame:hover img{animation:none;transform:scale(1.03)}
 .hero-photo .stack img{animation-duration:9s;animation-delay:-4s}
-.in-photos .frame:nth-child(2) img{animation-delay:-2.5s}
-.in-photos .frame:nth-child(3) img{animation-delay:-5.5s}
 
 /* lightbox: click en cualquier captura → ampliada a pantalla completa */
 .lightbox{position:fixed;inset:0;z-index:100;background:color-mix(in srgb,var(--ink) 82%,transparent);backdrop-filter:blur(8px);display:grid;place-items:center;padding:4vmin;cursor:zoom-out}
@@ -118,21 +116,26 @@ section{padding:88px 0}
 h2{font-family:var(--display);font-weight:600;font-size:clamp(30px,3.2vw,44px);line-height:1.1;letter-spacing:-.035em;max-width:20em}
 .sec-intro{margin-top:14px;color:var(--muted);max-width:52ch;font-size:16px}
 
-/* contadores */
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:0 0 52px;padding:26px 0;border-block:1px solid var(--line-soft)}
-.stat b{display:block;font-family:var(--display);font-size:34px;font-weight:600;letter-spacing:-.02em}
-.stat span{font-size:13px;color:var(--muted)}
-
-/* adentro de agenda */
-.in-side{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start;margin-top:44px}
-.feat{list-style:none;display:flex;flex-direction:column;gap:18px}
+/* adentro de agenda: texto a la izquierda, carrusel a la derecha */
+.side{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:48px;align-items:start}
+.feat{list-style:none;display:flex;flex-direction:column;gap:18px;margin-top:30px}
 .feat li{display:grid;grid-template-columns:34px 1fr;gap:14px;align-items:start}
 .feat .ic{width:34px;height:34px;border-radius:10px;background:var(--surface);display:grid;place-items:center;color:var(--accent);transition:background .25s ease,color .25s ease,transform .25s ease}
 .feat li:hover .ic{background:var(--acc-soft);color:var(--acc);transform:translateY(-2px)}
 .feat b{display:block;font-size:15.5px;font-weight:600}
 .feat span{font-size:14px;color:var(--muted)}
-.in-photos{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-.in-photos .frame:first-child{grid-row:span 2}
+/* carrusel de capturas: autorotante, scroll-snap, flechas y dots */
+.carousel{position:relative;margin-top:6px}
+.carousel-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.carousel-track::-webkit-scrollbar{display:none}
+.carousel-track .frame{flex:0 0 100%;scroll-snap-align:start}
+.carousel-track .frame img{max-height:520px;object-fit:cover;object-position:center top}
+.carousel-nav{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:20px}
+.carousel-nav .arrow{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font-size:16px;display:grid;place-items:center;transition:border-color .2s ease,transform .2s ease,background .2s ease}
+.carousel-nav .arrow:hover{border-color:var(--acc);background:var(--acc-soft);transform:translateY(-2px)}
+.carousel-dots{display:flex;gap:8px}
+.carousel-dots button{width:10px;height:10px;border-radius:999px;border:none;background:var(--line);padding:0;cursor:pointer;transition:all .3s ease}
+.carousel-dots button.on{background:var(--acc);width:26px}
 
 /* apps */
 .apps{background:var(--surface);border-block:1px solid var(--line-soft)}
@@ -175,12 +178,12 @@ footer a:hover{color:var(--inv-ink)}
   .wrap{padding:0 20px}
   .hero{padding:120px 0 72px}
   .hero-grid{grid-template-columns:1fr;gap:44px}
-  .hero-photo .stack{position:static;width:60%;transform:none;margin:16px 0 0 auto}
-  .in-side{grid-template-columns:1fr;gap:36px}
-  .in-photos{grid-template-columns:1fr}
-  .in-photos .frame:first-child{grid-row:auto}
+  .hero-photo .stack{left:-12px;bottom:-24px;width:46%}
+  .hero-fact{display:block}
+  .hero-fact::before{display:inline-block;margin-right:8px;vertical-align:middle}
+  .side{grid-template-columns:1fr;gap:36px}
+  .carousel-track .frame img{max-height:420px}
   .app-grid{grid-template-columns:1fr}
-  .stats{grid-template-columns:1fr;gap:14px}
   .quotes{grid-template-columns:1fr}
   section{padding:64px 0}
 }
@@ -229,36 +232,46 @@ footer a:hover{color:var(--inv-ink)}
 
 <section id="agenda">
   <div class="wrap">
-    <div class="stats">
-      <div class="stat"><b data-count="1250" data-suffix="+">0</b><span>turnos gestionados</span></div>
-      <div class="stat"><b data-count="12">0</b><span>negocios activos</span></div>
-      <div class="stat"><b data-count="5" data-suffix=" min">0</b><span>para empezar</span></div>
-    </div>
+    <div class="side">
+      <div class="side-text">
     <h2>Agenda: la recepción que nunca cierra.</h2>
     <p class="sec-intro">Tu cliente reserva solo, vos confirmás desde el panel. Todo queda registrado: quién, cuándo, cuánto y cómo pagó.</p>
-    <div class="in-side">
-      <ul class="feat">
-        <li>
-          <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
-          <span><b>Reservas 24/7</b><span>Tu link público, sin apps del medio.</span></span>
-        </li>
-        <li>
-          <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M17 8h5M17 12h4"/></svg></span>
-          <span><b>Clientes con historial</b><span>Cada visita, gasto y contacto, en su ficha.</span></span>
-        </li>
-        <li>
-          <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
-          <span><b>Servicios con precio real</b><span>IVA y comisiones dentro del precio, sin sorpresas.</span></span>
-        </li>
-        <li>
-          <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M3 21h18"/></svg></span>
-          <span><b>Tu plata, en orden</b><span>Facturación e impuestos estimados, exportables.</span></span>
-        </li>
-      </ul>
-      <div class="in-photos">
-        <figure class="frame"><img src="assets/land-servicios.png" alt="Catálogo de servicios con precios reales" loading="lazy"></figure>
-        <figure class="frame"><img src="assets/land-clientes.png" alt="Lista de clientes con historial de visitas" loading="lazy"></figure>
-        <figure class="frame"><img src="assets/land-economia.png" alt="Panel de economía con facturación e impuestos" loading="lazy"></figure>
+    <ul class="feat">
+      <li>
+        <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+        <span><b>Reservas 24/7</b><span>Tu link público, sin apps del medio.</span></span>
+      </li>
+      <li>
+        <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M17 8h5M17 12h4"/></svg></span>
+        <span><b>Clientes con historial</b><span>Cada visita, gasto y contacto, en su ficha.</span></span>
+      </li>
+      <li>
+        <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+        <span><b>Servicios con precio real</b><span>IVA y comisiones dentro del precio, sin sorpresas.</span></span>
+      </li>
+      <li>
+        <span class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M3 21h18"/></svg></span>
+        <span><b>Tu plata, en orden</b><span>Facturación e impuestos estimados, exportables.</span></span>
+      </li>
+    </ul>
+      </div>
+      <div class="carousel">
+        <div class="carousel-track" id="carouselTrack">
+          <figure class="frame"><img src="assets/land-servicios.png" alt="Catálogo de servicios con precios reales" loading="lazy"></figure>
+          <figure class="frame"><img src="assets/land-clientes.png" alt="Lista de clientes con historial de visitas" loading="lazy"></figure>
+          <figure class="frame"><img src="assets/land-economia.png" alt="Panel de economía con facturación e impuestos" loading="lazy"></figure>
+          <figure class="frame"><img src="assets/land-horarios.png" alt="Horarios de atención por día de la semana" loading="lazy"></figure>
+        </div>
+        <div class="carousel-nav">
+          <button type="button" class="arrow" id="carPrev" aria-label="Captura anterior">←</button>
+          <div class="carousel-dots" id="carDots">
+            <button type="button" class="on" aria-label="Captura 1"></button>
+            <button type="button" aria-label="Captura 2"></button>
+            <button type="button" aria-label="Captura 3"></button>
+            <button type="button" aria-label="Captura 4"></button>
+          </div>
+          <button type="button" class="arrow" id="carNext" aria-label="Captura siguiente">→</button>
+        </div>
       </div>
     </div>
   </div>
@@ -333,24 +346,27 @@ requestAnimationFrame(() => {
   targets.forEach(t => io.observe(t));
 })();
 
-// contadores: cuentan hacia arriba al entrar en pantalla
+// carrusel de capturas: flechas, dots, scroll-snap y auto-avance suave
 (function () {
-  const fmt = n => n.toLocaleString('es-AR');
-  const io = new IntersectionObserver(entries => {
-    entries.forEach(e => {
-      if (!e.isIntersecting) return;
-      const el = e.target, end = +el.dataset.count, suf = el.dataset.suffix || '';
-      const t0 = performance.now(), dur = 1400;
-      const step = t => {
-        const p = Math.min(1, (t - t0) / dur);
-        el.textContent = fmt(Math.round(end * (1 - Math.pow(1 - p, 3)))) + suf;
-        if (p < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-      io.unobserve(el);
-    });
-  }, { threshold: 0.6 });
-  document.querySelectorAll('[data-count]').forEach(el => io.observe(el));
+  const track = document.getElementById('carouselTrack');
+  if (!track) return;
+  const dots = [...document.querySelectorAll('#carDots button')];
+  const n = dots.length;
+  const idx = () => Math.round(track.scrollLeft / track.clientWidth);
+  const go = i => track.scrollTo({ left: track.clientWidth * ((i + n) % n), behavior: 'smooth' });
+  const paint = () => dots.forEach((d, i) => d.classList.toggle('on', i === idx()));
+  document.getElementById('carPrev').addEventListener('click', () => go(idx() - 1));
+  document.getElementById('carNext').addEventListener('click', () => go(idx() + 1));
+  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+  track.addEventListener('scroll', paint, { passive: true });
+  // gira sola cada 5s en loop; se pausa solo con hover
+  let paused = false;
+  const carousel = track.closest('.carousel');
+  carousel.addEventListener('pointerenter', () => { paused = true; });
+  carousel.addEventListener('pointerleave', () => { paused = false; });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setInterval(() => { if (!paused) go(idx() + 1); }, 5000);
+  }
 })();
 
 // parallax sutil del hero (solo desktop y sin reduced-motion)
