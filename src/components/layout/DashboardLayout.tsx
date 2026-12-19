@@ -343,15 +343,16 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
           <ThemeToggle variant="pill" />
         </header>
 
-        {/* Top bar (desktop) */}
+        {/* Top bar (desktop): la fecha a la izquierda; el selector de
+            negocio pegado al selector de tema, a la derecha. */}
         <div className="hidden lg:flex items-center justify-between ed-topbar gap-4">
-          <div className="flex items-center gap-4">
-            <BusinessSwitcher />
-            <div className="text-xs font-medium capitalize" style={{ color: 'var(--ed-muted)' }}>
-              {new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-            </div>
+          <div className="text-xs font-medium capitalize" style={{ color: 'var(--ed-muted)' }}>
+            {new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </div>
-          <ThemeToggle variant="pill" />
+          <div className="flex items-center gap-3">
+            <BusinessSwitcher />
+            <ThemeToggle variant="pill" />
+          </div>
         </div>
 
         {/* Page content */}

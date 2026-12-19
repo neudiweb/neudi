@@ -1,7 +1,7 @@
 import * as React from 'react';
 import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import { STATUS_LABELS } from '@/utils/status';
-import { getTodayInTimezone } from '@/utils/dateTime';
+
 
 /* ===============================================================
    Vertical & horizontal weekly grids — Agenda "Semanal".
@@ -228,18 +228,18 @@ export function VerticalWeekGrid({
     return () => ro.disconnect();
   }, [GUTTER, dates.length]);
 
-  // Auto-scroll so the current time is visible (page-level scroll)
+  // Auto-scroll so the current time is visible (scroll INSIDE the grid,
+  // not the page: el contenedor es el único scroller vertical).
   React.useEffect(() => {
     if (!showNowLine) return;
     const el = bodyRef.current;
     if (!el) return;
-    const docTop = el.getBoundingClientRect().top + window.scrollY + nowTop;
-    window.scrollTo({ top: Math.max(0, docTop - window.innerHeight * 0.25), behavior: 'auto' });
+    el.scrollTop = Math.max(0, nowTop - el.clientHeight * 0.25);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dates.join('|'), showNowLine]);
 
   return (
-    <div className="ap-week-wrap" role="group" aria-label="Vista semanal vertical">
+    <div className="ap-week-wrap ap-week-fixed" role="group" aria-label="Vista semanal vertical">
         {/* Sticky header: corner clock + day cells */}
         <div
           className="ap-week-head"
@@ -427,7 +427,6 @@ export function HorizontalWeekGrid({
     [dates, filteredByDate, APPT_ROW_HEIGHT, APPT_ROW_GAP, BASE_ROW_HEIGHT]
   );
 
-  const totalH = rows.reduce((sum, r) => sum + r.height, 0);
   const showNowLine = dates.includes(todayStr);
   const todayIdx = rows.findIndex((r) => r.date === todayStr);
   const todayRowTop = todayIdx > 0 ? rows.slice(0, todayIdx).reduce((s, r) => s + r.height, 0) : 0;
@@ -440,13 +439,15 @@ export function HorizontalWeekGrid({
     if (hours) hours.style.transform = `translateX(${-e.currentTarget.scrollLeft}px)`;
   }, []);
 
-  // Auto-scroll so the today row is visible (page-level scroll)
+  // Auto-scroll so the today row is visible (scroll INSIDE the grid,
+  // not the page: el contenedor es el único scroller vertical).
   React.useEffect(() => {
     if (todayIdx < 0) return;
     const el = bodyRef.current;
     if (!el) return;
-    const docTop = el.getBoundingClientRect().top + window.scrollY + todayRowTop;
-    window.scrollTo({ top: Math.max(0, docTop - window.innerHeight * 0.25), behavior: 'auto' });
+    const scroller = el.parentElement;
+    if (!scroller) return;
+    scroller.scrollTop = Math.max(0, todayRowTop - scroller.clientHeight * 0.25);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dates.join('|'), todayIdx, todayRowTop]);
 
@@ -554,7 +555,7 @@ export function HorizontalWeekGrid({
           {showNowLine && (
             <div
               className="ap-hweek-nownline"
-              style={{ left: `${DAY_LABEL_WIDTH + (now.minutes / 60) * HOUR_PX}px`, height: `${totalH}px` }}
+              style={{ left: `${DAY_LABEL_WIDTH + (now.minutes / 60) * HOUR_PX}px`, height: '100%' }}
               aria-hidden="true"
             />
           )}

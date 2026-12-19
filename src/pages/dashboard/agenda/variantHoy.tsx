@@ -2,7 +2,6 @@ import * as React from 'react';
 import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import { getTodayInTimezone } from '@/utils/dateTime';
 import {
-  DayWeekSelector,
   FilterBar,
   type PageCtx,
 } from './shared';
@@ -27,7 +26,6 @@ export function VariantHoy({ ctx }: VariantHoyProps) {
     loading,
     appointmentsByDate,
     calendarCountByDate,
-    calendarPendingCountByDate,
     filterStatus,
     onFilterStatusChange,
     searchQuery,
@@ -36,7 +34,6 @@ export function VariantHoy({ ctx }: VariantHoyProps) {
     onTogglePast,
     selectedAppointment,
     onOpenAppointment,
-    weekDays,
     bizTimezone,
   } = ctx;
 
@@ -74,18 +71,8 @@ export function VariantHoy({ ctx }: VariantHoyProps) {
 
   return (
     <section id="variant-panel-hoy" role="tabpanel" aria-label="HOY" className="ap-fade-in flex flex-col gap-4">
-      {/* Mismo nav de día/semana que las demás vistas, cada una se maneja igual */}
-      <div className="ap-d-nav">
-        <DayWeekSelector
-          selectedDate={selectedDate}
-          setSelectedDate={setSelectedDate}
-          todayStr={todayStr}
-          weekDays={weekDays}
-          countsByDate={calendarCountByDate}
-          pendingByDate={calendarPendingCountByDate}
-          bizTimezone={bizTimezone}
-        />
-      </div>
+      {/* El selector de día/semana vive en el header de la página
+          (mismo en todas las vistas). */}
 
       {/* Filters */}
       <FilterBar

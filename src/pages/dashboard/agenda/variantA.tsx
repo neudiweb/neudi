@@ -2,7 +2,6 @@ import * as React from 'react';
 import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import type { PageCtx } from './shared';
 import {
-  HeroDay,
   KpiTile,
   AppointmentCard,
   EmptyAgenda,
@@ -19,7 +18,7 @@ export function VariantA({ ctx, dayAppointments }: VariantAProps) {
   const {
     selectedDate,
     todayStr,
-    tomorrowStr,
+
     filterStatus,
     onFilterStatusChange,
     searchQuery,
@@ -40,15 +39,6 @@ export function VariantA({ ctx, dayAppointments }: VariantAProps) {
 
   return (
     <section id="variant-panel-a" role="tabpanel" aria-label="Timeline" className="ap-fade-in flex flex-col gap-5">
-      <HeroDay
-        selectedDate={selectedDate}
-        count={dayAppointments.length}
-        todayStr={todayStr}
-        tomorrowStr={tomorrowStr}
-        showPast={showPast}
-        onTogglePast={onTogglePast}
-      />
-
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         {/* Left: filters + timeline */}
         <div className="flex flex-col gap-4 min-w-0">

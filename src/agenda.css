@@ -782,6 +782,107 @@ button.ap-card {
 }
 
 .ap-week-body { position: relative; }
+
+/* ---------------- Semanal vertical: página fija, scroll interno ----------------
+   La grilla ocupa el alto disponible del viewport y el ÚNICO scroll vertical
+   vive dentro del cuerpo (head de días quedan fijos arriba). */
+.ap-week-fixed {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 120px;
+}
+/* Con la grilla fija no hay nada útil abajo (la botonera flotante no se ve
+   en desktop): se descarta el padding inferior del contenido y del wrapper
+   para que la grilla llegue casi al borde, sin scroll de página.
+   Solo desktop (≥768px): en mobile todo queda como estaba. */
+@media (min-width: 768px) {
+  /* Cadena de altura completa: main → wrapper → ap-shell → px wrapper →
+     content → section → grilla, todo flex con min-height 0. La grilla absorbe
+     el alto disponible exacto: sin scroll de página ni espacio muerto, a
+     cualquier alto de ventana. */
+  main:has(.ap-week-fixed),
+  main:has(.ap-hweek-wrap) { height: 100dvh; }
+  /* Solo el wrapper de contenido (el que contiene .ap-shell), no la topbar */
+  main:has(.ap-week-fixed) > div:has(.ap-shell),
+  main:has(.ap-hweek-wrap) > div:has(.ap-shell) {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+  main:has(.ap-week-fixed) .ap-shell,
+  main:has(.ap-hweek-wrap) .ap-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+  }
+  main:has(.ap-week-fixed) .ap-shell > div,
+  main:has(.ap-hweek-wrap) .ap-shell > div {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 8px;
+  }
+  main:has(.ap-week-fixed) .ap-agenda-content,
+  main:has(.ap-hweek-wrap) .ap-agenda-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 8px;
+  }
+  main:has(.ap-week-fixed) .ap-agenda-content > section,
+  main:has(.ap-hweek-wrap) .ap-agenda-content > section {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  /* La botonera flotante es redundante con la grilla fija (todo ya está a la
+     vista): se oculta para no sumar alto muerto abajo. */
+  body:has(.ap-week-fixed) .ap-floatbar,
+  body:has(.ap-hweek-wrap) .ap-floatbar { display: none; }
+
+  /* Horizontal: el recuadro llena el alto disponible y las filas de día se
+     estiran para repartir el espacio (el scroll vertical vive adentro). */
+  .ap-hweek-wrap {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 120px;
+  }
+  .ap-hweek-head { flex: 0 0 auto; }
+  .ap-hweek-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* Override de la regla base más abajo en el archivo (overflow-y: clip y
+     scrollbar oculto): en desktop el scroll vertical interno SÍ debe existir
+     y verse cuando las filas no entran. */
+  body:has(.ap-hweek-wrap) .ap-hweek-scroll {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  body:has(.ap-hweek-wrap) .ap-hweek-scroll::-webkit-scrollbar { display: block; }
+  .ap-hweek-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .ap-hweek-row { flex: 1 0 auto; }
+}
+.ap-week-fixed .ap-week-head { flex: 0 0 auto; }
+.ap-week-fixed .ap-week-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
 .ap-week-rows {
   display: grid;
   position: relative;
@@ -1528,6 +1629,15 @@ button.ap-card {
   flex-wrap: wrap;
   min-width: 0;
 }
+/* Cluster derecho del top: feriados + ayuda + campanita en una línea. */
+.ap-header-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
 
 .ap-pageheader-controls {
   display: flex;
@@ -1535,8 +1645,17 @@ button.ap-card {
   gap: 12px;
 }
 .ap-pageheader-left {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+/* El selector de vistas queda centrado entre el selector de día y el CTA */
+.ap-pageheader-center {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
 }
 .ap-pageheader-right {
   flex: 0 0 auto;
@@ -1550,28 +1669,111 @@ button.ap-card {
   white-space: nowrap;
 }
 
-/* Smaller screens (not mobile): controls go on top, centered; selector below */
-@media (max-width: 1023.98px) {
+/* Slot fijo del toggle Vertical/Horizontal (siempre presente; solo se ve
+   en Semanal). Desktop angosto (640–1279px): modo icono + slot más chico
+   para que no se solape con el selector de vistas. */
+.ap-subview-slot {
+  display: none;
+  align-items: center;
+  justify-content: flex-end;
+}
+@media (min-width: 640px) {
+  .ap-subview-slot {
+    display: flex;
+    min-width: 199px;
+  }
+}
+@media (min-width: 640px) and (max-width: 1439.98px) {
+  .ap-subview-slot {
+    min-width: 74px;
+  }
+  .ap-subview-slot .ap-d-toggle-btn span {
+    display: none;
+  }
+  .ap-subview-slot .ap-d-toggle-btn {
+    padding: 8px 10px;
+  }
+}
+/* CTA compacto (sin "+") hasta 1099px de viewport: entra bien hasta 460px
+   de ancho y da aire en desktop angosto. A partir de 1100px vuelve al
+   tamaño completo con "+". */
+@media (max-width: 1099.98px) {
+  .ap-pageheader-right .ap-cta {
+    padding: 9px 14px;
+    font-size: 12.5px;
+  }
+  .ap-pageheader-right .ap-cta svg {
+    display: none;
+  }
+}
+
+/* Zona intermedia (1100–1439): el día un poco más achicado para que entre
+   todo sin solaparse. La pastilla "Hoy" sobra acá: con el día actual a la
+   vista es redundante y le quita ancho al label del día. */
+@media (min-width: 1100px) and (max-width: 1439.98px) {
+  .ap-pageheader-left .ap-daynav {
+    max-width: 340px;
+  }
+  .ap-pageheader-left .ap-daynav-collapsed .ap-today-btn {
+    display: none;
+  }
+}
+
+/* Contenedor del header = el área de contenido real: así una sola línea o
+   dos filas depende del ANCHO ÚTIL (menú lateral desplegado lo achica),
+   no del viewport. Umbral 920px: es lo que hace falta para la línea
+   completa (día + vistas + sub-toggle + CTA). */
+.ap-shell {
+  container-type: inline-size;
+}
+
+/* Por defecto (contenedor angosto): fila 1 = vistas/CTA, fila 2 = día. */
+.ap-pageheader-controls {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+/* Fila 1: selector de vistas (+ switch mobile) a la izq, CTA a la der.
+   Fila 2: selector de día centrado. */
+.ap-pageheader-center {
+  order: -2;
+  flex: 0 0 auto;
+}
+.ap-pageheader-right {
+  order: -1;
+  margin-left: auto;
+}
+.ap-pageheader-left {
+  order: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.ap-pageheader-left .ap-daynav {
+  width: 100%;
+  max-width: 460px;
+}
+
+/* Contenedor con aire: todo en UNA sola línea, como el layout clásico. */
+@container (min-width: 920px) {
   .ap-pageheader-controls {
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
+    flex-wrap: nowrap;
+  }
+  .ap-pageheader-center {
+    order: 0;
+    flex: 1 1 auto;
   }
   .ap-pageheader-right {
-    order: -1;
-    margin-left: 0;
-    /* Spread the row: view-mode selector to the left, CTA to the right */
-    width: 100%;
-    justify-content: space-between;
+    order: 0;
+    margin-left: auto;
   }
   .ap-pageheader-left {
-    width: 100%;
-    display: flex;
-    justify-content: center;
+    order: 0;
+    width: auto;
+    display: block;
+    flex: 0 0 auto;
   }
   .ap-pageheader-left .ap-daynav {
-    width: 100%;
-    max-width: 460px;
+    width: auto;
   }
 }
 

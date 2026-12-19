@@ -25,10 +25,13 @@ import { AppointmentModal } from './AppointmentModal';
 import { FloatingActionBar } from './FloatingActionBar';
 import { RescheduleModal } from '@/components/dashboard/RescheduleModal';
 import { AddAppointmentModal, type AppointmentPrefill } from '@/components/dashboard/AddAppointmentModal';
-import { HelpButton, HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
+import { HelpModal, HelpItem, HelpShot } from '@/components/common/HelpHint';
 import {
   VariantToggle,
+  SubViewToggle,
   DayWeekSelector,
+  PastToggle,
+  HeroDay,
   getWeekDays,
   type Variant,
   type PageCtx,
@@ -85,6 +88,8 @@ export function AgendaPage() {
     getTodayInTimezone(BUSINESS_TIMEZONE)
   );
   const [filterStatus, setFilterStatus] = React.useState('all');
+  // Sub-vista de Semanal (Vertical/Horizontal): vive en el header.
+  const [weekSubView, setWeekSubView] = React.useState<'vertical' | 'horizontal'>('vertical');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedAppointment, setSelectedAppointment] = React.useState<SelectedAppointment | null>(null);
   const [showAddModal, setShowAddModal] = React.useState(false);
@@ -473,14 +478,20 @@ export function AgendaPage() {
           {/* Page header: Agenda left, holidays right, controls right */}
           <div className="ap-pageheader">
             <div className="ap-pageheader-top">
-              <div className="flex items-center gap-2">
-                <h1
-                  className="ap-display"
-                  style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', color: 'var(--ap-ink)' }}
-                >
-                  Agenda
-                </h1>
-                <HelpButton label="Cómo usar la agenda" onClick={() => setHelpOpen(true)} />
+              <div className="min-w-0 flex-1">
+                {/* El título de la página ES el día seleccionado (mismo bloque
+                    en todas las vistas): kicker + día + fecha · turnos. */}
+                <HeroDay
+                  selectedDate={selectedDate}
+                  count={dayAppointments.length}
+                  todayStr={todayStr}
+                  tomorrowStr={tomorrowStr}
+                />
+              </div>
+              {/* Agrupación derecha: feriados + ayuda + campanita, en una
+                  misma línea alineada a la derecha. */}
+              <div className="ap-header-side">
+                <HolidaysStrip />
 
                 {/* Campanita de cumpleaños: panel con los que cumplen hoy /
                     esta semana / este mes + saludo por WhatsApp. */}
@@ -517,27 +528,44 @@ export function AgendaPage() {
                   </button>
                 </div>
               </div>
-              <HolidaysStrip />
             </div>
 
             <div className="ap-pageheader-controls">
-              {/* Day / week selector (hidden in variantD / HOY: they keep their own internal nav) */}
-              {variant !== 'd' && variant !== 'hoy' && (
-                <div className="ap-pageheader-left">
-                  <DayWeekSelector
-                    selectedDate={selectedDate}
-                    setSelectedDate={setSelectedDate}
-                    todayStr={todayStr}
-                    weekDays={weekDays}
-                    countsByDate={calendarCountByDate}
-                    pendingByDate={calendarPendingCountByDate}
-                    bizTimezone={bizTimezone}
-                  />
+              {/* Una sola línea en desktop: selector de día a la izquierda,
+                  selector de vistas en el medio, y a la derecha el toggle
+                  Vertical/Horizontal (solo Semanal) + el CTA. */}
+              <div className="ap-pageheader-left">
+                <DayWeekSelector
+                  selectedDate={selectedDate}
+                  setSelectedDate={setSelectedDate}
+                  todayStr={todayStr}
+                  weekDays={weekDays}
+                  countsByDate={calendarCountByDate}
+                  pendingByDate={calendarPendingCountByDate}
+                  bizTimezone={bizTimezone}
+                />
+              </div>
+
+              <div className="ap-pageheader-center">
+                <VariantToggle variant={variant} onChange={setVariant} />
+                {/* Mobile: el switch "Mostrar todos" vive acá (entre el
+                    selector de vistas y el CTA). En desktop no: está en el
+                    FilterBar de cada vista. */}
+                <div className="sm:hidden flex">
+                  <PastToggle showPast={showPast} onToggle={() => setShowPast((v) => !v)} />
                 </div>
-              )}
+              </div>
 
               <div className="ap-pageheader-right">
-                <VariantToggle variant={variant} onChange={setVariant} />
+                {/* Espacio FIJO reservado para el toggle Vertical/Horizontal:
+                    solo se ve en Semanal, pero el hueco existe siempre, así
+                    el selector de vistas no se corre al entrar/salir. En
+                    desktop angosto pasa a modo icono (CSS .ap-subview-slot). */}
+                <div className="ap-subview-slot">
+                  {variant === 'd' && (
+                    <SubViewToggle mode={weekSubView} onChange={setWeekSubView} />
+                  )}
+                </div>
                 {canManage && (
                   <button
                     onClick={openAddModal}
@@ -586,7 +614,7 @@ export function AgendaPage() {
           <div className="ap-agenda-content" style={{ marginTop: 22 }}>
             {variant === 'b' && <VariantB ctx={ctx} dayAppointments={dayAppointments} />}
             {variant === 'c' && <VariantC ctx={ctx} dayAppointments={dayAppointments} />}
-            {variant === 'd' && <VariantD ctx={ctx} />}
+            {variant === 'd' && <VariantD ctx={ctx} subView={weekSubView} />}
             {variant === 'hoy' && <VariantHoy ctx={ctx} />}
           </div>
         </div>

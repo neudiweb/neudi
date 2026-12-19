@@ -3,7 +3,6 @@ import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import type { AppointmentStatusLower } from '@/types/index';
 import type { PageCtx } from './shared';
 import {
-  HeroDay,
   AppointmentCard,
   FilterBar,
   EmptyAgenda,
@@ -49,7 +48,7 @@ export function VariantC({ ctx, dayAppointments }: VariantCProps) {
   const {
     selectedDate,
     todayStr,
-    tomorrowStr,
+
     appointmentsByDate,
     filterStatus,
     onFilterStatusChange,
@@ -78,12 +77,11 @@ export function VariantC({ ctx, dayAppointments }: VariantCProps) {
     items: dayAppointments.filter((a) => lane.statuses.includes(a.status)),
   }));
 
-  const total = lanes.reduce((sum, l) => sum + l.items.length, 0);
+
 
   if (loading) {
     return (
       <section id="variant-panel-c" role="tabpanel" aria-label="Tablero" className="ap-fade-in flex flex-col gap-5">
-        <HeroDay selectedDate={selectedDate} count={0} todayStr={todayStr} tomorrowStr={tomorrowStr} showPast={showPast} onTogglePast={onTogglePast} />
         <ListSkeleton rows={3} />
       </section>
     );
@@ -91,8 +89,6 @@ export function VariantC({ ctx, dayAppointments }: VariantCProps) {
 
   return (
     <section id="variant-panel-c" role="tabpanel" aria-label="Tablero" className="ap-fade-in flex flex-col gap-5">
-      <HeroDay selectedDate={selectedDate} count={total} todayStr={todayStr} tomorrowStr={tomorrowStr} showPast={showPast} onTogglePast={onTogglePast} />
-
       {/* KPI row */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <Kpi label="Hoy" value={todayCount} />

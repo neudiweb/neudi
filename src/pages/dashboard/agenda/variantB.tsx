@@ -2,7 +2,6 @@ import * as React from 'react';
 import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import type { PageCtx } from './shared';
 import {
-  HeroDay,
   AppointmentCard,
   FilterBar,
   EmptyAgenda,
@@ -25,7 +24,7 @@ export function VariantB({ ctx, dayAppointments }: VariantBProps) {
   const {
     selectedDate,
     todayStr,
-    tomorrowStr,
+
     appointmentsByDate,
     calendarCountByDate,
     calendarPendingCountByDate,
@@ -115,15 +114,6 @@ export function VariantB({ ctx, dayAppointments }: VariantBProps) {
 
   return (
     <section id="variant-panel-b" role="tabpanel" aria-label="Calendario" className="ap-fade-in flex flex-col gap-5">
-      <HeroDay
-        selectedDate={selectedDate}
-        count={dayAppointments.length}
-        todayStr={todayStr}
-        tomorrowStr={tomorrowStr}
-        showPast={showPast}
-        onTogglePast={onTogglePast}
-      />
-
       {/* Compact KPI strip */}
       <div className="grid grid-cols-3 gap-2.5">
         <KpiMini label="Hoy" value={todayCount} />

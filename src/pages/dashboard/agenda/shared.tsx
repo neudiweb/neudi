@@ -269,13 +269,11 @@ export function KpiTile({ label, value, hint, accent, index }: {
 /* ----------------------------------------------------------------
    Hero day display
 ---------------------------------------------------------------- */
-export function HeroDay({ selectedDate, count, todayStr, tomorrowStr, showPast, onTogglePast }: {
+export function HeroDay({ selectedDate, count, todayStr, tomorrowStr }: {
   selectedDate: string;
   count: number;
   todayStr: string;
   tomorrowStr: string;
-  showPast: boolean;
-  onTogglePast: () => void;
 }) {
   const isToday = selectedDate === todayStr;
   const isTomorrow = selectedDate === tomorrowStr;
@@ -298,11 +296,47 @@ export function HeroDay({ selectedDate, count, todayStr, tomorrowStr, showPast, 
           </span>
         </p>
       </div>
-      {/* Mobile only: the "Solo futuros" switch sits beside the day header
-          to save a whole vertical row (desktop keeps it in the FilterBar). */}
-      <div className="sm:hidden" style={{ paddingBottom: 3 }}>
-        <PastToggle showPast={showPast} onToggle={onTogglePast} />
-      </div>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------
+   Sub-grid toggle (Semanal: Vertical / Horizontal) — vive en el
+   header de la página, entre el selector de vistas y el CTA.
+---------------------------------------------------------------- */
+export function SubViewToggle({ mode, onChange }: { mode: 'vertical' | 'horizontal'; onChange: (m: 'vertical' | 'horizontal') => void }) {
+  return (
+    <div className="ap-d-toggle" role="tablist" aria-label="Vista sub-grid">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'vertical'}
+        data-active={mode === 'vertical'}
+        onClick={() => onChange('vertical')}
+        className="ap-d-toggle-btn"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+          <path d="M3 6h18M3 12h18M3 18h18" />
+        </svg>
+        <span>Vertical</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'horizontal'}
+        data-active={mode === 'horizontal'}
+        onClick={() => onChange('horizontal')}
+        className="ap-d-toggle-btn"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+          <path d="M9 4v18M15 4v18" />
+        </svg>
+        <span>Horizontal</span>
+      </button>
     </div>
   );
 }

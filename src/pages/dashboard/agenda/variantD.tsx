@@ -2,9 +2,7 @@ import * as React from 'react';
 import type { AgendaAppointment } from '@/hooks/useAgendaData';
 import { getTodayInTimezone } from '@/utils/dateTime';
 import {
-  DayWeekSelector,
   FilterBar,
-  PastToggle,
   type PageCtx,
 } from './shared';
 import {
@@ -15,9 +13,11 @@ import {
 
 interface VariantDProps {
   ctx: PageCtx;
+  /** Sub-vista elegida en el header (el toggle Vertical/Horizontal vive ahí). */
+  subView: 'vertical' | 'horizontal';
 }
 
-export function VariantD({ ctx }: VariantDProps) {
+export function VariantD({ ctx, subView }: VariantDProps) {
   const {
     selectedDate,
     setSelectedDate,
@@ -25,7 +25,6 @@ export function VariantD({ ctx }: VariantDProps) {
     loading,
     appointmentsByDate,
     calendarCountByDate,
-    calendarPendingCountByDate,
     filterStatus,
     onFilterStatusChange,
     searchQuery,
@@ -38,7 +37,6 @@ export function VariantD({ ctx }: VariantDProps) {
     bizTimezone,
   } = ctx;
 
-  const [subViewMode, setSubViewMode] = React.useState<'vertical' | 'horizontal'>('vertical');
   const isMobile = useIsMobile(768);
 
   const localToday = React.useMemo(() => getTodayInTimezone(bizTimezone), [bizTimezone]);
@@ -72,43 +70,9 @@ export function VariantD({ ctx }: VariantDProps) {
   }, [weekDays, appointmentsByDate, filterStatus, searchQuery, showPast, localToday]);
 
   // En mobile la Semanal es SIEMPRE horizontal (la vertical de un día vive
-  // en la vista HOY). Desktop conserva el switch vertical/horizontal.
+  // en la vista HOY). Desktop conserva el switch vertical/horizontal, que
+  // vive en el header de la página (prop `subView`).
   const gridDates = weekDays;
-
-  const subViewToggle = (
-    <div className="ap-d-toggle" role="tablist" aria-label="Vista sub-grid">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={subViewMode === 'vertical'}
-        data-active={subViewMode === 'vertical'}
-        onClick={() => setSubViewMode('vertical')}
-        className="ap-d-toggle-btn"
-      >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="18" rx="2" />
-          <path d="M16 2v4M8 2v4M3 10h18" />
-          <path d="M3 6h18M3 12h18M3 18h18" />
-        </svg>
-        <span>Vertical</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={subViewMode === 'horizontal'}
-        data-active={subViewMode === 'horizontal'}
-        onClick={() => setSubViewMode('horizontal')}
-        className="ap-d-toggle-btn"
-      >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="18" rx="2" />
-          <path d="M16 2v4M8 2v4M3 10h18" />
-          <path d="M9 4v18M15 4v18" />
-        </svg>
-        <span>Horizontal</span>
-      </button>
-    </div>
-  );
 
   const gridProps = {
     dates: gridDates,
@@ -126,27 +90,11 @@ export function VariantD({ ctx }: VariantDProps) {
 
   return (
     <section id="variant-panel-d" role="tabpanel" aria-label="Semanal" className="ap-fade-in flex flex-col gap-4">
-      {/* Date / week selector — the exact same component used by
-          Timeline / Calendario / Tablero, so the nav looks identical
-          in every view (desktop and mobile, vertical and horizontal). */}
-      <div className="ap-d-nav">
-        <DayWeekSelector
-          selectedDate={selectedDate}
-          setSelectedDate={setSelectedDate}
-          todayStr={todayStr}
-          weekDays={weekDays}
-          countsByDate={calendarCountByDate}
-          pendingByDate={calendarPendingCountByDate}
-          bizTimezone={bizTimezone}
-        />
-        <div className="ap-d-nav-toggle hidden sm:flex">{subViewToggle}</div>
-      </div>
+      {/* El selector de día/semana y el toggle Vertical/Horizontal viven en
+          el header de la página (una sola línea en todas las vistas). */}
 
-      {/* Mobile: past toggle only (el switch vertical/horizontal se fue —
-          en mobile la Semanal es siempre horizontal) */}
-      <div className="sm:hidden flex items-center justify-center gap-2 flex-wrap">
-        <PastToggle showPast={showPast} onToggle={onTogglePast} />
-      </div>
+      {/* El switch "Mostrar todos" de mobile vive en el header de la página
+          (una sola vez en toda la vista). */}
 
       {/* Filters */}
       <FilterBar
@@ -192,7 +140,7 @@ export function VariantD({ ctx }: VariantDProps) {
             ))}
           </div>
         </div>
-      ) : isMobile || subViewMode === 'horizontal' ? (
+      ) : isMobile || subView === 'horizontal' ? (
         <HorizontalWeekGrid {...gridProps} />
       ) : (
         <VerticalWeekGrid {...gridProps} />
