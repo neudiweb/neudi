@@ -571,11 +571,12 @@ export function AgendaPage() {
                     onClick={openAddModal}
                     className="ap-cta"
                     style={{ justifyContent: 'center' }}
+                    aria-label="Agregar turno"
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                       <path d="M12 5v14M5 12h14" strokeLinecap="round" />
                     </svg>
-                    Agregar turno
+                    <span className="ap-cta-label">Agregar turno</span>
                   </button>
                 )}
               </div>
