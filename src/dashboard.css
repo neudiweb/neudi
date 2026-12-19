@@ -709,6 +709,21 @@ button.ed-card { cursor: pointer; }
   border: 1px solid var(--ed-hairline);
   box-shadow: var(--ed-shadow-lg);
 }
+/* Scroll de modals con contenido largo: barra fina y discreta en lugar de
+   la barra nativa gruesa. El scroll con rueda/touch sigue funcionando. */
+.ed-scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ed-muted) 35%, transparent) transparent;
+}
+.ed-scroll-slim::-webkit-scrollbar { width: 6px; }
+.ed-scroll-slim::-webkit-scrollbar-track { background: transparent; }
+.ed-scroll-slim::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ed-muted) 30%, transparent);
+  border-radius: 999px;
+}
+.ed-scroll-slim:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ed-muted) 50%, transparent);
+}
 .ed-modal-header {
   border-bottom: 1px solid var(--ed-hairline);
   background: var(--ed-paper-deep);

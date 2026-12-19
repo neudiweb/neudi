@@ -924,7 +924,7 @@ export function DashboardServices() {
             onBackdropClick={() => { setShowForm(false); resetForm(); }}
             panelClassName="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[60] sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg"
           >
-            <div className="ed-modal-panel rounded-3xl overflow-hidden max-h-[85vh] sm:max-h-none overflow-y-auto">
+            <div className="ed-modal-panel ed-scroll-slim rounded-3xl overflow-hidden max-h-[85vh] sm:max-h-none overflow-y-auto">
               {/* Form header */}
               <div
                 className="sticky top-0 px-6 py-4 flex items-center justify-between"
@@ -1019,31 +1019,16 @@ export function DashboardServices() {
                   </div>
                 </div>
 
-                {/* Recordatorio de comisión (modelo v6 "precio real"): la única
-                    comisión que existe es la de MP y la descuenta MP sola; el
-                    resto de la calculadora es para llevar las cuentas al día. */}
-                <div
-                  className="rounded-xl px-3 py-2.5 text-[11px] leading-relaxed"
-                  style={{
-                    background: 'color-mix(in srgb, var(--ed-danger, #e11d48) 8%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--ed-danger, #e11d48) 28%, transparent)',
-                    color: 'var(--ed-ink-soft)',
-                  }}
-                  role="note"
+                {/* Acceso directo a la calculadora (el texto explicativo vive
+                    dentro de la propia calculadora, arriba de todo). */}
+                <button
+                  type="button"
+                  onClick={() => { setPriceCalcFromForm(true); setShowPriceCalc(true); }}
+                  className="font-semibold underline"
+                  style={{ color: 'var(--ed-danger, #e11d48)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 12 }}
                 >
-                  La única comisión que se cobra es la de <strong>Mercado Pago</strong> cuando el
-                  cliente paga a través de Mercado Pago. El resto de la calculadora es para que
-                  proyectes impuestos y comisiones dentro del precio del servicio y lleves tus
-                  cuentas al día si estás tributando.
-                  <button
-                    type="button"
-                    onClick={() => { setPriceCalcFromForm(true); setShowPriceCalc(true); }}
-                    className="ml-1 font-semibold underline"
-                    style={{ color: 'var(--ed-danger, #e11d48)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 'inherit' }}
-                  >
-                    Abrir calculadora de impuestos
-                  </button>
-                </div>
+                  Abrir calculadora de impuestos
+                </button>
 
                 {/* Seña (depósito) por servicio — plan-pagos.md §4.1 */}
                 <div>

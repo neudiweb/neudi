@@ -221,7 +221,7 @@ export function PriceCalculator({ open, onClose, onUsePrice, initialPrice, busin
       panelClassName="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[80] sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg"
       testId="price-calculator"
     >
-      <div className="ed-modal-panel rounded-3xl overflow-hidden max-h-[85vh] overflow-y-auto">
+      <div className="ed-modal-panel ed-scroll-slim rounded-3xl overflow-hidden max-h-[85vh] overflow-y-auto">
         {/* Header */}
         <div
           className="sticky top-0 px-6 py-4 flex items-center justify-between"
@@ -260,6 +260,22 @@ export function PriceCalculator({ open, onClose, onUsePrice, initialPrice, busin
         </div>
 
         <div className="p-6 space-y-5">
+          {/* Explicación (venía del formulario de servicio): la única comisión
+              real es la de MP; el resto proyecta impuestos dentro del precio. */}
+          <div
+            className="rounded-xl px-3 py-2.5 text-[11px] leading-relaxed"
+            style={{
+              background: 'color-mix(in srgb, var(--ed-danger, #e11d48) 8%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--ed-danger, #e11d48) 28%, transparent)',
+              color: 'var(--ed-ink-soft)',
+            }}
+            role="note"
+          >
+            La única comisión que se cobra es la de <strong>Mercado Pago</strong> cuando el
+            cliente paga con MP. El resto es para proyectar impuestos dentro del precio del
+            servicio y llevar tus cuentas al día si estás tributando.
+          </div>
+
           {/* Toggle segmentado */}
           <div
             className="flex items-center gap-1 rounded-xl p-1"
