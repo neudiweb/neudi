@@ -138,7 +138,20 @@ export function PosPage() {
   const [shift, setShift] = React.useState<ShiftRow | null>(null);
   const [openShifts, setOpenShifts] = React.useState<Record<number, ShiftRow>>({});
   const [till, setTill] = React.useState(1);
-  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [sidebarOpen, setSidebarOpen] = React.useState<boolean>(() => {
+    try {
+      const v = window.localStorage.getItem('al-sidebar');
+      if (v !== null) return v === '1';
+    } catch { /* storage no disponible */ }
+    return typeof window !== 'undefined' ? window.innerWidth >= 900 : true;
+  });
+  const toggleSidebar = React.useCallback(() => {
+    setSidebarOpen((v) => {
+      const n = !v;
+      try { window.localStorage.setItem('al-sidebar', n ? '1' : '0'); } catch { /* ignore */ }
+      return n;
+    });
+  }, []);
   const [members, setMembers] = React.useState<MemberRow[]>([]);
   const [memberForm, setMemberForm] = React.useState<{ email: string; role: 'STAFF' | 'ADMIN' } | null>(null);
   const [reportDay, setReportDay] = React.useState(() => new Date().toISOString().slice(0, 10));
@@ -581,7 +594,7 @@ export function PosPage() {
   return (
     <div className="al-root">
       <header className="al-head al-no-print">
-        <button type="button" className="al-btn al-btn-ghost al-hamb" onClick={() => setDrawerOpen(true)} aria-label="Abrir menú">☰</button>
+        <button type="button" className="al-btn al-btn-ghost al-hamb" onClick={toggleSidebar} aria-label="Alternar menú">☰</button>
         <div className="al-brand">
           <span className="al-brand-dot" />
           Neudi Almacenes
@@ -613,7 +626,62 @@ export function PosPage() {
         <button type="button" className="al-btn al-btn-ghost" onClick={() => void pos.refresh()}>↻ Stock</button>
       </header>
 
-      <main className="al-main">
+      <div className="al-body">
+        {sidebarOpen && (
+          <>
+            <div className="al-drawer-backdrop al-sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
+            <aside className="al-sidebar" aria-label="Menú principal">
+              <div className="al-drawer-head">
+                <strong>Neudi Almacenes</strong>
+                <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú">✕</button>
+              </div>
+              <nav className="al-drawer-nav">
+                {([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes'], ['reportes', 'Reportes'], ['equipo', 'Equipo']] as [Tab, string][]).map(([t, label]) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className={`al-drawer-item ${tab === t ? 'al-drawer-active' : ''}`}
+                    onClick={() => { setTab(t); if (window.innerWidth < 900) setSidebarOpen(false); }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+              <div className="al-drawer-sep" />
+              <div className="al-drawer-title">Mis negocios</div>
+              {businesses.map((b) => (
+                <button
+                  key={b.businessId}
+                  type="button"
+                  className={`al-drawer-item ${b.businessId === businessId ? 'al-drawer-active' : ''}`}
+                  onClick={() => {
+                    // preferencia + navegacion sincronicas (evita rebote de TypeHostRedirect)
+                    try {
+                      if (user?.id) window.localStorage.setItem(`selectedBusinessId:${user.id}`, b.businessId);
+                      window.sessionStorage.setItem('selectedBusinessId', b.businessId);
+                    } catch { /* storage no disponible */ }
+                    window.location.href = b.productCode === 'almacenes' ? '/almacenes' : '/agenda';
+                  }}
+                >
+                  <span>{b.name}</span>
+                  <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
+                </button>
+              ))}
+              <a className="al-drawer-item" href="/onboarding">+ Crear negocio</a>
+              <div className="al-drawer-sep" />
+              <button type="button" className="al-drawer-item" onClick={() => void logout()}>Salir</button>
+            </aside>
+          </>
+        )}
+        <div className="al-content">
+          <nav className="al-tabs al-no-print">
+            {(['caja', 'stock', 'ventas'] as const).map((t) => (
+              <button key={t} type="button" className={`al-tab ${tab === t ? 'al-tab-active' : ''}`} onClick={() => setTab(t)}>
+                {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas' }[t]}
+              </button>
+            ))}
+          </nav>
+          <main className="al-main">
         {tab === 'caja' && (
           <div className="al-pos-grid">
             <section className="al-panel">
@@ -977,7 +1045,9 @@ export function PosPage() {
             </p>
           </section>
         )}
-      </main>
+          </main>
+        </div>
+      </div>
 
       {pos.notice && (
         <div className={`al-notice ${pos.notice.kind === 'err' ? 'al-notice-err' : pos.notice.kind === 'ok' ? 'al-notice-ok' : ''} al-no-print`} role="status">
@@ -1246,52 +1316,6 @@ export function PosPage() {
         </div>
       )}
 
-      {drawerOpen && (
-        <div className="al-no-print">
-          <div className="al-drawer-backdrop" onClick={() => setDrawerOpen(false)} />
-          <aside className="al-drawer" role="dialog" aria-label="Menú principal">
-            <div className="al-drawer-head">
-              <strong>Neudi Almacenes</strong>
-              <button type="button" onClick={() => setDrawerOpen(false)} aria-label="Cerrar menú">✕</button>
-            </div>
-            <nav className="al-drawer-nav">
-              {([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes'], ['reportes', 'Reportes'], ['equipo', 'Equipo']] as [Tab, string][]).map(([t, label]) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`al-drawer-item ${tab === t ? 'al-drawer-active' : ''}`}
-                  onClick={() => { setTab(t); setDrawerOpen(false); }}
-                >
-                  {label}
-                </button>
-              ))}
-            </nav>
-            <div className="al-drawer-sep" />
-            <div className="al-drawer-title">Mis negocios</div>
-            {businesses.map((b) => (
-              <button
-                key={b.businessId}
-                type="button"
-                className={`al-drawer-item ${b.businessId === businessId ? 'al-drawer-active' : ''}`}
-                onClick={() => {
-                  // preferencia + navegacion sincronicas (evita rebote de TypeHostRedirect)
-                  try {
-                    if (user?.id) window.localStorage.setItem(`selectedBusinessId:${user.id}`, b.businessId);
-                    window.sessionStorage.setItem('selectedBusinessId', b.businessId);
-                  } catch { /* storage no disponible */ }
-                  window.location.href = b.productCode === 'almacenes' ? '/almacenes' : '/agenda';
-                }}
-              >
-                <span>{b.name}</span>
-                <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
-              </button>
-            ))}
-            <a className="al-drawer-item" href="/onboarding">+ Crear negocio</a>
-            <div className="al-drawer-sep" />
-            <button type="button" className="al-drawer-item" onClick={() => void logout()}>Salir</button>
-          </aside>
-        </div>
-      )}
     </div>
   );
 }

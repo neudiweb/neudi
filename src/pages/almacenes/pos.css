@@ -173,6 +173,23 @@
 
 /* ---- Menú hamburguesa (drawer) ---- */
 .al-hamb { font-size: 16px; padding: 6px 10px; }
+.al-body { display: flex; align-items: stretch; flex: 1; min-height: 0; }
+.al-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.al-sidebar {
+  width: 230px; flex: 0 0 230px;
+  background: var(--al-surface); border-right: 1px solid var(--al-hairline);
+  padding: 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
+}
+@media (max-width: 899px) {
+  .al-sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 61;
+    box-shadow: 8px 0 24px rgba(15, 25, 32, 0.18);
+  }
+  .al-sidebar-backdrop { z-index: 60; }
+}
+@media (min-width: 900px) {
+  .al-sidebar-backdrop { display: none; }
+}
 .al-shift-till { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--al-ink-soft); }
 .al-drawer-backdrop { position: fixed; inset: 0; background: rgba(15, 25, 32, 0.45); z-index: 60; }
 .al-drawer {
