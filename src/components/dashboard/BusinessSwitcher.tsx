@@ -6,15 +6,13 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
   const [isOpen, setIsOpen] = React.useState(false);
   const [isSwitching, setIsSwitching] = React.useState<string | null>(null);
 
-  // En la interfaz de agenda nunca se listan negocios de almacenes como negocios
-  // de agenda; queda una salida explícita ("Ir a Neudi Almacén") en el dropdown.
+  // Se listan todos los negocios con su tipo: al elegir uno, switchBusiness
+  // navega a la interfaz correspondiente (almacenes → /almacenes, resto → /agenda)
+  // y el redirect por tipo evita que un negocio se quede en la otra interfaz.
   const all = user?.businesses ?? [];
-  const businesses = all.filter((b) => b.productCode !== 'almacenes');
-  const almBiz = all.find((b) => b.productCode === 'almacenes');
+  const businesses = all;
 
-  // Se muestra con 1 o más negocios: aunque el único sea el de otro (empleado),
-  // desde acá se puede entrar a "Crear nuevo negocio" (link del footer).
-  if (!user || all.length === 0 || (businesses.length === 0 && !almBiz)) return null;
+  if (!user || businesses.length === 0) return null;
 
   const current = user.businesses.find(
     (b) => b.businessId === user.businessId
@@ -108,7 +106,9 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
                       />
                       <div className="min-w-0">
                         <p className="font-medium truncate">{biz.name}</p>
-                        <p className="text-[11px] capitalize" style={{ color: 'var(--ed-muted)' }}>{biz.role.toLowerCase()}</p>
+                        <p className="text-[11px] capitalize" style={{ color: 'var(--ed-muted)' }}>
+                          {biz.role.toLowerCase()}{biz.productCode === 'almacenes' ? ' · neudi almacén' : ''}
+                        </p>
                       </div>
                     </div>
                     {isActive ? (
@@ -124,20 +124,6 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
                 );
               })}
             </div>
-
-            {almBiz && (
-              <div className="py-1.5" style={{ borderTop: '1px solid var(--ed-hairline)' }}>
-                <button
-                  type="button"
-                  onClick={() => { setIsOpen(false); void switchBusiness(almBiz.businessId); }}
-                  disabled={isSwitching === almBiz.businessId || isLoading}
-                  className="w-full text-left px-4 py-2.5 text-sm font-medium"
-                  style={{ color: 'var(--color-accent-600)', background: 'transparent', border: 'none', cursor: 'pointer' }}
-                >
-                  Ir a Neudi Almacén ({almBiz.name})
-                </button>
-              </div>
-            )}
 
             <div
               className="px-4 py-3"
