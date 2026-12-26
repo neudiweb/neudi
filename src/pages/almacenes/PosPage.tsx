@@ -560,6 +560,11 @@ export function PosPage() {
     focusScan();
   }, [addForm, businessId, pos, focusScan]);
 
+  // ±1/±5 sin teclado sobre el valor absoluto de "Nuevo stock" (nunca baja de 0)
+  const bumpStock = React.useCallback((d: number) => {
+    setAdjustForm((f) => (f ? { ...f, cantidad: String(Math.max(0, (parseInt(f.cantidad, 10) || 0) + d)) } : f));
+  }, []);
+
   const submitAdjust = React.useCallback(async () => {
     if (!adjustForm || !businessId) return;
     const motivo = adjustForm.motivo.trim();
@@ -1316,11 +1321,33 @@ export function PosPage() {
             </div>
             <div className="al-field">
               <label>Nuevo stock</label>
-              <input className="al-input" value={adjustForm.cantidad} onChange={(e) => setAdjustForm({ ...adjustForm, cantidad: e.target.value })} inputMode="numeric" autoFocus />
+              <div className="al-adjust-row">
+                <span className="al-adjust-group">
+                  <button type="button" className="al-btn al-btn-ico" onClick={() => bumpStock(-5)} aria-label="Restar 5">−5</button>
+                  <button type="button" className="al-btn al-btn-ico" onClick={() => bumpStock(-1)} aria-label="Restar 1">−1</button>
+                </span>
+                <input className="al-input" value={adjustForm.cantidad} onChange={(e) => setAdjustForm({ ...adjustForm, cantidad: e.target.value })} inputMode="numeric" autoFocus />
+                <span className="al-adjust-group">
+                  <button type="button" className="al-btn al-btn-ico" onClick={() => bumpStock(1)} aria-label="Sumar 1">+1</button>
+                  <button type="button" className="al-btn al-btn-ico" onClick={() => bumpStock(5)} aria-label="Sumar 5">+5</button>
+                </span>
+              </div>
             </div>
             <div className="al-field">
               <label>Motivo</label>
               <input className="al-input" value={adjustForm.motivo} onChange={(e) => setAdjustForm({ ...adjustForm, motivo: e.target.value })} placeholder="Corrección, merma, inventario…" />
+              <div className="al-chips">
+                {['Reposición', 'Caducado', 'Merma', 'Corrección', 'Devolución'].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`al-chip al-chip-sm ${adjustForm.motivo.toLowerCase() === m.toLowerCase() ? 'al-chip-active' : ''}`}
+                    onClick={() => setAdjustForm({ ...adjustForm, motivo: m })}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void submitAdjust()}>Guardar</button>

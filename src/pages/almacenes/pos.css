@@ -212,6 +212,12 @@
 /* ---- Chips de acceso (equipo) ---- */
 .al-perms { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .al-chip-sm { padding: 4px 9px; font-size: 11px; text-transform: capitalize; }
+.al-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* ---- Fila ± en "Nuevo stock" (ajuste) ---- */
+.al-adjust-row { display: flex; gap: 6px; align-items: center; }
+.al-adjust-row .al-input { flex: 1; min-width: 0; text-align: center; }
+.al-adjust-group { display: inline-flex; gap: 4px; }
 
 /* ---- Selector de día (reportes) ---- */
 .al-dp { position: relative; display: inline-block; }
