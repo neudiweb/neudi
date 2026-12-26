@@ -152,9 +152,9 @@ function App() {
           } />
           {/* Neudi Almacenes (subdominio almacen.neudiweb.com y ruta /almacenes) */}
           <Route path="/almacenes" element={
-            <AuthGuard>
+            <ProtectedDashboard>
               <PosPage />
-            </AuthGuard>
+            </ProtectedDashboard>
           } />
           {/* Legacy: bookmarks y links viejos /dashboard/* → ruta nueva */}
           <Route path="/dashboard/*" element={<LegacyDashboardRedirect />} />

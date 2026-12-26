@@ -1397,6 +1397,26 @@ export function PosPage() {
               Columnas reconocidas: código, nombre, marca, presentación, precio, costo, stock, stock mínimo (también en inglés).
               El stock se fija al alta; al re-importar no se pisa el stock existente.
             </p>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+              <button
+                type="button"
+                className="al-btn"
+                onClick={() => {
+                  const wb = XLSX.utils.book_new();
+                  XLSX.utils.book_append_sheet(
+                    wb,
+                    XLSX.utils.aoa_to_sheet([
+                      ['codigo', 'nombre', 'marca', 'presentacion', 'precio', 'costo', 'stock', 'stock_minimo'],
+                      ['7791234567890', 'Ejemplo producto', 'Marca', '1L', 1000, 700, 10, 3],
+                    ]),
+                    'productos'
+                  );
+                  XLSX.writeFile(wb, 'plantilla-productos.xlsx');
+                }}
+              >
+                Descargar plantilla
+              </button>
+            </div>
             <input
               type="file"
               accept=".xlsx,.xls,.csv"
