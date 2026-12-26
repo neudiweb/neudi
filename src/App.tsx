@@ -19,6 +19,7 @@ import { DashboardTeam } from '@/pages/dashboard/DashboardTeam';
 import { DashboardEconomy } from '@/pages/dashboard/DashboardEconomy';
 import { SubscriptionsPage } from '@/pages/dashboard/SubscriptionsPage';
 import { DashboardSettings } from '@/pages/dashboard/DashboardSettings';
+import { AlmacenesPage } from '@/pages/almacenes/AlmacenesPage';
 
 // Wrapper: every dashboard page sits behind AuthGuard + PlanGuard
 function ProtectedDashboard({ children }: { children: React.ReactNode }) {
@@ -57,12 +58,26 @@ function LegacyDashboardRedirect() {
   return <Navigate to={`${rest ? `/${rest}` : '/agenda'}${location.search}`} replace />;
 }
 
+// En el subdominio almacenes.neudiweb.com, la entrada es el módulo
+// Almacenes (mismo build que agenda; agenda.neudiweb.com no se ve afectado).
+function AlmacenesHostRedirect() {
+  const location = useLocation();
+  if (
+    window.location.hostname === 'almacenes.neudiweb.com' &&
+    !location.pathname.startsWith('/almacenes')
+  ) {
+    return <Navigate to="/almacenes" replace />;
+  }
+  return null;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
           <RouteRedirector />
+          <AlmacenesHostRedirect />
           <Routes>
           {/* Public routes */}
           <Route path="/" element={<HomePage />} />
@@ -126,6 +141,12 @@ function App() {
             <ProtectedDashboard>
               <DashboardSettings />
             </ProtectedDashboard>
+          } />
+          {/* Neudi Almacenes (entrada del subdominio almacenes.neudiweb.com) */}
+          <Route path="/almacenes" element={
+            <AuthGuard>
+              <AlmacenesPage />
+            </AuthGuard>
           } />
           {/* Legacy: bookmarks y links viejos /dashboard/* → ruta nueva */}
           <Route path="/dashboard/*" element={<LegacyDashboardRedirect />} />

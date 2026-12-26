@@ -24,6 +24,14 @@ export const PRODUCTS: ProductInfo[] = [
     isAvailable: true,
   },
   {
+    code: 'almacenes',
+    name: 'Neudi Almacenes',
+    shortName: 'Almacenes',
+    description: 'Punto de venta con escáner de código de barras/QR, stock y caja',
+    priceArs: 49000,
+    isAvailable: true,
+  },
+  {
     code: 'restaurantes',
     name: 'Neudi Restaurantes',
     shortName: 'Restaurantes',
