@@ -9,7 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
  * llegan en las fases F3/F4.
  */
 export function AlmacenesPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, switchBusiness } = useAuth();
 
   const businesses = user?.businesses ?? [];
   const activeBiz = businesses.find((b) => b.businessId === user?.businessId);
@@ -54,13 +54,40 @@ export function AlmacenesPage() {
             </ul>
           </div>
 
-          <div className="flex flex-col gap-2 pt-2">
-            <a
-              href="https://agenda.neudiweb.com/agenda"
-              className="w-full inline-flex items-center justify-center rounded-lg bg-accent-500 hover:bg-accent-600 text-white text-sm font-semibold px-4 py-3 transition-colors"
-            >
-              Ir a mi panel Neudi
-            </a>
+          {businesses.length > 1 && (
+            <div className="space-y-2 border-t border-[var(--color-border-primary)] pt-4">
+              <p className="text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wider">
+                Mis negocios
+              </p>
+              <div className="flex flex-col gap-2">
+                {businesses.map((b) => {
+                  const isCurrent = b.businessId === user?.businessId;
+                  return (
+                    <button
+                      key={b.businessId}
+                      type="button"
+                      disabled={isCurrent}
+                      onClick={() => void switchBusiness(b.businessId)}
+                      className={
+                        'flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ' +
+                        (isCurrent
+                          ? 'border-accent-500 bg-accent-500/10 text-[var(--color-text-primary)] cursor-default'
+                          : 'border-[var(--color-border-primary)] hover:border-accent-500/50 text-[var(--color-text-primary)]')
+                      }
+                    >
+                      <span className="truncate font-medium">{b.name}</span>
+                      <span className="shrink-0 text-xs text-[var(--color-text-secondary)]">
+                        {b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}
+                        {isCurrent ? ' · actual' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="pt-2">
             <button
               type="button"
               onClick={() => logout()}

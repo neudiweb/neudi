@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import * as React from 'react';
-import { AuthProvider } from '@/contexts/AuthContext';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AuthGuard, PublicGuard, OnboardingGuard, PlanGuard } from '@/components/common/AuthGuard';
 import { HomePage } from '@/pages/HomePage';
@@ -58,16 +58,32 @@ function LegacyDashboardRedirect() {
   return <Navigate to={`${rest ? `/${rest}` : '/agenda'}${location.search}`} replace />;
 }
 
-// En el subdominio almacen.neudiweb.com, la entrada es el módulo
-// Almacenes (mismo build que agenda; agenda.neudiweb.com no se ve afectado).
-function AlmacenesHostRedirect() {
+// El tipo del negocio activo elige la interfaz: almacenes → módulo
+// Almacenes (almacen.neudiweb.com); el resto → agenda. Solo en hosts de
+// producción (localhost no se ve afectado). Al cambiar de negocio, el
+// reload de switchBusiness dispara este redirect automáticamente.
+function TypeHostRedirect() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
-  if (
-    window.location.hostname === 'almacen.neudiweb.com' &&
-    !location.pathname.startsWith('/almacenes')
-  ) {
-    return <Navigate to="/almacenes" replace />;
-  }
+  const host = window.location.hostname;
+  const isProdHost = host === 'almacen.neudiweb.com' || host === 'agenda.neudiweb.com';
+
+  React.useEffect(() => {
+    if (!user || !isProdHost) return;
+    const biz = user.businesses?.find((b) => b.businessId === user.businessId);
+    if (!biz) return;
+    const isAlm = biz.productCode === 'almacenes';
+    const onAlmHost = host === 'almacen.neudiweb.com';
+
+    if (onAlmHost && isAlm) {
+      if (location.pathname !== '/almacenes') navigate('/almacenes', { replace: true });
+    } else if (onAlmHost && !isAlm) {
+      window.location.href = 'https://agenda.neudiweb.com/agenda';
+    } else if (!onAlmHost && isAlm) {
+      window.location.href = 'https://almacen.neudiweb.com/almacenes';
+    }
+  }, [user, isProdHost, host, location.pathname, navigate]);
   return null;
 }
 
@@ -77,7 +93,7 @@ function App() {
       <ThemeProvider>
         <AuthProvider>
           <RouteRedirector />
-          <AlmacenesHostRedirect />
+          <TypeHostRedirect />
           <Routes>
           {/* Public routes */}
           <Route path="/" element={<HomePage />} />
