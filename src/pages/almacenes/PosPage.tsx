@@ -1224,7 +1224,7 @@ export function PosPage() {
               <span style={{ display: 'inline-flex', gap: 8 }}>
                 <button type="button" className="al-btn" onClick={() => setAddForm({ codigo: '', nombre: '', marca: '', precio: '', stock: '' })}>+ Producto</button>
                 <button type="button" className="al-btn" onClick={() => setImportOpen(true)}>Importar</button>
-                <button type="button" className="al-btn" onClick={() => setExportOpen(true)}>Exportar</button>
+                <button type="button" className="al-btn" onClick={() => { setExportScope('productos'); setExportOpen(true); }}>Exportar</button>
               </span>
             </div>
             <div className="al-scan-row" style={{ marginTop: 10 }}>
@@ -1363,7 +1363,10 @@ export function PosPage() {
 
         {tab === 'reportes' && (
           <section className="al-panel">
-            <h3>Reporte por día</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h3 style={{ margin: 0 }}>Reporte por día</h3>
+              <button type="button" className="al-btn" onClick={() => { setExportScope('reporte'); setExportOpen(true); }}>Exportar</button>
+            </div>
             <div className="al-field" style={{ maxWidth: 240 }}>
               <label>Día</label>
               <DayPicker value={reportDay} onChange={setReportDay} />
@@ -1779,13 +1782,9 @@ export function PosPage() {
               <h3>Exportar</h3>
               <button type="button" onClick={() => setExportOpen(false)} aria-label="Cerrar"><X size={16} /></button>
             </div>
-            <div className="al-field">
-              <label>Contenido</label>
-              <div className="al-chips">
-                <button type="button" className={`al-chip ${exportScope === 'productos' ? 'al-chip-active' : ''}`} onClick={() => setExportScope('productos')}>Productos</button>
-                <button type="button" className={`al-chip ${exportScope === 'reporte' ? 'al-chip-active' : ''}`} onClick={() => setExportScope('reporte')}>Reporte del día</button>
-              </div>
-            </div>
+            <p className="al-hint" style={{ marginTop: 0 }}>
+              {exportScope === 'productos' ? 'Lista completa de productos con stock.' : 'Resumen por caja, turnos, movimientos y todas las ventas del día.'}
+            </p>
             <div className="al-field">
               <label>Formato</label>
               <div className="al-chips">
