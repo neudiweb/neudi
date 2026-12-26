@@ -257,6 +257,8 @@ export function PosPage() {
   const [closeReport, setCloseReport] = React.useState<CloseReport | null>(null);
   const [payForm, setPayForm] = React.useState<{ customer: BalanceRow; amount: string } | null>(null);
   const [importOpen, setImportOpen] = React.useState(false);
+  const [exportOpen, setExportOpen] = React.useState(false);
+  const [exportScope, setExportScope] = React.useState<'productos' | 'reporte'>('productos');
   const [importRows, setImportRows] = React.useState<ImportRow[]>([]);
   const [stockScan, setStockScan] = React.useState('');
   const [stockSearch, setStockSearch] = React.useState('');
@@ -891,9 +893,6 @@ export function PosPage() {
   }, [businessId, importRows, pos]);
 
   // ── Exportar: productos y reporte del día en XLSX / CSV (Sheets) / MD / PDF
-  const [exportOpen, setExportOpen] = React.useState(false);
-  const [exportScope, setExportScope] = React.useState<'productos' | 'reporte'>('productos');
-
   const saveBlob = React.useCallback((filename: string, content: string, mime: string) => {
     const url = URL.createObjectURL(new Blob([content], { type: mime }));
     const a = document.createElement('a');
