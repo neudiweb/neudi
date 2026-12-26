@@ -6,12 +6,15 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
   const [isOpen, setIsOpen] = React.useState(false);
   const [isSwitching, setIsSwitching] = React.useState<string | null>(null);
 
-  // En la interfaz de agenda nunca se muestran ni se listan negocios de almacenes.
-  const businesses = (user?.businesses ?? []).filter((b) => b.productCode !== 'almacenes');
+  // En la interfaz de agenda nunca se listan negocios de almacenes como negocios
+  // de agenda; queda una salida explícita ("Ir a Neudi Almacén") en el dropdown.
+  const all = user?.businesses ?? [];
+  const businesses = all.filter((b) => b.productCode !== 'almacenes');
+  const almBiz = all.find((b) => b.productCode === 'almacenes');
 
   // Se muestra con 1 o más negocios: aunque el único sea el de otro (empleado),
   // desde acá se puede entrar a "Crear nuevo negocio" (link del footer).
-  if (!user?.businesses || businesses.length === 0) return null;
+  if (!user || all.length === 0 || (businesses.length === 0 && !almBiz)) return null;
 
   const current = user.businesses.find(
     (b) => b.businessId === user.businessId
@@ -121,6 +124,20 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
                 );
               })}
             </div>
+
+            {almBiz && (
+              <div className="py-1.5" style={{ borderTop: '1px solid var(--ed-hairline)' }}>
+                <button
+                  type="button"
+                  onClick={() => { setIsOpen(false); void switchBusiness(almBiz.businessId); }}
+                  disabled={isSwitching === almBiz.businessId || isLoading}
+                  className="w-full text-left px-4 py-2.5 text-sm font-medium"
+                  style={{ color: 'var(--color-accent-600)', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                >
+                  Ir a Neudi Almacén ({almBiz.name})
+                </button>
+              </div>
+            )}
 
             <div
               className="px-4 py-3"
