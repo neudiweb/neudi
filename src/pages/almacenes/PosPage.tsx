@@ -260,6 +260,7 @@ export function PosPage() {
   const [exportOpen, setExportOpen] = React.useState(false);
   const [exportScope, setExportScope] = React.useState<'productos' | 'reporte'>('productos');
   const [importRows, setImportRows] = React.useState<ImportRow[]>([]);
+  const [importZeroStock, setImportZeroStock] = React.useState(false);
   const [stockScan, setStockScan] = React.useState('');
   const [stockSearch, setStockSearch] = React.useState('');
   const stockScanRef = React.useRef<HTMLInputElement>(null);
@@ -880,7 +881,8 @@ export function PosPage() {
 
   const doImport = React.useCallback(async () => {
     if (!businessId || !importRows.length) return;
-    const { data, error } = await supabase.rpc('alm_import_products', { p_business_id: businessId, p_rows: importRows } as any);
+    const rows = importZeroStock ? importRows.map((r) => ({ ...r, stock: '0' })) : importRows;
+    const { data, error } = await supabase.rpc('alm_import_products', { p_business_id: businessId, p_rows: rows } as any);
     if (error) {
       pos.setNotice({ kind: 'err', text: 'Import falló: ' + error.message });
       return;
@@ -1739,6 +1741,14 @@ export function PosPage() {
               }}
             />
             <p className="al-hint">Acepta XLSX, XLS, CSV/TSV de Google Sheets y tablas Markdown.</p>
+            <label className="al-checkrow">
+              <input
+                type="checkbox"
+                checked={importZeroStock}
+                onChange={(e) => setImportZeroStock(e.target.checked)}
+              />
+              Importar todo con stock 0 (para cargar la lista sin stock inicial)
+            </label>
             {importRows.length > 0 && (
               <>
                 <table className="al-table" style={{ marginTop: 10 }}>
