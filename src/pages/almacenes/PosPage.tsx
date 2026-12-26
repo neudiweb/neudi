@@ -57,6 +57,7 @@ export function PosPage() {
   const [sales, setSales] = React.useState<SaleRow[]>([]);
   const [receipt, setReceipt] = React.useState<ReceiptData | null>(null);
   const [scannerOpen, setScannerOpen] = React.useState(false);
+  const [bizMenuOpen, setBizMenuOpen] = React.useState(false);
   const [addForm, setAddForm] = React.useState<{ codigo: string; nombre: string; marca: string; precio: string; stock: string } | null>(null);
   const [adjustForm, setAdjustForm] = React.useState<{ product: BPCacheRow; cantidad: string; motivo: string } | null>(null);
   const scanRef = React.useRef<HTMLInputElement>(null);
@@ -245,6 +246,32 @@ export function PosPage() {
           <span className="al-badge">{almBiz?.name ?? '—'}</span>
         )}
         <div className="al-head-spacer" />
+        <div style={{ position: 'relative' }}>
+          <button type="button" className="al-btn" onClick={() => setBizMenuOpen((v) => !v)} aria-label="Mis negocios" aria-expanded={bizMenuOpen}>
+            Mis negocios ▾
+          </button>
+          {bizMenuOpen && (
+            <>
+              <div style={{ position: 'fixed', inset: 0, zIndex: 40 }} onClick={() => setBizMenuOpen(false)} />
+              <div className="al-menu al-no-print" role="menu">
+                <div className="al-menu-head">Mis negocios ({businesses.length})</div>
+                {businesses.map((b) => (
+                  <button
+                    key={b.businessId}
+                    type="button"
+                    role="menuitem"
+                    className={`al-menu-item ${b.businessId === businessId ? 'al-menu-item-active' : ''}`}
+                    onClick={() => { setBizMenuOpen(false); void switchBusiness(b.businessId); }}
+                  >
+                    <span className="al-menu-name">{b.name}</span>
+                    <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
+                  </button>
+                ))}
+                <a className="al-menu-item al-menu-create" href="/onboarding">+ Crear negocio</a>
+              </div>
+            </>
+          )}
+        </div>
         <span className={`al-badge ${pos.online ? 'al-badge-on' : 'al-badge-off'}`}>
           {pos.online ? '● Online' : '● Offline'}
         </span>

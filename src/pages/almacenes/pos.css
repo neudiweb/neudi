@@ -154,6 +154,23 @@
 .al-notice-err { background: var(--al-danger); }
 .al-notice-ok { background: var(--al-primary); }
 
+/* ---- Menú de negocios (header del POS) ---- */
+.al-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50;
+  width: 260px; background: var(--al-surface); border: 1px solid var(--al-hairline);
+  border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 25, 32, 0.18); overflow: hidden;
+}
+.al-menu-head { padding: 8px 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--al-ink-soft); border-bottom: 1px solid var(--al-hairline); }
+.al-menu-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  width: 100%; padding: 10px 12px; border: none; background: transparent; cursor: pointer;
+  font-size: 13px; font-weight: 600; color: var(--al-ink); text-align: left; text-decoration: none;
+}
+.al-menu-item:hover { background: var(--al-bg); }
+.al-menu-item-active { background: var(--al-primary-soft); color: var(--al-primary); }
+.al-menu-type { font-size: 11px; font-weight: 600; color: var(--al-ink-soft); }
+.al-menu-create { color: var(--al-primary); border-top: 1px solid var(--al-hairline); }
+
 /* ---- Ticket 80mm ---- */
 .al-ticket {
   font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.45;
