@@ -1,0 +1,175 @@
+/* ============================================================
+   Neudi Almacenes — estilos propios (no agenda) + ticket 80mm
+   ============================================================ */
+.al-root {
+  --al-bg: #f4f6f8;
+  --al-surface: #ffffff;
+  --al-ink: #16232e;
+  --al-ink-soft: #5b6b78;
+  --al-hairline: #dfe6ec;
+  --al-primary: #0e7c66;
+  --al-primary-ink: #ffffff;
+  --al-primary-soft: #e2f3ee;
+  --al-danger: #b3372f;
+  --al-warn: #9a6b14;
+  min-height: 100vh;
+  background: var(--al-bg);
+  color: var(--al-ink);
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.al-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--al-surface);
+  border-bottom: 1px solid var(--al-hairline);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+.al-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: -0.02em; }
+.al-brand-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--al-primary); }
+.al-head-spacer { flex: 1; }
+
+.al-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600;
+  padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--al-hairline);
+  background: var(--al-bg); color: var(--al-ink-soft);
+}
+.al-badge-on { border-color: #bfe6da; background: var(--al-primary-soft); color: var(--al-primary); }
+.al-badge-off { border-color: #f0d2cf; background: #fbeceb; color: var(--al-danger); }
+.al-badge-pending { border-color: #ead9b4; background: #fdf6e7; color: var(--al-warn); }
+
+.al-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--al-hairline); background: var(--al-surface); color: var(--al-ink);
+  border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.al-btn:hover { filter: brightness(0.97); }
+.al-btn:disabled { opacity: 0.5; cursor: default; }
+.al-btn-primary { background: var(--al-primary); border-color: var(--al-primary); color: var(--al-primary-ink); }
+.al-btn-danger { background: var(--al-surface); border-color: #e7c3bf; color: var(--al-danger); }
+.al-btn-ghost { background: transparent; }
+.al-btn-lg { padding: 13px 18px; font-size: 15px; }
+
+.al-tabs { display: flex; gap: 6px; padding: 10px 14px 0; }
+.al-tab {
+  border: 1px solid var(--al-hairline); background: var(--al-surface); color: var(--al-ink-soft);
+  border-radius: 10px 10px 0 0; padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.al-tab-active { background: var(--al-primary-soft); border-color: var(--al-primary); color: var(--al-primary); }
+
+.al-main { padding: 12px 14px 90px; }
+.al-pos-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 900px) { .al-pos-grid { grid-template-columns: 1.5fr 1fr; align-items: start; } }
+
+.al-panel { background: var(--al-surface); border: 1px solid var(--al-hairline); border-radius: 14px; padding: 12px; }
+.al-panel h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--al-ink-soft); }
+
+.al-scan-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.al-scan-input {
+  flex: 1; min-width: 180px;
+  border: 2px solid var(--al-primary); border-radius: 12px;
+  padding: 12px 14px; font-size: 16px; background: var(--al-surface); color: var(--al-ink);
+  outline: none;
+}
+.al-search-input {
+  width: 100%; border: 1px solid var(--al-hairline); border-radius: 10px;
+  padding: 10px 12px; font-size: 14px; background: var(--al-bg); color: var(--al-ink); outline: none;
+}
+
+.al-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+@media (min-width: 640px) { .al-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1200px) { .al-grid { grid-template-columns: repeat(4, 1fr); } }
+.al-prod {
+  text-align: left; border: 1px solid var(--al-hairline); border-radius: 12px;
+  background: var(--al-surface); padding: 10px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.al-prod:hover { border-color: var(--al-primary); }
+.al-prod-nombre { font-size: 13px; font-weight: 600; line-height: 1.25; }
+.al-prod-meta { font-size: 12px; color: var(--al-ink-soft); display: flex; justify-content: space-between; gap: 6px; }
+.al-prod-precio { font-weight: 700; color: var(--al-primary); }
+.al-prod-low { color: var(--al-danger); font-weight: 700; }
+
+.al-cart-line { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--al-hairline); }
+.al-cart-line:last-of-type { border-bottom: none; }
+.al-cart-nombre { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+.al-cart-nombre small { display: block; color: var(--al-ink-soft); font-weight: 400; }
+.al-qty { display: flex; align-items: center; gap: 4px; }
+.al-qty button {
+  width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--al-hairline);
+  background: var(--al-bg); font-size: 15px; font-weight: 700; cursor: pointer; color: var(--al-ink);
+}
+.al-qty input { width: 44px; text-align: center; border: 1px solid var(--al-hairline); border-radius: 8px; padding: 5px 2px; font-size: 14px; }
+.al-line-total { width: 84px; text-align: right; font-size: 13px; font-weight: 700; }
+
+.al-pay-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.al-chip {
+  border: 1px solid var(--al-hairline); background: var(--al-bg); color: var(--al-ink-soft);
+  border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.al-chip-active { background: var(--al-primary); border-color: var(--al-primary); color: var(--al-primary-ink); }
+
+.al-totales { margin-top: 8px; font-size: 14px; }
+.al-totales-row { display: flex; justify-content: space-between; padding: 3px 0; }
+.al-totales-row-total { font-size: 18px; font-weight: 800; }
+.al-input {
+  width: 100%; border: 1px solid var(--al-hairline); border-radius: 10px;
+  padding: 10px 12px; font-size: 15px; background: var(--al-bg); color: var(--al-ink); outline: none;
+}
+.al-field { margin-top: 8px; }
+.al-field label { display: block; font-size: 12px; font-weight: 600; color: var(--al-ink-soft); margin-bottom: 4px; }
+
+.al-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.al-table th { text-align: left; color: var(--al-ink-soft); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid var(--al-hairline); }
+.al-table td { padding: 8px; border-bottom: 1px solid var(--al-hairline); vertical-align: middle; }
+
+.al-modal-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 25, 32, 0.55);
+  display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+}
+.al-modal {
+  background: var(--al-surface); border-radius: 16px; padding: 16px;
+  width: 100%; max-width: 420px; max-height: 90vh; overflow: auto;
+}
+.al-modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.al-modal-head h3 { margin: 0; font-size: 16px; }
+.al-modal-head button { border: none; background: transparent; font-size: 16px; cursor: pointer; color: var(--al-ink-soft); }
+.al-scanner-region { width: 100%; min-height: 260px; border-radius: 12px; overflow: hidden; background: #0c1418; }
+.al-hint { font-size: 12px; color: var(--al-ink-soft); margin: 8px 0; }
+.al-err { color: var(--al-danger); font-size: 13px; }
+
+.al-notice {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 70;
+  background: var(--al-ink); color: #fff; border-radius: 12px; padding: 10px 16px;
+  font-size: 13px; font-weight: 600; max-width: 92vw; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+}
+.al-notice-err { background: var(--al-danger); }
+.al-notice-ok { background: var(--al-primary); }
+
+/* ---- Ticket 80mm ---- */
+.al-ticket {
+  font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.45;
+  background: #fff; color: #000; padding: 12px; border-radius: 8px;
+  border: 1px dashed var(--al-hairline);
+}
+.al-ticket h4 { margin: 0 0 6px; text-align: center; font-size: 14px; }
+.al-ticket-line { display: flex; justify-content: space-between; gap: 8px; }
+.al-ticket-sep { border-top: 1px dashed #000; margin: 6px 0; }
+
+@media print {
+  body * { visibility: hidden; }
+  #al-ticket, #al-ticket * { visibility: visible; }
+  #al-ticket {
+    position: absolute; left: 0; top: 0; width: 72mm;
+    border: none; border-radius: 0; padding: 4mm;
+  }
+  .al-no-print { display: none !important; }
+}

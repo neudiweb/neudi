@@ -1,0 +1,550 @@
+import * as React from 'react';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/contexts/AuthContext';
+import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
+import { idb, type BPCacheRow } from '@/lib/almacenes/db';
+import { ScannerModal } from '@/components/almacenes/ScannerModal';
+import './pos.css';
+
+type Tab = 'caja' | 'stock' | 'ventas';
+
+interface ReceiptLine {
+  nombre: string;
+  cantidad: number;
+  precio_unit: number;
+  subtotal: number;
+}
+
+interface ReceiptData {
+  fecha: string;
+  negocio: string;
+  cliente: string;
+  method: string;
+  lines: ReceiptLine[];
+  subtotal: number;
+  descuento: number;
+  total: number;
+  pagado: number;
+  offline: boolean;
+}
+
+interface SaleRow {
+  id: string;
+  created_at: string;
+  total: number;
+  payment_method: string;
+  customer_name: string;
+  status: string;
+}
+
+const fmtARS = (n: number) => '$' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
+const fmtFecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+export function PosPage() {
+  const { user, logout, switchBusiness } = useAuth();
+  const businesses = user?.businesses ?? [];
+  const almBiz = businesses.find((b) => b.businessId === user?.businessId);
+  const businessId = almBiz?.businessId ?? null;
+  const pos = usePos(businessId);
+
+  const [tab, setTab] = React.useState<Tab>('caja');
+  const [scan, setScan] = React.useState('');
+  const [search, setSearch] = React.useState('');
+  const [method, setMethod] = React.useState('efectivo');
+  const [pagado, setPagado] = React.useState('');
+  const [descuento, setDescuento] = React.useState('');
+  const [cliente, setCliente] = React.useState('');
+  const [sales, setSales] = React.useState<SaleRow[]>([]);
+  const [receipt, setReceipt] = React.useState<ReceiptData | null>(null);
+  const [scannerOpen, setScannerOpen] = React.useState(false);
+  const [addForm, setAddForm] = React.useState<{ codigo: string; nombre: string; marca: string; precio: string; stock: string } | null>(null);
+  const [adjustForm, setAdjustForm] = React.useState<{ product: BPCacheRow; cantidad: string; motivo: string } | null>(null);
+  const scanRef = React.useRef<HTMLInputElement>(null);
+
+  const subtotal = pos.cart.reduce((s, l) => s + l.product.precio * l.cantidad, 0);
+  const desc = Number(descuento) || 0;
+  const total = Math.max(0, subtotal - desc);
+
+  const filtered = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = pos.products.filter((p) => p.activo);
+    if (!q) return list;
+    return list.filter((p) => p.nombre.toLowerCase().includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q));
+  }, [pos.products, search]);
+
+  React.useEffect(() => {
+    if (pos.notice) {
+      const t = setTimeout(() => pos.setNotice(null), 3500);
+      return () => clearTimeout(t);
+    }
+  }, [pos.notice, pos]);
+
+  const loadSales = React.useCallback(async () => {
+    if (!businessId || !navigator.onLine) return;
+    const { data, error } = await supabase
+      .from('sales')
+      .select('id, created_at, total, payment_method, customer_name, status')
+      .eq('business_id', businessId)
+      .order('created_at', { ascending: false })
+      .limit(40);
+    if (!error) setSales((data ?? []) as unknown as SaleRow[]);
+  }, [businessId]);
+
+  React.useEffect(() => {
+    if (tab === 'ventas') void loadSales();
+  }, [tab, loadSales]);
+
+  const focusScan = React.useCallback(() => {
+    setTimeout(() => scanRef.current?.focus(), 50);
+  }, []);
+
+  const handleMiss = React.useCallback((codigo: string, catalog?: { nombre?: string; marca?: string }) => {
+    setAddForm({ codigo, nombre: catalog?.nombre ?? '', marca: catalog?.marca ?? '', precio: '', stock: '' });
+  }, []);
+
+  const onScanEnter = React.useCallback(() => {
+    const code = scan.trim();
+    if (!code) return;
+    setScan('');
+    void pos.addByCode(code, handleMiss);
+    focusScan();
+  }, [scan, pos, handleMiss, focusScan]);
+
+  const openReceiptFromSale = React.useCallback(async (saleId: string) => {
+    const { data: sale } = await supabase.from('sales').select('*').eq('id', saleId).maybeSingle();
+    const { data: items } = await supabase.from('sale_items').select('*').eq('sale_id', saleId);
+    if (!sale) return;
+    const s = sale as unknown as SaleRow & { subtotal: number; descuento: number; pagado: number; vuelto: number };
+    setReceipt({
+      fecha: s.created_at,
+      negocio: almBiz?.name ?? '',
+      cliente: s.customer_name,
+      method: s.payment_method,
+      lines: ((items ?? []) as unknown as { product_name: string; cantidad: number; precio_unit: number; subtotal: number }[]).map((i) => ({
+        nombre: i.product_name,
+        cantidad: Number(i.cantidad),
+        precio_unit: Number(i.precio_unit),
+        subtotal: Number(i.subtotal),
+      })),
+      subtotal: Number(s.subtotal),
+      descuento: Number(s.descuento),
+      total: Number(s.total),
+      pagado: Number(s.pagado),
+      offline: false,
+    });
+  }, [almBiz]);
+
+  const onCobrar = React.useCallback(async () => {
+    if (!pos.cart.length) return;
+    const pag = pagado.trim() === '' ? total : Number(pagado);
+    if (Number.isNaN(pag)) {
+      pos.setNotice({ kind: 'err', text: 'Importe pagado inválido.' });
+      return;
+    }
+    if (method === 'efectivo' && pag < total) {
+      pos.setNotice({ kind: 'err', text: 'El efectivo recibido es menor al total.' });
+      return;
+    }
+    if (method === 'fiado' && !cliente.trim()) {
+      pos.setNotice({ kind: 'err', text: 'En fiado indicá el nombre del cliente.' });
+      return;
+    }
+    const info: ReceiptInfo | null = await pos.checkout({ method, pagado: pag, descuento: desc, customer_name: cliente, notes: '' });
+    if (!info) return;
+    setPagado('');
+    setDescuento('');
+    setCliente('');
+    if (info.offline) {
+      setReceipt({
+        fecha: new Date().toISOString(),
+        negocio: almBiz?.name ?? '',
+        cliente,
+        method,
+        lines: pos.cart.map((l) => ({ nombre: l.product.nombre, cantidad: l.cantidad, precio_unit: l.product.precio, subtotal: l.product.precio * l.cantidad })),
+        subtotal,
+        descuento: desc,
+        total: info.total,
+        pagado: pag,
+        offline: true,
+      });
+    } else {
+      await openReceiptFromSale(info.saleId);
+    }
+  }, [pos, pagado, total, method, cliente, desc, almBiz, openReceiptFromSale, subtotal]);
+
+  const submitAdd = React.useCallback(async () => {
+    if (!addForm || !businessId) return;
+    const codigo = addForm.codigo.trim();
+    const nombre = addForm.nombre.trim();
+    if (!codigo || !nombre) {
+      pos.setNotice({ kind: 'err', text: 'Código y nombre son obligatorios.' });
+      return;
+    }
+    const { error } = await supabase.rpc('alm_upsert_product', {
+      p_business_id: businessId,
+      p_codigo: codigo,
+      p_nombre: nombre,
+      p_marca: addForm.marca,
+      p_precio: addForm.precio.trim() === '' ? null : Number(addForm.precio),
+      p_stock: addForm.stock.trim() === '' ? null : Number(addForm.stock),
+    } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo agregar: ' + error.message });
+      return;
+    }
+    setAddForm(null);
+    pos.setNotice({ kind: 'ok', text: 'Producto agregado.' });
+    void pos.refresh();
+    focusScan();
+  }, [addForm, businessId, pos, focusScan]);
+
+  const submitAdjust = React.useCallback(async () => {
+    if (!adjustForm || !businessId) return;
+    const motivo = adjustForm.motivo.trim();
+    if (!motivo) {
+      pos.setNotice({ kind: 'err', text: 'El motivo del ajuste es obligatorio.' });
+      return;
+    }
+    const { error } = await supabase.rpc('alm_adjust_stock', {
+      p_business_id: businessId,
+      p_product_id: adjustForm.product.id,
+      p_new_quantity: Number(adjustForm.cantidad),
+      p_reason: motivo,
+    } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo ajustar: ' + error.message });
+      return;
+    }
+    setAdjustForm(null);
+    pos.setNotice({ kind: 'ok', text: 'Stock ajustado.' });
+    void pos.refresh();
+  }, [adjustForm, businessId, pos]);
+
+  const almBusinesses = businesses.filter((b) => b.productCode === 'almacenes');
+
+  return (
+    <div className="al-root">
+      <header className="al-head al-no-print">
+        <div className="al-brand">
+          <span className="al-brand-dot" />
+          Neudi Almacenes
+        </div>
+        {almBusinesses.length > 1 ? (
+          <select
+            className="al-input"
+            style={{ width: 'auto', padding: '6px 10px' }}
+            value={businessId ?? ''}
+            onChange={(e) => void switchBusiness(e.target.value)}
+            aria-label="Negocio"
+          >
+            {almBusinesses.map((b) => (
+              <option key={b.businessId} value={b.businessId}>{b.name}</option>
+            ))}
+          </select>
+        ) : (
+          <span className="al-badge">{almBiz?.name ?? '—'}</span>
+        )}
+        <div className="al-head-spacer" />
+        <span className={`al-badge ${pos.online ? 'al-badge-on' : 'al-badge-off'}`}>
+          {pos.online ? '● Online' : '● Offline'}
+        </span>
+        {pos.pending > 0 && (
+          <button type="button" className="al-badge al-badge-pending" onClick={() => { void pos.syncOutbox(); void pos.refresh(); }}>
+            {pos.pending} sin sincronizar ↻
+          </button>
+        )}
+        <button type="button" className="al-btn al-btn-ghost" onClick={() => void pos.refresh()}>↻ Stock</button>
+        <button type="button" className="al-btn al-btn-ghost" onClick={() => void logout()}>Salir</button>
+      </header>
+
+      <nav className="al-tabs al-no-print">
+        {(['caja', 'stock', 'ventas'] as Tab[]).map((t) => (
+          <button key={t} type="button" className={`al-tab ${tab === t ? 'al-tab-active' : ''}`} onClick={() => setTab(t)}>
+            {t === 'caja' ? 'Caja' : t === 'stock' ? 'Stock' : 'Ventas'}
+          </button>
+        ))}
+      </nav>
+
+      <main className="al-main">
+        {tab === 'caja' && (
+          <div className="al-pos-grid">
+            <section className="al-panel">
+              <div className="al-scan-row">
+                <input
+                  ref={scanRef}
+                  className="al-scan-input"
+                  value={scan}
+                  onChange={(e) => setScan(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') onScanEnter(); }}
+                  placeholder="Escaneá o escribí el código…"
+                  autoFocus
+                  aria-label="Código de barras"
+                />
+                <button type="button" className="al-btn" onClick={() => setScannerOpen(true)}>Cámara</button>
+                <button type="button" className="al-btn" onClick={() => setAddForm({ codigo: '', nombre: '', marca: '', precio: '', stock: '' })}>+ Producto</button>
+              </div>
+              <input
+                className="al-search-input"
+                style={{ marginTop: 10 }}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar producto…"
+                aria-label="Buscar producto"
+              />
+              {filtered.length === 0 ? (
+                <p className="al-hint" style={{ marginTop: 12 }}>
+                  {pos.products.length === 0
+                    ? 'Todavía no hay productos: escaneá un código para dar de alta el primero.'
+                    : 'Sin resultados para esa búsqueda.'}
+                </p>
+              ) : (
+                <div className="al-grid">
+                  {filtered.map((p) => (
+                    <button key={p.id} type="button" className="al-prod" onClick={() => pos.addToCart(p)}>
+                      <span className="al-prod-nombre">{p.nombre}</span>
+                      <span className="al-prod-meta">
+                        <span className="al-prod-precio">{fmtARS(p.precio)}</span>
+                        <span className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>stock {p.stock}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="al-panel">
+              <h3>Carrito ({pos.cart.length})</h3>
+              {pos.cart.length === 0 && <p className="al-hint">Escaneá un código o tocá un producto.</p>}
+              {pos.cart.map((l) => (
+                <div key={l.product.id} className="al-cart-line">
+                  <div className="al-cart-nombre">
+                    {l.product.nombre}
+                    <small>{fmtARS(l.product.precio)} c/u</small>
+                  </div>
+                  <div className="al-qty">
+                    <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad - 1)} aria-label="Restar">−</button>
+                    <input
+                      value={l.cantidad}
+                      onChange={(e) => pos.setQty(l.product.id, Number(e.target.value) || 1)}
+                      aria-label={`Cantidad de ${l.product.nombre}`}
+                    />
+                    <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad + 1)} aria-label="Sumar">+</button>
+                  </div>
+                  <span className="al-line-total">{fmtARS(l.product.precio * l.cantidad)}</span>
+                  <button type="button" className="al-btn al-btn-ghost" onClick={() => pos.removeLine(l.product.id)} aria-label={`Quitar ${l.product.nombre}`}>✕</button>
+                </div>
+              ))}
+
+              {pos.cart.length > 0 && (
+                <>
+                  <div className="al-pay-chips">
+                    {['efectivo', 'transferencia', 'tarjeta', 'mixto', 'fiado'].map((m) => (
+                      <button key={m} type="button" className={`al-chip ${method === m ? 'al-chip-active' : ''}`} onClick={() => setMethod(m)}>
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  {method === 'fiado' && (
+                    <div className="al-field">
+                      <label>Cliente (fiado)</label>
+                      <input className="al-input" value={cliente} onChange={(e) => setCliente(e.target.value)} placeholder="Nombre del cliente" />
+                    </div>
+                  )}
+                  <div className="al-field">
+                    <label>Descuento</label>
+                    <input className="al-input" value={descuento} onChange={(e) => setDescuento(e.target.value)} placeholder="0" inputMode="decimal" />
+                  </div>
+                  {method !== 'fiado' && (
+                    <div className="al-field">
+                      <label>Efectivo recibido (cambio)</label>
+                      <input className="al-input" value={pagado} onChange={(e) => setPagado(e.target.value)} placeholder={String(total)} inputMode="decimal" />
+                    </div>
+                  )}
+                  <div className="al-totales">
+                    <div className="al-totales-row"><span>Subtotal</span><span>{fmtARS(subtotal)}</span></div>
+                    {desc > 0 && <div className="al-totales-row"><span>Descuento</span><span>−{fmtARS(desc)}</span></div>}
+                    <div className="al-totales-row al-totales-row-total"><span>Total</span><span>{fmtARS(total)}</span></div>
+                    {method !== 'fiado' && pagado.trim() !== '' && !Number.isNaN(Number(pagado)) && Number(pagado) > total && (
+                      <div className="al-totales-row"><span>Vuelto</span><span>{fmtARS(Number(pagado) - total)}</span></div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                    <button type="button" className="al-btn al-btn-primary al-btn-lg" style={{ flex: 1 }} disabled={pos.busy} onClick={() => void onCobrar()}>
+                      {pos.busy ? 'Cobrando…' : `Cobrar ${fmtARS(total)}`}
+                    </button>
+                    <button type="button" className="al-btn al-btn-danger" onClick={pos.clearCart}>Vaciar</button>
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+        )}
+
+        {tab === 'stock' && (
+          <section className="al-panel">
+            <h3>Stock del negocio</h3>
+            <table className="al-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Código</th>
+                  <th>Precio</th>
+                  <th>Stock</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {pos.products.map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.nombre}</td>
+                    <td>{p.codigo}</td>
+                    <td>{fmtARS(p.precio)}</td>
+                    <td className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>{p.stock}</td>
+                    <td>
+                      <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Ajustar</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {pos.products.length === 0 && <p className="al-hint">Sin productos todavía.</p>}
+          </section>
+        )}
+
+        {tab === 'ventas' && (
+          <section className="al-panel">
+            <h3>Ventas recientes</h3>
+            {!pos.online && <p className="al-hint">Sin conexión: se muestran las ventas guardadas localmente cuando sincronices.</p>}
+            <table className="al-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Método</th>
+                  <th>Total</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {sales.map((s) => (
+                  <tr key={s.id}>
+                    <td>{fmtFecha(s.created_at)}</td>
+                    <td>{s.payment_method}</td>
+                    <td>{fmtARS(Number(s.total))}</td>
+                    <td><button type="button" className="al-btn" onClick={() => void openReceiptFromSale(s.id)}>Ticket</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {sales.length === 0 && <p className="al-hint">Sin ventas registradas.</p>}
+          </section>
+        )}
+      </main>
+
+      {pos.notice && (
+        <div className={`al-notice ${pos.notice.kind === 'err' ? 'al-notice-err' : pos.notice.kind === 'ok' ? 'al-notice-ok' : ''} al-no-print`} role="status">
+          {pos.notice.text}
+        </div>
+      )}
+
+      {scannerOpen && (
+        <ScannerModal
+          onScan={(text) => {
+            setScannerOpen(false);
+            void pos.addByCode(text, handleMiss);
+            focusScan();
+          }}
+          onClose={() => { setScannerOpen(false); focusScan(); }}
+        />
+      )}
+
+      {addForm && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Agregar producto">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Nuevo producto</h3>
+              <button type="button" onClick={() => { setAddForm(null); focusScan(); }} aria-label="Cerrar">✕</button>
+            </div>
+            <div className="al-field">
+              <label>Código de barras / interno</label>
+              <input className="al-input" value={addForm.codigo} onChange={(e) => setAddForm({ ...addForm, codigo: e.target.value })} autoFocus />
+            </div>
+            <div className="al-field">
+              <label>Nombre</label>
+              <input className="al-input" value={addForm.nombre} onChange={(e) => setAddForm({ ...addForm, nombre: e.target.value })} />
+            </div>
+            <div className="al-field">
+              <label>Marca (opcional)</label>
+              <input className="al-input" value={addForm.marca} onChange={(e) => setAddForm({ ...addForm, marca: e.target.value })} />
+            </div>
+            <div className="al-field">
+              <label>Precio de venta</label>
+              <input className="al-input" value={addForm.precio} onChange={(e) => setAddForm({ ...addForm, precio: e.target.value })} inputMode="decimal" />
+            </div>
+            <div className="al-field">
+              <label>Stock inicial</label>
+              <input className="al-input" value={addForm.stock} onChange={(e) => setAddForm({ ...addForm, stock: e.target.value })} inputMode="numeric" />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void submitAdd()}>Agregar</button>
+              <button type="button" className="al-btn" onClick={() => { setAddForm(null); focusScan(); }}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {adjustForm && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Ajustar stock">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Ajustar stock · {adjustForm.product.nombre}</h3>
+              <button type="button" onClick={() => setAdjustForm(null)} aria-label="Cerrar">✕</button>
+            </div>
+            <div className="al-field">
+              <label>Nuevo stock</label>
+              <input className="al-input" value={adjustForm.cantidad} onChange={(e) => setAdjustForm({ ...adjustForm, cantidad: e.target.value })} inputMode="numeric" autoFocus />
+            </div>
+            <div className="al-field">
+              <label>Motivo</label>
+              <input className="al-input" value={adjustForm.motivo} onChange={(e) => setAdjustForm({ ...adjustForm, motivo: e.target.value })} placeholder="Corrección, merma, inventario…" />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void submitAdjust()}>Guardar</button>
+              <button type="button" className="al-btn" onClick={() => setAdjustForm(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {receipt && (
+        <div className="al-modal-backdrop" role="dialog" aria-label="Ticket de venta">
+          <div className="al-modal">
+            <div id="al-ticket" className="al-ticket">
+              <h4>{receipt.negocio}</h4>
+              <div className="al-ticket-line"><span>{fmtFecha(receipt.fecha)}</span><span>{receipt.offline ? 'OFFLINE' : receipt.method}</span></div>
+              {receipt.cliente && <div className="al-ticket-line"><span>Cliente: {receipt.cliente}</span></div>}
+              <div className="al-ticket-sep" />
+              {receipt.lines.map((l, i) => (
+                <div key={i} className="al-ticket-line">
+                  <span>{l.cantidad} × {l.nombre}</span>
+                  <span>{fmtARS(l.subtotal)}</span>
+                </div>
+              ))}
+              <div className="al-ticket-sep" />
+              <div className="al-ticket-line"><span>Subtotal</span><span>{fmtARS(receipt.subtotal)}</span></div>
+              {receipt.descuento > 0 && <div className="al-ticket-line"><span>Descuento</span><span>−{fmtARS(receipt.descuento)}</span></div>}
+              <div className="al-ticket-line"><strong>Total</strong><strong>{fmtARS(receipt.total)}</strong></div>
+              {receipt.method !== 'fiado' && <div className="al-ticket-line"><span>Pagado</span><span>{fmtARS(receipt.pagado)}</span></div>}
+              {receipt.method !== 'fiado' && receipt.pagado > receipt.total && <div className="al-ticket-line"><span>Vuelto</span><span>{fmtARS(receipt.pagado - receipt.total)}</span></div>}
+              <div className="al-ticket-sep" />
+              <div style={{ textAlign: 'center' }}>¡Gracias por su compra!</div>
+            </div>
+            <div className="al-no-print" style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => window.print()}>Imprimir</button>
+              <button type="button" className="al-btn" onClick={() => { setReceipt(null); focusScan(); }}>Cerrar</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

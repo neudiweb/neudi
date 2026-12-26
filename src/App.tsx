@@ -19,7 +19,7 @@ import { DashboardTeam } from '@/pages/dashboard/DashboardTeam';
 import { DashboardEconomy } from '@/pages/dashboard/DashboardEconomy';
 import { SubscriptionsPage } from '@/pages/dashboard/SubscriptionsPage';
 import { DashboardSettings } from '@/pages/dashboard/DashboardSettings';
-import { AlmacenesPage } from '@/pages/almacenes/AlmacenesPage';
+import { PosPage } from '@/pages/almacenes/PosPage';
 
 // Wrapper: every dashboard page sits behind AuthGuard + PlanGuard
 function ProtectedDashboard({ children }: { children: React.ReactNode }) {
@@ -155,10 +155,10 @@ function App() {
               <DashboardSettings />
             </ProtectedDashboard>
           } />
-          {/* Neudi Almacenes (entrada del subdominio almacenes.neudiweb.com) */}
+          {/* Neudi Almacenes (subdominio almacen.neudiweb.com y ruta /almacenes) */}
           <Route path="/almacenes" element={
             <AuthGuard>
-              <AlmacenesPage />
+              <PosPage />
             </AuthGuard>
           } />
           {/* Legacy: bookmarks y links viejos /dashboard/* → ruta nueva */}
