@@ -20,6 +20,7 @@ export const MANAGEABLE_SECTIONS = [
   { id: 'services', label: 'Servicios' },
   { id: 'clients', label: 'Clientes' },
   { id: 'hours', label: 'Horarios' },
+  { id: 'subscriptions', label: 'Subscripciones' },
   { id: 'economy', label: 'Economía' },
 ] as const;
 

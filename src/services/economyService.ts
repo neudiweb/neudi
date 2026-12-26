@@ -23,8 +23,10 @@ export interface BusinessRevenue {
   avg_ticket: number;
   upcoming_revenue: number;
   upcoming_count: number;
-  /** Plata efectivamente recibida: pagos MP aprobados + cobros manuales. */
+  /** Plata efectivamente recibida: pagos MP aprobados + cobros manuales + suscripciones. */
   collected_revenue: number;
+  /** Solo suscripciones (cobros manuales + MP kind membership). */
+  subscriptions_revenue?: number | string;
   /** Lo mismo, mes a mes (últimos 6 meses). */
   collected_by_month: CollectedMonthRevenue[];
   by_month: MonthRevenue[];
@@ -74,6 +76,8 @@ export interface RevenueDay {
   unverified_count: number;
   pending: number;
   appointments_count: number;
+  /** Cobros de suscripciones del día (manuales + MP membership). */
+  subscriptions_revenue?: number | string;
 }
 
 export interface RevenueReport {
@@ -138,6 +142,8 @@ export interface BusinessCashClose {
   mp_other: CashCloseCategory;
   cash: CashCloseCash;
   transfer: CashCloseCategory;
+  /** Suscripciones cobradas el día (manuales + MP membership). */
+  subscriptions?: CashCloseCategory;
   /** Total facturado de los turnos completados automáticamente sin pago. */
   unverified_total: number;
   unverified_count: number;

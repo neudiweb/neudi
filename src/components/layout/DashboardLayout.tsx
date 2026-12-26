@@ -27,6 +27,18 @@ const tabs = [
     ),
   },
   {
+    id: 'subscriptions',
+    label: 'Subscripciones',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="M17 2l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M3 11v-1a4 4 0 0 1 4-4h14" strokeLinecap="round" />
+        <path d="M7 22l-4-4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M21 13v1a4 4 0 0 1-4 4H3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
     id: 'services',
     label: 'Servicios',
     icon: (
@@ -176,7 +188,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
   const visibleTabs = tabs.filter((tab) => canSeeSection(sectionAccess, role, tab.id));
   // Equipo y Economía quedan al final de la lista (arriba de Configuración),
   // separados del menú principal por una línea fina.
-  const MAIN_TAB_IDS = ['agenda', 'services', 'clients', 'hours'];
+  const MAIN_TAB_IDS = ['agenda', 'subscriptions', 'services', 'clients', 'hours'];
   const mainTabs = visibleTabs.filter((tab) => MAIN_TAB_IDS.includes(tab.id));
   const secondaryTabs = visibleTabs.filter((tab) => !MAIN_TAB_IDS.includes(tab.id));
 

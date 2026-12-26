@@ -381,6 +381,7 @@ function CashCloseSection({
         { label: 'Tarjeta débito', cat: cc.debit },
         { label: 'Otros pagos Mercado Pago', cat: cc.mp_other },
         { label: 'Transferencia', cat: cc.transfer },
+        { label: 'Suscripciones', cat: cc.subscriptions ?? { total: 0, count: 0 } },
       ].filter((c) => Number(c.cat.total) > 0)
     : [];
   const hasCash = !!cc && Number(cc.cash.net) !== 0;
@@ -1289,6 +1290,7 @@ export function DashboardEconomy() {
                             <p className="text-xs" style={{ color: 'var(--ed-muted)' }}>
                               {d.appointments_count} {Number(d.appointments_count) === 1 ? 'turno' : 'turnos'}
                               {unverified > 0 && ` · ${formatMoney(unverified)} sin registro de pago`}
+                              {Number(d.subscriptions_revenue ?? 0) > 0 && ` · suscripciones ${formatMoney(Number(d.subscriptions_revenue))}`}
                             </p>
                           </div>
                           <div className="text-right shrink-0">

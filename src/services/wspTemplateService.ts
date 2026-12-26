@@ -33,6 +33,14 @@ export const WSP_TEMPLATE_DEFS: WspTemplateDef[] = [
     defaultMessage:
       'Hola {nombre}, recordá que el día {fecha} a las {hora} tenés turno para: {servicios}. ¡Te esperamos!',
   },
+  {
+    key: 'subscription_expiring',
+    label: 'Suscripción por vencer',
+    hint: 'Mensaje del botón de WhatsApp de una suscripción (avisar que se vence).',
+    vars: ['{nombre}', '{servicio}', '{fecha}', '{negocio}'],
+    defaultMessage:
+      'Hola {nombre}! Te avisamos desde {negocio}: tu suscripción a {servicio} vence el {fecha}. Escribinos para renovar 🙌',
+  },
 ];
 
 export function wspTemplateDef(key: string): WspTemplateDef {

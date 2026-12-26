@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { supabase, type Service } from '@/lib/supabase';
+import { SubscriptionPlansPanel } from '@/components/dashboard/SubscriptionPlansPanel';
+import { getSubscriptionsOverview, type SubscriptionPlan } from '@/services/subscriptionClientsService';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAccess } from '@/hooks/useAccess';
 import { NoAccess } from '@/components/common/NoAccess';
@@ -66,6 +68,16 @@ export function DashboardServices() {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [helpOpen, setHelpOpen] = React.useState(false);
+  // Segmentado del catálogo: servicios clásicos | planes de suscripción (051).
+  // La gestión de planes vive acá (decisión 26/12/2026); la pestaña
+  // Subscripciones queda para los suscriptores.
+  const [catalogTab, setCatalogTab] = React.useState<'services' | 'subscriptions'>(() => {
+    try {
+      if (localStorage.getItem('services-catalog-tab') === 'subscriptions') return 'subscriptions';
+    } catch { /* localStorage no disponible */ }
+    return 'services';
+  });
+  const [subPlans, setSubPlans] = React.useState<SubscriptionPlan[]>([]);
 
   const [formName, setFormName] = React.useState('');
   const [formDescription, setFormDescription] = React.useState('');
@@ -92,6 +104,17 @@ export function DashboardServices() {
     })();
     return () => { cancelled = true; };
   }, [businessId]);
+
+  // Carga los planes de suscripción para la vista "Suscripciones" del catálogo.
+  const reloadSubPlans = React.useCallback(async () => {
+    if (!businessId) return;
+    const { overview } = await getSubscriptionsOverview(businessId);
+    setSubPlans(overview?.plans ?? []);
+  }, [businessId]);
+
+  React.useEffect(() => {
+    void reloadSubPlans();
+  }, [reloadSubPlans]);
 
   /**
    * Desglose de precios de un servicio para la vista lista:
@@ -758,7 +781,7 @@ export function DashboardServices() {
                 <p className="text-sm mt-0.5" style={{ color: 'var(--ed-muted)' }}>Organizá y gestioná todos los servicios de tu negocio</p>
               </div>
             </div>
-            {canEdit && (
+            {canEdit && catalogTab === 'services' && (
               <button onClick={openNew} className="ed-cta">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <path d="M12 5v14M5 12h14" strokeLinecap="round" />
@@ -766,6 +789,30 @@ export function DashboardServices() {
                 Nuevo servicio
               </button>
             )}
+          </div>
+
+          {/* Segmentado del catálogo: Servicios | Suscripciones (planes 051) */}
+          <div role="tablist" aria-label="Tipo de catálogo"
+            className="flex items-center gap-1 mb-6 p-1 rounded-2xl w-fit ed-fade-in"
+            style={{ border: '1px solid var(--ed-hairline)', background: 'var(--ed-surface)' }}>
+            {([['services', 'Servicios'], ['subscriptions', 'Suscripciones']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={catalogTab === id}
+                onClick={() => {
+                  setCatalogTab(id);
+                  try { localStorage.setItem('services-catalog-tab', id); } catch { /* noop */ }
+                }}
+                className="px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
+                style={{
+                  background: catalogTab === id ? 'var(--color-accent-fill)' : 'transparent',
+                  color: catalogTab === id ? 'var(--ed-ink)' : 'var(--ed-muted)',
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {/* Recordatorio de comisión: se muestra solo en el formulario de
@@ -783,6 +830,15 @@ export function DashboardServices() {
             </div>
           )}
 
+          {catalogTab === 'subscriptions' ? (
+            <SubscriptionPlansPanel
+              businessId={businessId}
+              plans={subPlans}
+              canEdit={canEdit}
+              onChanged={() => void reloadSubPlans()}
+            />
+          ) : (
+          <>
           {/* Toolbar: Search + View Toggle — una sola fila también en móvil
               (buscador a la izquierda, selector a la derecha, sin "Vista:") */}
           {services.length > 0 && (
@@ -914,6 +970,9 @@ export function DashboardServices() {
                 <ListRow key={service.id} service={service} />
               ))}
             </div>
+          )}
+
+          </>
           )}
         </div>
 

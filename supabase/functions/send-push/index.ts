@@ -70,6 +70,8 @@ Deno.serve(async (req) => {
     days_left?: number;
     valid_until?: string;
     appointments?: Array<{ id: string; customer_name: string; start_at: string }>;
+    names?: string[];
+    count?: number;
   };
   try {
     payload = await req.json();
@@ -178,6 +180,18 @@ Deno.serve(async (req) => {
     title = "✅ Plan activo";
     body = `Tu suscripción a ${productName} se pagó. ¡Gracias por confiar en Neudi!`;
     tag = `sub-activated-${businessId}-${payload.product_code ?? ""}`;
+  } else if (type === "subscriptions_expiring") {
+    // Lo agenda el cron diario neudi-subscriptions-expiry (052): suscripciones
+    // de clientes que vencen HOY. Va a todos los dispositivos del negocio
+    // (dueño y empleados que hayan activado avisos).
+    const names = Array.isArray(payload.names) ? payload.names : [];
+    const count = Number(payload.count ?? names.length);
+    title = count === 1
+      ? "🔔 Una suscripción vence hoy"
+      : `🔔 ${count} suscripciones vencen hoy`;
+    body = names.join(" · ").slice(0, 250);
+    tag = `sub-expiry-${businessId}`;
+    url = "/subscriptions";
   } else {
     return Response.json({ error: `Unknown type: ${type}` }, { status: 400 });
   }

@@ -340,6 +340,71 @@ async function confirmSubscription(
   }
 }
 
+// Renueva un período una suscripción de cliente final (membresía MP) —
+// external_reference `mem:{subscription_id}`. El cobro queda registrado
+// en mp_payments kind='membership' (Economía lo suma ahí; NO se inserta
+// fila en subscription_payments). Acá solo se mueve period_end, igual que
+// renew_customer_subscription pero sin auth (service role).
+async function confirmMembership(
+  subscriptionId: string,
+  payment: MpPayment,
+): Promise<void> {
+  const { data: sub } = await supabaseAdmin
+    .from("customer_subscriptions")
+    .select("id, business_id, plan_id, period_end, periods_renewed")
+    .eq("id", subscriptionId)
+    .maybeSingle();
+  if (!sub) {
+    console.error("Suscripción inexistente en external_reference:", subscriptionId);
+    return;
+  }
+  const { data: plan } = await supabaseAdmin
+    .from("subscription_plans")
+    .select("price, period_type")
+    .eq("id", sub.plan_id)
+    .maybeSingle();
+  if (!plan) {
+    console.error("Plan inexistente para suscripción:", sub.plan_id);
+    return;
+  }
+
+  // Monto esperado = precio del plan (misma tolerancia que el resto).
+  const expected = Math.round(Number(plan.price) * 100) / 100;
+  const paid = Number(payment.transaction_amount ?? 0);
+  if (!(Math.abs(paid - expected) <= 1 || paid >= expected * 0.95)) {
+    console.error("Monto inesperado para", subscriptionId, paid, "esperado", expected);
+    return;
+  }
+
+  // Base = greatest(period_end, hoy): nunca acorta el período.
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(new Date());
+  const base = String(sub.period_end) > today ? String(sub.period_end) : today;
+
+  const { data: newEnd, error: endError } = await supabaseAdmin.rpc(
+    "subscription_add_periods",
+    { p_date: base, p_periods: 1, p_period_type: plan.period_type },
+  );
+  if (endError || !newEnd) {
+    console.error("Error calculando nuevo período:", endError?.message);
+    return;
+  }
+
+  const { error } = await supabaseAdmin
+    .from("customer_subscriptions")
+    .update({
+      period_end: newEnd,
+      periods_renewed: (sub.periods_renewed ?? 0) + 1,
+      status: "active",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", subscriptionId);
+  if (error) {
+    console.error("Error renovando suscripción:", error.message);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") {
     return ok({ ignored: true, reason: "method" });
@@ -354,6 +419,14 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch {
     return ok({ ignored: true, reason: "invalid_json" });
+  }
+
+  // Topic de estado del preapproval (autorizado/cancelado por el cliente):
+  // data.id es el preapproval, no un pago. El link se creó síncrono en
+  // mp-create-membership y el cobro llega por subscription_authorized_payment;
+  // acá no hay nada que conciliar.
+  if (body.type === "subscription_preapproval") {
+    return ok({ ignored: true, reason: "preapproval_state" });
   }
 
   const paymentId = body.data?.id ?? body.id;
@@ -472,6 +545,17 @@ Deno.serve(async (req) => {
     if (parts.length >= 2 && parts[1]) effectiveBizId = parts[1];
     productCode = parts[2] ?? "agenda";
   }
+  // Membresías de clientes (mem:{subscription_id}): el negocio sale de la
+  // propia suscripción (el ?biz= ya viene en la notification_url, esto es
+  // red de seguridad si faltara).
+  if (extRef.startsWith("mem:")) {
+    const { data: memSub } = await supabaseAdmin
+      .from("customer_subscriptions")
+      .select("business_id")
+      .eq("id", extRef.slice(4))
+      .maybeSingle();
+    if (memSub?.business_id) effectiveBizId = memSub.business_id;
+  }
   if (!effectiveBizId) {
     console.error("Webhook sin business identifiable para payment", paymentId);
     return ok({ ignored: true, reason: "no_business" });
@@ -509,7 +593,9 @@ Deno.serve(async (req) => {
         ? "deposit"
         : extRef.startsWith("tot:")
           ? "total"
-          : "subscription",
+          : extRef.startsWith("mem:")
+            ? "membership"
+            : "subscription",
     });
   }
 
@@ -521,6 +607,8 @@ Deno.serve(async (req) => {
       await confirmTotal(effectiveBizId, extRef.slice(4), payment);
     } else if (extRef.startsWith("sub:") && productCode) {
       await confirmSubscription(effectiveBizId, productCode, payment);
+    } else if (extRef.startsWith("mem:")) {
+      await confirmMembership(extRef.slice(4), payment);
     }
   }
 
