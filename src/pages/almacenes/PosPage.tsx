@@ -70,9 +70,12 @@ interface ReportShiftRow {
 }
 
 interface ReportSaleRow {
+  id: string;
+  created_at: string;
   till: number;
   total: number;
   payment_method: string;
+  customer_name: string | null;
 }
 
 interface ReportMoveRow {
@@ -583,7 +586,7 @@ export function PosPage() {
     const [s, sh] = await Promise.all([
       supabase
         .from('sales')
-        .select('till, total, payment_method')
+        .select('id, created_at, till, total, payment_method, customer_name')
         .eq('business_id', businessId)
         .eq('status', 'completed')
         .gte('created_at', start.toISOString())
@@ -656,14 +659,14 @@ export function PosPage() {
   // el foco en un campo; Esc = cerrar popups y vaciar el carrito; la pistola
   // escribe el código aunque el foco esté en otra parte; el swipe de atrás
   // de Android cierra el popup abierto (history push/pop).
-  const anyModal = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen);
+  const anyModal = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen);
   const scanBuf = React.useRef('');
   const pushedRef = React.useRef(false);
 
   const closeAllModals = React.useCallback(() => {
     setReceipt(null); setScannerOpen(false); setOpenForm(null); setAddForm(null);
     setAdjustForm(null); setMovForm(null); setCloseForm(null); setCloseReport(null);
-    setPayForm(null); setImportOpen(false);
+    setPayForm(null); setImportOpen(false); setExportOpen(false);
   }, []);
 
   React.useEffect(() => {
@@ -699,6 +702,7 @@ export function PosPage() {
         else if (closeReport) setCloseReport(null);
         else if (payForm) setPayForm(null);
         else if (importOpen) setImportOpen(false);
+        else if (exportOpen) setExportOpen(false);
         else if (tab === 'caja' && pos.cart.length) pos.clearCart();
         return;
       }
@@ -731,13 +735,14 @@ export function PosPage() {
       if (closeForm) { void doCloseShift(); return; }
       if (payForm) { void doPayment(); return; }
       if (importOpen) return;
+      if (exportOpen) return;
       if (closeReport) { setCloseReport(null); return; }
       if (inScanField && scan.trim()) return; // el campo de scan ya maneja su propio Enter
       if (tab === 'caja' && pos.cart.length) void onCobrar();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [receipt, scannerOpen, openForm, addForm, adjustForm, movForm, closeForm, closeReport, payForm, importOpen, tab, pos, scan, handleMiss, submitAdd, submitAdjust, doOpenShift, doMovement, doCloseShift, doPayment, onCobrar]);
+  }, [receipt, scannerOpen, openForm, addForm, adjustForm, movForm, closeForm, closeReport, payForm, importOpen, exportOpen, tab, pos, scan, handleMiss, submitAdd, submitAdjust, doOpenShift, doMovement, doCloseShift, doPayment, onCobrar]);
 
   const doAddMember = React.useCallback(async () => {
     if (!businessId || !memberForm) return;
@@ -781,13 +786,68 @@ export function PosPage() {
 
   const normKey = (s: string) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 
+  // CSV/TSV con comillas correctas (compatible con export de Google Sheets)
+  const parseCsvLike = (text: string, delim: string): Record<string, string>[] => {
+    const splitLine = (line: string) => {
+      const out: string[] = [];
+      let cur = '';
+      let q = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (q) {
+          if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (c === '"') q = false;
+          else cur += c;
+        } else if (c === '"') q = true;
+        else if (c === delim) { out.push(cur); cur = ''; }
+        else cur += c;
+      }
+      out.push(cur);
+      return out;
+    };
+    const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
+    if (!lines.length) return [];
+    const head = splitLine(lines[0]).map((h) => h.trim());
+    return lines.slice(1).map((l) => {
+      const cells = splitLine(l);
+      const row: Record<string, string> = {};
+      head.forEach((h, i) => { row[h] = (cells[i] ?? '').trim(); });
+      return row;
+    });
+  };
+
+  // Tablas markdown (| a | b |), ignorando la fila de separación
+  const parseMdTable = (text: string): Record<string, string>[] => {
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('|') && l.endsWith('|'));
+    if (lines.length < 2) return [];
+    const cells = (l: string) => l.slice(1, -1).split('|').map((c) => c.trim());
+    const head = cells(lines[0]);
+    return lines.slice(1)
+      .filter((l) => !/^\|[\s:-]+(\|[\s:-]+)*\|$/.test(l))
+      .map((l) => {
+        const c = cells(l);
+        const row: Record<string, string> = {};
+        head.forEach((h, i) => { row[h] = c[i] ?? ''; });
+        return row;
+      });
+  };
+
   const onImportFile = React.useCallback(async (file: File) => {
     try {
-      const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: 'array' });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
-      const pick = (row: Record<string, unknown>, keys: string[]): string => {
+      const name = file.name.toLowerCase();
+      let raw: Record<string, string>[] = [];
+      if (name.endsWith('.md')) {
+        raw = parseMdTable(await file.text());
+      } else if (name.endsWith('.csv') || name.endsWith('.tsv') || name.endsWith('.txt')) {
+        const text = await file.text();
+        raw = parseCsvLike(text, name.endsWith('.tsv') || text.includes('\t') ? '\t' : ',');
+      } else {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        raw = XLSX.utils.sheet_to_json<Record<string, string>>(ws, { defval: '' });
+      }
+      const pick = (row: Record<string, string>, keys: string[]): string => {
         for (const k of Object.keys(row)) {
           if (keys.includes(normKey(k))) return String(row[k] ?? '').trim();
         }
@@ -805,10 +865,14 @@ export function PosPage() {
           stock_minimo: pick(r, ['stockminimo', 'minimo', 'stockmin', 'reorden']),
         }))
         .filter((r) => r.codigo && r.nombre);
+      if (!rows.length) {
+        pos.setNotice({ kind: 'err', text: 'El archivo no tiene filas con código y nombre.' });
+        return;
+      }
       setImportRows(rows);
       pos.setNotice({ kind: 'ok', text: `${rows.length} fila(s) listas para importar.` });
     } catch {
-      pos.setNotice({ kind: 'err', text: 'No se pudo leer el archivo (¿es .xlsx/.xls/.csv?).' });
+      pos.setNotice({ kind: 'err', text: 'No se pudo leer el archivo (¿es .xlsx/.xls/.csv/.tsv/.md?).' });
     }
   }, [pos]);
 
@@ -825,6 +889,95 @@ export function PosPage() {
     pos.setNotice({ kind: 'ok', text: `Import: ${d.inserted} nuevos, ${d.updated} actualizados${d.skipped ? `, ${d.skipped} omitidos` : ''}.` });
     void pos.refresh();
   }, [businessId, importRows, pos]);
+
+  // ── Exportar: productos y reporte del día en XLSX / CSV (Sheets) / MD / PDF
+  const [exportOpen, setExportOpen] = React.useState(false);
+  const [exportScope, setExportScope] = React.useState<'productos' | 'reporte'>('productos');
+
+  const saveBlob = React.useCallback((filename: string, content: string, mime: string) => {
+    const url = URL.createObjectURL(new Blob([content], { type: mime }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  }, []);
+
+  const buildSections = React.useCallback((): { name: string; rows: string[][] }[] => {
+    if (exportScope === 'productos') {
+      return [{
+        name: 'Productos',
+        rows: [
+          ['codigo', 'nombre', 'marca', 'presentacion', 'precio', 'costo', 'stock', 'stock_minimo'],
+          ...pos.products.map((p) => [p.codigo, p.nombre, p.marca, p.presentacion, String(p.precio), String(p.costo), String(p.stock), String(p.stock_minimo)]),
+        ],
+      }];
+    }
+    const shiftTill = (id: string) => reportShifts.find((s) => s.id === id)?.till ?? 0;
+    const tills = Array.from(new Set([...reportSales.map((s) => s.till), ...reportShifts.map((s) => s.till)])).sort((a, b) => a - b);
+    const resumen: string[][] = [['caja', 'ventas', 'efectivo', 'transferencia', 'tarjeta', 'fiado', 'total']];
+    for (const t of tills) {
+      const sals = reportSales.filter((r) => r.till === t);
+      const byM: Record<string, number> = {};
+      for (const r of sals) byM[r.payment_method] = (byM[r.payment_method] ?? 0) + Number(r.total);
+      resumen.push([String(t), String(sals.length), String(byM.efectivo ?? 0), String(byM.transferencia ?? 0), String(byM.tarjeta ?? 0), String(byM.fiado ?? 0), String(sals.reduce((s, r) => s + Number(r.total), 0))]);
+    }
+    const turnos: string[][] = [['caja', 'apertura', 'cierre', 'inicial', 'esperado', 'contado', 'diferencia']];
+    for (const sh of reportShifts) turnos.push([String(sh.till), sh.opened_at, sh.closed_at ?? '', String(sh.opening_float), String(sh.expected_cash), String(sh.counted_cash ?? ''), String(sh.difference ?? '')]);
+    const movs: string[][] = [['caja', 'tipo', 'importe']];
+    for (const m of reportMoves) movs.push([String(shiftTill(m.shift_id)), m.kind, String(m.amount)]);
+    const ventas: string[][] = [['fecha', 'caja', 'metodo', 'cliente', 'total']];
+    for (const s of reportSales) ventas.push([s.created_at, String(s.till), s.payment_method, s.customer_name ?? '', String(s.total)]);
+    return [
+      { name: 'Resumen por caja', rows: resumen },
+      { name: 'Turnos', rows: turnos },
+      { name: 'Movimientos', rows: movs },
+      { name: 'Ventas', rows: ventas },
+    ];
+  }, [exportScope, pos.products, reportSales, reportShifts, reportMoves]);
+
+  const doExport = React.useCallback((fmt: 'xlsx' | 'csv' | 'md' | 'pdf') => {
+    const sections = buildSections();
+    const base = exportScope === 'productos' ? 'productos' : `reporte-${reportDay}`;
+    if (fmt === 'xlsx') {
+      const wb = XLSX.utils.book_new();
+      for (const s of sections) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s.rows), s.name.slice(0, 30));
+      XLSX.writeFile(wb, `${base}.xlsx`);
+      return;
+    }
+    if (fmt === 'csv') {
+      const lines: string[] = [];
+      for (const s of sections) {
+        lines.push(`# ${s.name}`);
+        for (const r of s.rows) lines.push(r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(','));
+        lines.push('');
+      }
+      saveBlob(`${base}.csv`, lines.join('\n'), 'text/csv');
+      return;
+    }
+    if (fmt === 'md') {
+      const parts = [`# ${exportScope === 'productos' ? 'Productos' : `Reporte del día ${reportDay}`}`];
+      for (const s of sections) {
+        parts.push(`## ${s.name}`);
+        const [head, ...body] = s.rows;
+        parts.push('| ' + head.join(' | ') + ' |');
+        parts.push('|' + head.map(() => '---').join('|') + '|');
+        for (const r of body) parts.push('| ' + r.join(' | ') + ' |');
+      }
+      saveBlob(`${base}.md`, parts.join('\n'), 'text/markdown');
+      return;
+    }
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const w = window.open('', '_blank');
+    if (!w) {
+      pos.setNotice({ kind: 'err', text: 'El navegador bloqueó la ventana de impresión.' });
+      return;
+    }
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(base)}</title><style>body{font-family:sans-serif;margin:24px}h1{font-size:20px}h2{font-size:15px;margin:18px 0 6px}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px;font-size:12px;text-align:left}</style></head><body><h1>${esc(base)}</h1>${sections.map((s) => `<h2>${esc(s.name)}</h2><table>${s.rows.map((r, i) => `<tr>${r.map((c) => (i === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c)}</td>`)).join('')}</tr>`).join('')}</table>`).join('')}</body></html>`);
+    w.document.close();
+    w.focus();
+    w.print();
+  }, [buildSections, exportScope, reportDay, pos, saveBlob]);
 
   React.useEffect(() => {
     if (tab === 'equipo') void loadMembers();
@@ -1071,7 +1224,8 @@ export function PosPage() {
               <h3>Stock del negocio</h3>
               <span style={{ display: 'inline-flex', gap: 8 }}>
                 <button type="button" className="al-btn" onClick={() => setAddForm({ codigo: '', nombre: '', marca: '', precio: '', stock: '' })}>+ Producto</button>
-                <button type="button" className="al-btn" onClick={() => setImportOpen(true)}>Importar XLSX</button>
+                <button type="button" className="al-btn" onClick={() => setImportOpen(true)}>Importar</button>
+                <button type="button" className="al-btn" onClick={() => setExportOpen(true)}>Exportar</button>
               </span>
             </div>
             <div className="al-scan-row" style={{ marginTop: 10 }}>
@@ -1575,13 +1729,14 @@ export function PosPage() {
             </div>
             <input
               type="file"
-              accept=".xlsx,.xls,.csv"
+              accept=".xlsx,.xls,.csv,.tsv,.md,.txt"
               className="al-input"
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) void onImportFile(f);
               }}
             />
+            <p className="al-hint">Acepta XLSX, XLS, CSV/TSV de Google Sheets y tablas Markdown.</p>
             {importRows.length > 0 && (
               <>
                 <table className="al-table" style={{ marginTop: 10 }}>
@@ -1614,6 +1769,34 @@ export function PosPage() {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {exportOpen && (
+        <div className="al-modal-backdrop" role="dialog" aria-label="Exportar">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Exportar</h3>
+              <button type="button" onClick={() => setExportOpen(false)} aria-label="Cerrar"><X size={16} /></button>
+            </div>
+            <div className="al-field">
+              <label>Contenido</label>
+              <div className="al-chips">
+                <button type="button" className={`al-chip ${exportScope === 'productos' ? 'al-chip-active' : ''}`} onClick={() => setExportScope('productos')}>Productos</button>
+                <button type="button" className={`al-chip ${exportScope === 'reporte' ? 'al-chip-active' : ''}`} onClick={() => setExportScope('reporte')}>Reporte del día</button>
+              </div>
+            </div>
+            <div className="al-field">
+              <label>Formato</label>
+              <div className="al-chips">
+                <button type="button" className="al-chip" onClick={() => doExport('xlsx')}>XLSX</button>
+                <button type="button" className="al-chip" onClick={() => doExport('csv')}>Google Sheets (CSV)</button>
+                <button type="button" className="al-chip" onClick={() => doExport('md')}>Markdown</button>
+                <button type="button" className="al-chip" onClick={() => doExport('pdf')}>PDF</button>
+              </div>
+            </div>
+            <p className="al-hint">El reporte incluye resumen por caja, turnos, movimientos y todas las ventas. PDF abre la ventana de impresión (elegí "Guardar como PDF").</p>
           </div>
         </div>
       )}
