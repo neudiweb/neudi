@@ -119,7 +119,7 @@ const fmtARS = (n: number) => '$' + n.toLocaleString('es-AR', { maximumFractionD
 const fmtFecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 export function PosPage() {
-  const { user, logout, switchBusiness } = useAuth();
+  const { user, logout } = useAuth();
   const businesses = user?.businesses ?? [];
   const almBiz = businesses.find((b) => b.businessId === user?.businessId);
   const businessId = almBiz?.businessId ?? null;
@@ -152,6 +152,25 @@ export function PosPage() {
       return n;
     });
   }, []);
+  const [theme, setTheme] = React.useState<'light' | 'dark'>(() => {
+    try {
+      const v = window.localStorage.getItem('al-theme');
+      if (v === 'dark' || v === 'light') return v;
+    } catch { /* storage no disponible */ }
+    return 'light';
+  });
+  React.useEffect(() => {
+    try { window.localStorage.setItem('al-theme', theme); } catch { /* ignore */ }
+  }, [theme]);
+  const [bizDropOpen, setBizDropOpen] = React.useState(false);
+  const syncSwitch = React.useCallback((b: { businessId: string; productCode: string }) => {
+    // preferencia + navegacion sincronicas (evita rebote de TypeHostRedirect)
+    try {
+      if (user?.id) window.localStorage.setItem(`selectedBusinessId:${user.id}`, b.businessId);
+      window.sessionStorage.setItem('selectedBusinessId', b.businessId);
+    } catch { /* storage no disponible */ }
+    window.location.href = b.productCode === 'almacenes' ? '/almacenes' : '/agenda';
+  }, [user]);
   const [members, setMembers] = React.useState<MemberRow[]>([]);
   const [memberForm, setMemberForm] = React.useState<{ email: string; role: 'STAFF' | 'ADMIN' } | null>(null);
   const [reportDay, setReportDay] = React.useState(() => new Date().toISOString().slice(0, 10));
@@ -251,6 +270,19 @@ export function PosPage() {
   React.useEffect(() => {
     if (tab === 'ventas') void loadSales();
   }, [tab, loadSales]);
+
+  // Enter con el ticket abierto = imprimir (el diálogo del navegador es inevitable)
+  React.useEffect(() => {
+    if (!receipt) return;
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        window.print();
+      }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [receipt]);
 
   React.useEffect(() => {
     void loadShift();
@@ -589,32 +621,48 @@ export function PosPage() {
     if (tab === 'equipo') void loadMembers();
   }, [tab, loadMembers]);
 
-  const almBusinesses = businesses.filter((b) => b.productCode === 'almacenes');
-
   return (
-    <div className="al-root">
+    <div className="al-root" data-theme={theme}>
       <header className="al-head al-no-print">
         <button type="button" className="al-btn al-btn-ghost al-hamb" onClick={toggleSidebar} aria-label="Alternar menú">☰</button>
         <div className="al-brand">
-          <span className="al-brand-dot" />
-          Neudi Almacenes
+          <div className="al-brand-line">
+            <span className="al-brand-dot" />
+            <span className="al-brand-biz">{almBiz?.name ?? '—'}</span>
+            <span className="al-brand-neudi">Neudi</span>
+          </div>
+          <div className="al-brand-sub">almacenes</div>
         </div>
-        {almBusinesses.length > 1 ? (
-          <select
-            className="al-input"
-            style={{ width: 'auto', padding: '6px 10px' }}
-            value={businessId ?? ''}
-            onChange={(e) => void switchBusiness(e.target.value)}
-            aria-label="Negocio"
-          >
-            {almBusinesses.map((b) => (
-              <option key={b.businessId} value={b.businessId}>{b.name}</option>
-            ))}
-          </select>
-        ) : (
-          <span className="al-badge">{almBiz?.name ?? '—'}</span>
-        )}
+        <div className="al-biz-switch">
+          <button type="button" className="al-btn al-biz-btn" onClick={() => setBizDropOpen((v) => !v)} aria-label="Cambiar negocio" aria-expanded={bizDropOpen}>
+            {almBiz?.name ?? 'Negocio'} ▾
+          </button>
+          {bizDropOpen && (
+            <>
+              <div className="al-biz-backdrop" onClick={() => setBizDropOpen(false)} />
+              <div className="al-menu al-no-print" role="menu">
+                <div className="al-menu-head">Mis negocios ({businesses.length})</div>
+                {businesses.map((b) => (
+                  <button
+                    key={b.businessId}
+                    type="button"
+                    role="menuitem"
+                    className={`al-menu-item ${b.businessId === businessId ? 'al-menu-item-active' : ''}`}
+                    onClick={() => { setBizDropOpen(false); syncSwitch(b); }}
+                  >
+                    <span className="al-menu-name">{b.name}</span>
+                    <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
+                  </button>
+                ))}
+                <a className="al-menu-item al-menu-create" href="/onboarding">+ Crear negocio</a>
+              </div>
+            </>
+          )}
+        </div>
         <div className="al-head-spacer" />
+        <button type="button" className="al-btn al-btn-ghost" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-label="Cambiar tema">
+          {theme === 'dark' ? '☀' : '🌙'}
+        </button>
         <span className={`al-badge ${pos.online ? 'al-badge-on' : 'al-badge-off'}`}>
           {pos.online ? '● Online' : '● Offline'}
         </span>
@@ -647,27 +695,6 @@ export function PosPage() {
                   </button>
                 ))}
               </nav>
-              <div className="al-drawer-sep" />
-              <div className="al-drawer-title">Mis negocios</div>
-              {businesses.map((b) => (
-                <button
-                  key={b.businessId}
-                  type="button"
-                  className={`al-drawer-item ${b.businessId === businessId ? 'al-drawer-active' : ''}`}
-                  onClick={() => {
-                    // preferencia + navegacion sincronicas (evita rebote de TypeHostRedirect)
-                    try {
-                      if (user?.id) window.localStorage.setItem(`selectedBusinessId:${user.id}`, b.businessId);
-                      window.sessionStorage.setItem('selectedBusinessId', b.businessId);
-                    } catch { /* storage no disponible */ }
-                    window.location.href = b.productCode === 'almacenes' ? '/almacenes' : '/agenda';
-                  }}
-                >
-                  <span>{b.name}</span>
-                  <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
-                </button>
-              ))}
-              <a className="al-drawer-item" href="/onboarding">+ Crear negocio</a>
               <div className="al-drawer-sep" />
               <button type="button" className="al-drawer-item" onClick={() => void logout()}>Salir</button>
             </aside>
@@ -703,8 +730,8 @@ export function PosPage() {
                 {shift ? (
                   <>
                     <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)}</span>
-                    <button type="button" className="al-btn" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>− Egreso</button>
-                    <button type="button" className="al-btn" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+ Ingreso</button>
+                    <button type="button" className="al-btn al-btn-ico" aria-label="Egreso" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>−</button>
+                    <button type="button" className="al-btn al-btn-ico" aria-label="Ingreso" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+</button>
                     <button type="button" className="al-btn al-btn-danger" onClick={() => setCloseForm({ counted: '' })}>Cerrar caja</button>
                   </>
                 ) : (
@@ -720,7 +747,11 @@ export function PosPage() {
                   className="al-scan-input"
                   value={scan}
                   onChange={(e) => setScan(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') onScanEnter(); }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    if (!scan.trim() && pos.cart.length) void onCobrar();
+                    else onScanEnter();
+                  }}
                   placeholder="Escaneá o escribí el código…"
                   autoFocus
                   aria-label="Código de barras"

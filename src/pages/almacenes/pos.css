@@ -34,6 +34,34 @@
 .al-brand-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--al-primary); }
 .al-head-spacer { flex: 1; }
 
+/* ---- Tema oscuro ---- */
+.al-root[data-theme='dark'] {
+  --al-bg: #0b1220;
+  --al-surface: #121a2b;
+  --al-ink: #e6edf3;
+  --al-ink-soft: #9aa8b6;
+  --al-hairline: #26324a;
+  --al-primary: #2dd4bf;
+  --al-primary-ink: #062a26;
+  --al-primary-soft: #123f3a;
+  --al-danger: #f0a8a2;
+  --al-warn: #d9b46a;
+}
+.al-root[data-theme='dark'] .al-badge-off { background: #3a1d1b; border-color: #5c2b27; }
+.al-root[data-theme='dark'] .al-badge-pending { background: #3a2f16; border-color: #5c4a20; }
+.al-root[data-theme='dark'] .al-notice { background: #1e293b; color: #e6edf3; }
+.al-root[data-theme='dark'] .al-btn:hover { filter: brightness(1.1); }
+
+/* ---- Marca chica + selector de negocio ---- */
+.al-brand { display: flex; flex-direction: column; line-height: 1.15; }
+.al-brand-line { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; letter-spacing: -0.02em; }
+.al-brand-neudi { font-size: 12px; font-weight: 600; color: var(--al-ink-soft); }
+.al-brand-sub { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--al-ink-soft); margin-left: 16px; }
+.al-biz-switch { position: relative; }
+.al-biz-btn { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-biz-backdrop { position: fixed; inset: 0; z-index: 40; }
+.al-btn-ico { padding: 9px 12px; min-width: 42px; font-size: 16px; font-weight: 800; }
+
 .al-badge {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 12px; font-weight: 600;
@@ -235,6 +263,14 @@
 .al-ticket h4 { margin: 0 0 6px; text-align: center; font-size: 14px; }
 .al-ticket-line { display: flex; justify-content: space-between; gap: 8px; }
 .al-ticket-sep { border-top: 1px dashed #000; margin: 6px 0; }
+
+@media (max-width: 639px) {
+  .al-panel { overflow-x: auto; }
+  .al-table { min-width: 520px; }
+  .al-head { gap: 8px; padding: 8px 10px; }
+  .al-modal { max-height: 92vh; }
+  .al-line-total { width: 70px; }
+}
 
 @media print {
   body * { visibility: hidden; }
