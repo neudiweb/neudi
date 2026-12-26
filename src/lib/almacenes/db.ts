@@ -82,10 +82,13 @@ export const idb = {
   },
 
   async saveBp(businessId: string, rows: BPCacheRow[]): Promise<void> {
-    // borra solo las filas de ESTE negocio y reescribe (una transacción)
+    // borra solo las filas de ESTE negocio y reescribe (una transaccion).
+    // OJO: capturar la request una vez; leer .result dentro de su propio
+    // onsuccess con otra llamada synchronous lanza InvalidStateError.
     await run<undefined>('bp', 'readwrite', (s) => {
-      s.getAll().onsuccess = () => {
-        for (const r of ((s.getAll().result ?? []) as BPCacheRow[])) {
+      const req = s.getAll();
+      req.onsuccess = () => {
+        for (const r of (req.result ?? []) as BPCacheRow[]) {
           if (r.business_id === businessId) s.delete(r.id);
         }
         for (const r of rows) s.put(r);

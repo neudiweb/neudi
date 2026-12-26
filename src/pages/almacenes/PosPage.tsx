@@ -261,7 +261,17 @@ export function PosPage() {
                     type="button"
                     role="menuitem"
                     className={`al-menu-item ${b.businessId === businessId ? 'al-menu-item-active' : ''}`}
-                    onClick={() => { setBizMenuOpen(false); void switchBusiness(b.businessId); }}
+                    onClick={() => {
+                      setBizMenuOpen(false);
+                      // Escritura de preferencia + navegacion sincronicas: si
+                      // fuera async, el load del destino leeria la preferencia
+                      // vieja y TypeHostRedirect rebotaria a /almacenes.
+                      try {
+                        if (user?.id) window.localStorage.setItem(`selectedBusinessId:${user.id}`, b.businessId);
+                        window.sessionStorage.setItem('selectedBusinessId', b.businessId);
+                      } catch { /* storage no disponible */ }
+                      window.location.href = b.productCode === 'almacenes' ? '/almacenes' : '/agenda';
+                    }}
                   >
                     <span className="al-menu-name">{b.name}</span>
                     <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
