@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -624,18 +625,28 @@ export function PosPage() {
   return (
     <div className="al-root" data-theme={theme}>
       <header className="al-head al-no-print">
-        <button type="button" className="al-btn al-btn-ghost al-hamb" onClick={toggleSidebar} aria-label="Alternar menú">☰</button>
+        <button type="button" className="al-btn al-btn-ghost al-icon-btn" onClick={toggleSidebar} aria-label="Alternar menú"><Menu size={18} /></button>
         <div className="al-brand">
-          <div className="al-brand-line">
-            <span className="al-brand-dot" />
-            <span className="al-brand-biz">{almBiz?.name ?? '—'}</span>
-            <span className="al-brand-neudi">Neudi</span>
-          </div>
-          <div className="al-brand-sub">almacenes</div>
+          <span className="al-brand-biz">{almBiz?.name ?? '—'}</span>
+          <span className="al-brand-neudi">Neudi</span>
+          <span className="al-brand-sub">almacén</span>
         </div>
+        <div className="al-head-spacer" />
+        <button type="button" className="al-btn al-btn-ghost al-icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-label="Cambiar tema">
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+        <span className={`al-badge ${pos.online ? 'al-badge-on' : 'al-badge-off'}`}>
+          {pos.online ? 'Online' : 'Offline'}
+        </span>
+        {pos.pending > 0 && (
+          <button type="button" className="al-badge al-badge-pending" onClick={() => { void pos.syncOutbox(); void pos.refresh(); }}>
+            {pos.pending} sin sincronizar
+          </button>
+        )}
+        <button type="button" className="al-btn al-btn-ghost" onClick={() => void pos.refresh()}><RefreshCw size={14} /> Stock</button>
         <div className="al-biz-switch">
           <button type="button" className="al-btn al-biz-btn" onClick={() => setBizDropOpen((v) => !v)} aria-label="Cambiar negocio" aria-expanded={bizDropOpen}>
-            {almBiz?.name ?? 'Negocio'} ▾
+            {almBiz?.name ?? 'Negocio'} <ChevronDown size={14} />
           </button>
           {bizDropOpen && (
             <>
@@ -651,7 +662,7 @@ export function PosPage() {
                     onClick={() => { setBizDropOpen(false); syncSwitch(b); }}
                   >
                     <span className="al-menu-name">{b.name}</span>
-                    <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
+                    <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacén' : 'Agenda'}</span>
                   </button>
                 ))}
                 <a className="al-menu-item al-menu-create" href="/onboarding">+ Crear negocio</a>
@@ -659,19 +670,6 @@ export function PosPage() {
             </>
           )}
         </div>
-        <div className="al-head-spacer" />
-        <button type="button" className="al-btn al-btn-ghost" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-label="Cambiar tema">
-          {theme === 'dark' ? '☀' : '🌙'}
-        </button>
-        <span className={`al-badge ${pos.online ? 'al-badge-on' : 'al-badge-off'}`}>
-          {pos.online ? '● Online' : '● Offline'}
-        </span>
-        {pos.pending > 0 && (
-          <button type="button" className="al-badge al-badge-pending" onClick={() => { void pos.syncOutbox(); void pos.refresh(); }}>
-            {pos.pending} sin sincronizar ↻
-          </button>
-        )}
-        <button type="button" className="al-btn al-btn-ghost" onClick={() => void pos.refresh()}>↻ Stock</button>
       </header>
 
       <div className="al-body">
@@ -680,8 +678,8 @@ export function PosPage() {
             <div className="al-drawer-backdrop al-sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
             <aside className="al-sidebar" aria-label="Menú principal">
               <div className="al-drawer-head">
-                <strong>Neudi Almacenes</strong>
-                <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú">✕</button>
+                <strong>Neudi almacén</strong>
+                <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú"><X size={16} /></button>
               </div>
               <nav className="al-drawer-nav">
                 {([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes'], ['reportes', 'Reportes'], ['equipo', 'Equipo']] as [Tab, string][]).map(([t, label]) => (
@@ -807,7 +805,7 @@ export function PosPage() {
                     <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad + 1)} aria-label="Sumar">+</button>
                   </div>
                   <span className="al-line-total">{fmtARS(l.product.precio * l.cantidad)}</span>
-                  <button type="button" className="al-btn al-btn-ghost" onClick={() => pos.removeLine(l.product.id)} aria-label={`Quitar ${l.product.nombre}`}>✕</button>
+                  <button type="button" className="al-btn al-btn-ghost" onClick={() => pos.removeLine(l.product.id)} aria-label={`Quitar ${l.product.nombre}`}><X size={14} /></button>
                 </div>
               ))}
 
@@ -1102,7 +1100,7 @@ export function PosPage() {
           <div className="al-modal">
             <div className="al-modal-head">
               <h3>Nuevo producto</h3>
-              <button type="button" onClick={() => { setAddForm(null); focusScan(); }} aria-label="Cerrar">✕</button>
+              <button type="button" onClick={() => { setAddForm(null); focusScan(); }} aria-label="Cerrar"><X size={16} /></button>
             </div>
             <div className="al-field">
               <label>Código de barras / interno</label>
@@ -1137,7 +1135,7 @@ export function PosPage() {
           <div className="al-modal">
             <div className="al-modal-head">
               <h3>Ajustar stock · {adjustForm.product.nombre}</h3>
-              <button type="button" onClick={() => setAdjustForm(null)} aria-label="Cerrar">✕</button>
+              <button type="button" onClick={() => setAdjustForm(null)} aria-label="Cerrar"><X size={16} /></button>
             </div>
             <div className="al-field">
               <label>Nuevo stock</label>
@@ -1160,7 +1158,7 @@ export function PosPage() {
           <div className="al-modal">
             <div className="al-modal-head">
               <h3>Abrir caja</h3>
-              <button type="button" onClick={() => setOpenForm(null)} aria-label="Cerrar">✕</button>
+              <button type="button" onClick={() => setOpenForm(null)} aria-label="Cerrar"><X size={16} /></button>
             </div>
             <div className="al-field">
               <label>Efectivo inicial</label>
@@ -1179,7 +1177,7 @@ export function PosPage() {
           <div className="al-modal">
             <div className="al-modal-head">
               <h3>{movForm.kind === 'in' ? 'Ingreso' : 'Egreso'} de caja</h3>
-              <button type="button" onClick={() => setMovForm(null)} aria-label="Cerrar">✕</button>
+              <button type="button" onClick={() => setMovForm(null)} aria-label="Cerrar"><X size={16} /></button>
             </div>
             <div className="al-field">
               <label>Importe</label>
@@ -1202,7 +1200,7 @@ export function PosPage() {
           <div className="al-modal">
             <div className="al-modal-head">
               <h3>Cerrar caja</h3>
-              <button type="button" onClick={() => setCloseForm(null)} aria-label="Cerrar">✕</button>
+              <button type="button" onClick={() => setCloseForm(null)} aria-label="Cerrar"><X size={16} /></button>
             </div>
             <div className="al-field">
               <label>Efectivo contado</label>
@@ -1222,7 +1220,7 @@ export function PosPage() {
           <div className="al-modal">
             <div className="al-modal-head">
               <h3>Arqueo de caja</h3>
-              <button type="button" onClick={() => setCloseReport(null)} aria-label="Cerrar">✕</button>
+              <button type="button" onClick={() => setCloseReport(null)} aria-label="Cerrar"><X size={16} /></button>
             </div>
             <div className="al-ticket-line"><span>Ventas</span><span>{closeReport.sales_count} · {fmtARS(closeReport.total_sales)}</span></div>
             <div className="al-ticket-line"><span>Efectivo</span><span>{fmtARS(closeReport.cash_sales)}</span></div>
@@ -1246,7 +1244,7 @@ export function PosPage() {
           <div className="al-modal">
             <div className="al-modal-head">
               <h3>Cobrar a {payForm.customer.name}</h3>
-              <button type="button" onClick={() => setPayForm(null)} aria-label="Cerrar">✕</button>
+              <button type="button" onClick={() => setPayForm(null)} aria-label="Cerrar"><X size={16} /></button>
             </div>
             <div className="al-field">
               <label>Importe (debe {fmtARS(payForm.customer.debt)})</label>
@@ -1265,7 +1263,7 @@ export function PosPage() {
           <div className="al-modal" style={{ maxWidth: 720 }}>
             <div className="al-modal-head">
               <h3>Importar productos (XLSX)</h3>
-              <button type="button" onClick={() => { setImportOpen(false); focusScan(); }} aria-label="Cerrar">✕</button>
+              <button type="button" onClick={() => { setImportOpen(false); focusScan(); }} aria-label="Cerrar"><X size={16} /></button>
             </div>
             <p className="al-hint">
               Columnas reconocidas: código, nombre, marca, presentación, precio, costo, stock, stock mínimo (también en inglés).
