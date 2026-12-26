@@ -6,7 +6,7 @@ import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
 import './pos.css';
 
-type Tab = 'caja' | 'stock' | 'ventas';
+type Tab = 'caja' | 'stock' | 'ventas' | 'clientes';
 
 interface ReceiptLine {
   nombre: string;
@@ -37,6 +37,38 @@ interface SaleRow {
   status: string;
 }
 
+interface ShiftRow {
+  id: string;
+  opened_at: string;
+  opening_float: number;
+}
+
+interface CustomerRow {
+  id: string;
+  name: string;
+}
+
+interface BalanceRow {
+  customer_id: string;
+  name: string;
+  debt: number;
+  last_at: string | null;
+}
+
+interface CloseReport {
+  expected: number;
+  counted: number;
+  difference: number;
+  cash_sales: number;
+  transfer_sales: number;
+  card_sales: number;
+  fiado_sales: number;
+  total_sales: number;
+  sales_count: number;
+  movements_in: number;
+  movements_out: number;
+}
+
 const fmtARS = (n: number) => '$' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
 const fmtFecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -58,6 +90,15 @@ export function PosPage() {
   const [receipt, setReceipt] = React.useState<ReceiptData | null>(null);
   const [scannerOpen, setScannerOpen] = React.useState(false);
   const [bizMenuOpen, setBizMenuOpen] = React.useState(false);
+  const [shift, setShift] = React.useState<ShiftRow | null>(null);
+  const [customers, setCustomers] = React.useState<CustomerRow[]>([]);
+  const [balances, setBalances] = React.useState<BalanceRow[]>([]);
+  const [openForm, setOpenForm] = React.useState<{ float: string } | null>(null);
+  const [movForm, setMovForm] = React.useState<{ kind: 'in' | 'out'; amount: string; reason: string } | null>(null);
+  const [closeForm, setCloseForm] = React.useState<{ counted: string } | null>(null);
+  const [closeReport, setCloseReport] = React.useState<CloseReport | null>(null);
+  const [payForm, setPayForm] = React.useState<{ customer: BalanceRow; amount: string } | null>(null);
+  const [todayStats, setTodayStats] = React.useState<{ count: number; total: number; byMethod: Record<string, number> } | null>(null);
   const [addForm, setAddForm] = React.useState<{ codigo: string; nombre: string; marca: string; precio: string; stock: string } | null>(null);
   const [adjustForm, setAdjustForm] = React.useState<{ product: BPCacheRow; cantidad: string; motivo: string } | null>(null);
   const scanRef = React.useRef<HTMLInputElement>(null);
@@ -89,11 +130,136 @@ export function PosPage() {
       .order('created_at', { ascending: false })
       .limit(40);
     if (!error) setSales((data ?? []) as unknown as SaleRow[]);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const { data: td } = await supabase
+      .from('sales')
+      .select('total, payment_method')
+      .eq('business_id', businessId)
+      .eq('status', 'completed')
+      .gte('created_at', start.toISOString());
+    if (td) {
+      const byMethod: Record<string, number> = {};
+      let total = 0;
+      for (const r of td as unknown as { total: number; payment_method: string }[]) {
+        byMethod[r.payment_method] = (byMethod[r.payment_method] ?? 0) + Number(r.total);
+        total += Number(r.total);
+      }
+      setTodayStats({ count: (td as unknown as unknown[]).length, total, byMethod });
+    }
+  }, [businessId]);
+
+  const loadShift = React.useCallback(async () => {
+    if (!businessId || !navigator.onLine) return;
+    const { data } = await supabase
+      .from('cash_shifts')
+      .select('id, opened_at, opening_float')
+      .eq('business_id', businessId)
+      .is('closed_at', null)
+      .order('opened_at', { ascending: false })
+      .limit(1);
+    setShift((data?.[0] as ShiftRow | undefined) ?? null);
+  }, [businessId]);
+
+  const loadClientes = React.useCallback(async () => {
+    if (!businessId || !navigator.onLine) return;
+    const [c, b] = await Promise.all([
+      supabase.from('customers').select('id, name').eq('business_id', businessId).is('archived_at', null).order('name'),
+      supabase.rpc('alm_customer_balances', { p_business_id: businessId } as any),
+    ]);
+    if (!c.error) setCustomers((c.data ?? []) as unknown as CustomerRow[]);
+    if (!b.error) setBalances((b.data ?? []) as unknown as BalanceRow[]);
   }, [businessId]);
 
   React.useEffect(() => {
     if (tab === 'ventas') void loadSales();
   }, [tab, loadSales]);
+
+  React.useEffect(() => {
+    void loadShift();
+  }, [loadShift]);
+
+  React.useEffect(() => {
+    if (tab === 'clientes') void loadClientes();
+  }, [tab, loadClientes]);
+
+  const doOpenShift = React.useCallback(async () => {
+    if (!businessId || !openForm) return;
+    const { error } = await supabase.rpc('alm_open_shift', {
+      p_business_id: businessId,
+      p_opening_float: openForm.float.trim() === '' ? 0 : Number(openForm.float),
+    } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo abrir la caja: ' + error.message });
+      return;
+    }
+    setOpenForm(null);
+    pos.setNotice({ kind: 'ok', text: 'Caja abierta.' });
+    void loadShift();
+  }, [businessId, openForm, pos, loadShift]);
+
+  const doMovement = React.useCallback(async () => {
+    if (!businessId || !movForm) return;
+    const amount = Number(movForm.amount);
+    if (Number.isNaN(amount) || amount <= 0) {
+      pos.setNotice({ kind: 'err', text: 'Importe inválido.' });
+      return;
+    }
+    const { error } = await supabase.rpc('alm_add_movement', {
+      p_business_id: businessId,
+      p_kind: movForm.kind,
+      p_amount: amount,
+      p_reason: movForm.reason,
+    } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo registrar el movimiento: ' + error.message });
+      return;
+    }
+    setMovForm(null);
+    pos.setNotice({ kind: 'ok', text: movForm.kind === 'in' ? 'Ingreso registrado.' : 'Egreso registrado.' });
+  }, [businessId, movForm, pos]);
+
+  const doCloseShift = React.useCallback(async () => {
+    if (!businessId || !closeForm || !shift) return;
+    const counted = Number(closeForm.counted);
+    if (Number.isNaN(counted) || counted < 0) {
+      pos.setNotice({ kind: 'err', text: 'Contado inválido.' });
+      return;
+    }
+    const { data, error } = await supabase.rpc('alm_close_shift', {
+      p_shift_id: shift.id,
+      p_counted_cash: counted,
+    } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo cerrar la caja: ' + error.message });
+      return;
+    }
+    setCloseForm(null);
+    setCloseReport(data as unknown as CloseReport);
+    setShift(null);
+  }, [businessId, closeForm, shift, pos]);
+
+  const doPayment = React.useCallback(async () => {
+    if (!businessId || !payForm) return;
+    const amount = Number(payForm.amount);
+    if (Number.isNaN(amount) || amount <= 0) {
+      pos.setNotice({ kind: 'err', text: 'Importe inválido.' });
+      return;
+    }
+    const { error } = await supabase.rpc('alm_customer_payment', {
+      p_business_id: businessId,
+      p_customer_id: payForm.customer.customer_id,
+      p_amount: amount,
+      p_note: '',
+    } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo registrar el pago: ' + error.message });
+      return;
+    }
+    setPayForm(null);
+    pos.setNotice({ kind: 'ok', text: 'Pago registrado.' });
+    void loadClientes();
+  }, [businessId, payForm, pos, loadClientes]);
 
   const focusScan = React.useCallback(() => {
     setTimeout(() => scanRef.current?.focus(), 50);
@@ -295,9 +461,9 @@ export function PosPage() {
       </header>
 
       <nav className="al-tabs al-no-print">
-        {(['caja', 'stock', 'ventas'] as Tab[]).map((t) => (
+        {(['caja', 'stock', 'ventas', 'clientes'] as Tab[]).map((t) => (
           <button key={t} type="button" className={`al-tab ${tab === t ? 'al-tab-active' : ''}`} onClick={() => setTab(t)}>
-            {t === 'caja' ? 'Caja' : t === 'stock' ? 'Stock' : 'Ventas'}
+            {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas', clientes: 'Clientes' }[t]}
           </button>
         ))}
       </nav>
@@ -306,6 +472,21 @@ export function PosPage() {
         {tab === 'caja' && (
           <div className="al-pos-grid">
             <section className="al-panel">
+              <div className="al-shift-bar">
+                {shift ? (
+                  <>
+                    <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)}</span>
+                    <button type="button" className="al-btn" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>− Egreso</button>
+                    <button type="button" className="al-btn" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+ Ingreso</button>
+                    <button type="button" className="al-btn al-btn-danger" onClick={() => setCloseForm({ counted: '' })}>Cerrar caja</button>
+                  </>
+                ) : (
+                  <>
+                    <span className="al-badge">Caja cerrada</span>
+                    <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
+                  </>
+                )}
+              </div>
               <div className="al-scan-row">
                 <input
                   ref={scanRef}
@@ -384,7 +565,12 @@ export function PosPage() {
                   {method === 'fiado' && (
                     <div className="al-field">
                       <label>Cliente (fiado)</label>
-                      <input className="al-input" value={cliente} onChange={(e) => setCliente(e.target.value)} placeholder="Nombre del cliente" />
+                      <input className="al-input" list="al-customer-list" value={cliente} onChange={(e) => setCliente(e.target.value)} placeholder="Nombre del cliente" />
+                      <datalist id="al-customer-list">
+                        {customers.map((c) => (
+                          <option key={c.id} value={c.name} />
+                        ))}
+                      </datalist>
                     </div>
                   )}
                   <div className="al-field">
@@ -451,6 +637,15 @@ export function PosPage() {
         {tab === 'ventas' && (
           <section className="al-panel">
             <h3>Ventas recientes</h3>
+            {todayStats && (
+              <div className="al-summary">
+                <div className="al-summary-item"><span>Hoy</span><strong>{todayStats.count} ventas</strong></div>
+                <div className="al-summary-item"><span>Total</span><strong>{fmtARS(todayStats.total)}</strong></div>
+                {Object.entries(todayStats.byMethod).map(([m, v]) => (
+                  <div key={m} className="al-summary-item"><span>{m}</span><strong>{fmtARS(v)}</strong></div>
+                ))}
+              </div>
+            )}
             {!pos.online && <p className="al-hint">Sin conexión: se muestran las ventas guardadas localmente cuando sincronices.</p>}
             <table className="al-table">
               <thead>
@@ -473,6 +668,43 @@ export function PosPage() {
               </tbody>
             </table>
             {sales.length === 0 && <p className="al-hint">Sin ventas registradas.</p>}
+          </section>
+        )}
+
+        {tab === 'clientes' && (
+          <section className="al-panel">
+            <h3>Clientes (fiado)</h3>
+            {!pos.online && <p className="al-hint">Sin conexión: los saldos se actualizan al sincronizar.</p>}
+            <table className="al-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Deuda</th>
+                  <th>Última actividad</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {balances.map((b) => (
+                  <tr key={b.customer_id}>
+                    <td>{b.name}</td>
+                    <td className={b.debt > 0 ? 'al-prod-low' : ''}>{fmtARS(b.debt)}</td>
+                    <td>{b.last_at ? fmtFecha(b.last_at) : '—'}</td>
+                    <td>
+                      {b.debt > 0 && (
+                        <button type="button" className="al-btn" onClick={() => setPayForm({ customer: b, amount: '' })}>Cobrar</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {balances.length === 0 && <p className="al-hint">Sin clientes con fiado todavía. Vendé en fiado y acá aparece la deuda.</p>}
+            {balances.length > 0 && (
+              <div className="al-summary" style={{ marginTop: 10 }}>
+                <div className="al-summary-item"><span>Deuda total</span><strong>{fmtARS(balances.reduce((s, b) => s + Math.max(0, b.debt), 0))}</strong></div>
+              </div>
+            )}
           </section>
         )}
       </main>
@@ -547,6 +779,111 @@ export function PosPage() {
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void submitAdjust()}>Guardar</button>
               <button type="button" className="al-btn" onClick={() => setAdjustForm(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {openForm && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Abrir caja">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Abrir caja</h3>
+              <button type="button" onClick={() => setOpenForm(null)} aria-label="Cerrar">✕</button>
+            </div>
+            <div className="al-field">
+              <label>Efectivo inicial</label>
+              <input className="al-input" value={openForm.float} onChange={(e) => setOpenForm({ float: e.target.value })} placeholder="0" inputMode="decimal" autoFocus />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void doOpenShift()}>Abrir</button>
+              <button type="button" className="al-btn" onClick={() => setOpenForm(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {movForm && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Movimiento de caja">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>{movForm.kind === 'in' ? 'Ingreso' : 'Egreso'} de caja</h3>
+              <button type="button" onClick={() => setMovForm(null)} aria-label="Cerrar">✕</button>
+            </div>
+            <div className="al-field">
+              <label>Importe</label>
+              <input className="al-input" value={movForm.amount} onChange={(e) => setMovForm({ ...movForm, amount: e.target.value })} placeholder="0" inputMode="decimal" autoFocus />
+            </div>
+            <div className="al-field">
+              <label>Motivo</label>
+              <input className="al-input" value={movForm.reason} onChange={(e) => setMovForm({ ...movForm, reason: e.target.value })} placeholder="Compra de mercadería, pago a proveedor…" />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void doMovement()}>Registrar</button>
+              <button type="button" className="al-btn" onClick={() => setMovForm(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {closeForm && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Cerrar caja">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Cerrar caja</h3>
+              <button type="button" onClick={() => setCloseForm(null)} aria-label="Cerrar">✕</button>
+            </div>
+            <div className="al-field">
+              <label>Efectivo contado</label>
+              <input className="al-input" value={closeForm.counted} onChange={(e) => setCloseForm({ counted: e.target.value })} placeholder="0" inputMode="decimal" autoFocus />
+            </div>
+            <p className="al-hint">El esperado se calcula solo: inicial + ingresos − egresos + ventas en efectivo.</p>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-danger" style={{ flex: 1 }} onClick={() => void doCloseShift()}>Cerrar turno</button>
+              <button type="button" className="al-btn" onClick={() => setCloseForm(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {closeReport && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Arqueo de caja">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Arqueo de caja</h3>
+              <button type="button" onClick={() => setCloseReport(null)} aria-label="Cerrar">✕</button>
+            </div>
+            <div className="al-ticket-line"><span>Ventas</span><span>{closeReport.sales_count} · {fmtARS(closeReport.total_sales)}</span></div>
+            <div className="al-ticket-line"><span>Efectivo</span><span>{fmtARS(closeReport.cash_sales)}</span></div>
+            <div className="al-ticket-line"><span>Transferencia</span><span>{fmtARS(closeReport.transfer_sales)}</span></div>
+            <div className="al-ticket-line"><span>Tarjeta</span><span>{fmtARS(closeReport.card_sales)}</span></div>
+            <div className="al-ticket-line"><span>Fiado</span><span>{fmtARS(closeReport.fiado_sales)}</span></div>
+            <div className="al-ticket-line"><span>Ingresos / egresos</span><span>{fmtARS(closeReport.movements_in)} / {fmtARS(closeReport.movements_out)}</span></div>
+            <div className="al-ticket-sep" />
+            <div className="al-ticket-line"><span>Esperado</span><span>{fmtARS(closeReport.expected)}</span></div>
+            <div className="al-ticket-line"><span>Contado</span><span>{fmtARS(closeReport.counted)}</span></div>
+            <div className="al-ticket-line"><strong>Diferencia</strong><strong>{fmtARS(closeReport.difference)}</strong></div>
+            <div style={{ display: 'flex', marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => setCloseReport(null)}>Listo</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {payForm && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Cobrar fiado">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Cobrar a {payForm.customer.name}</h3>
+              <button type="button" onClick={() => setPayForm(null)} aria-label="Cerrar">✕</button>
+            </div>
+            <div className="al-field">
+              <label>Importe (debe {fmtARS(payForm.customer.debt)})</label>
+              <input className="al-input" value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} placeholder="0" inputMode="decimal" autoFocus />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void doPayment()}>Registrar pago</button>
+              <button type="button" className="al-btn" onClick={() => setPayForm(null)}>Cancelar</button>
             </div>
           </div>
         </div>
