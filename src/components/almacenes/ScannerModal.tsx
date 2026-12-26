@@ -12,10 +12,24 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
   React.useEffect(() => {
     const scanner = new Html5Qrcode('al-scanner-region');
     let stopped = false;
+    // Autofoco continuo (Android/Galaxy): html5-qrcode no expone focusMode,
+    // se aplica directo al track del video despues de arrancar.
+    const applyFocus = async () => {
+      const video = document.getElementById('al-scanner-region')?.querySelector('video') as HTMLVideoElement | null;
+      const track = (video?.srcObject as MediaStream | null)?.getVideoTracks?.()[0];
+      if (!track) return;
+      try {
+        await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] as any });
+      } catch {
+        try {
+          await track.applyConstraints({ advanced: [{ focusMode: 'auto' }] as any });
+        } catch { /* el track nosoporta focusMode */ }
+      }
+    };
     scanner
       .start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
+        { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+        { fps: 15, qrbox: { width: 300, height: 300 } },
         (text) => {
           if (stopped) return;
           const now = Date.now();
@@ -25,9 +39,13 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
         },
         () => { /* frame sin código: ignorar */ }
       )
+      .then(() => { void applyFocus(); })
       .catch(() => setError('No se pudo abrir la cámara. Revisá los permisos del navegador.'));
+    const onTap = () => { void applyFocus(); };
+    document.getElementById('al-scanner-region')?.addEventListener('click', onTap);
     return () => {
       stopped = true;
+      document.getElementById('al-scanner-region')?.removeEventListener('click', onTap);
       scanner.stop().catch(() => { /* ya estaba parada */ });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

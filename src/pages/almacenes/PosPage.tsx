@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
+import * as XLSX from 'xlsx';
 import './pos.css';
 
 type Tab = 'caja' | 'stock' | 'ventas' | 'clientes' | 'reportes' | 'equipo';
@@ -77,6 +78,17 @@ interface ReportMoveRow {
   amount: number;
 }
 
+interface ImportRow {
+  codigo: string;
+  nombre: string;
+  marca: string;
+  presentacion: string;
+  precio: string;
+  costo: string;
+  stock: string;
+  stock_minimo: string;
+}
+
 interface CustomerRow {
   id: string;
   name: string;
@@ -140,6 +152,8 @@ export function PosPage() {
   const [closeForm, setCloseForm] = React.useState<{ counted: string } | null>(null);
   const [closeReport, setCloseReport] = React.useState<CloseReport | null>(null);
   const [payForm, setPayForm] = React.useState<{ customer: BalanceRow; amount: string } | null>(null);
+  const [importOpen, setImportOpen] = React.useState(false);
+  const [importRows, setImportRows] = React.useState<ImportRow[]>([]);
   const [todayStats, setTodayStats] = React.useState<{ count: number; total: number; byMethod: Record<string, number> } | null>(null);
   const [addForm, setAddForm] = React.useState<{ codigo: string; nombre: string; marca: string; precio: string; stock: string } | null>(null);
   const [adjustForm, setAdjustForm] = React.useState<{ product: BPCacheRow; cantidad: string; motivo: string } | null>(null);
@@ -511,6 +525,53 @@ export function PosPage() {
     if (tab === 'reportes') void loadReport();
   }, [tab, loadReport]);
 
+  const normKey = (s: string) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+
+  const onImportFile = React.useCallback(async (file: File) => {
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
+      const pick = (row: Record<string, unknown>, keys: string[]): string => {
+        for (const k of Object.keys(row)) {
+          if (keys.includes(normKey(k))) return String(row[k] ?? '').trim();
+        }
+        return '';
+      };
+      const rows = raw
+        .map((r) => ({
+          codigo: pick(r, ['codigo', 'code', 'barcode', 'codigodebarras', 'ean']),
+          nombre: pick(r, ['nombre', 'name', 'producto', 'product', 'descripcion', 'description']),
+          marca: pick(r, ['marca', 'brand']),
+          presentacion: pick(r, ['presentacion', 'presentation', 'tamano', 'size']),
+          precio: pick(r, ['precio', 'price', 'pv', 'preciodeventa']),
+          costo: pick(r, ['costo', 'cost', 'preciocosto']),
+          stock: pick(r, ['stock', 'cantidad', 'qty']),
+          stock_minimo: pick(r, ['stockminimo', 'minimo', 'stockmin', 'reorden']),
+        }))
+        .filter((r) => r.codigo && r.nombre);
+      setImportRows(rows);
+      pos.setNotice({ kind: 'ok', text: `${rows.length} fila(s) listas para importar.` });
+    } catch {
+      pos.setNotice({ kind: 'err', text: 'No se pudo leer el archivo (¿es .xlsx/.xls/.csv?).' });
+    }
+  }, [pos]);
+
+  const doImport = React.useCallback(async () => {
+    if (!businessId || !importRows.length) return;
+    const { data, error } = await supabase.rpc('alm_import_products', { p_business_id: businessId, p_rows: importRows } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'Import falló: ' + error.message });
+      return;
+    }
+    const d = data as unknown as { inserted: number; updated: number; skipped: number };
+    setImportOpen(false);
+    setImportRows([]);
+    pos.setNotice({ kind: 'ok', text: `Import: ${d.inserted} nuevos, ${d.updated} actualizados${d.skipped ? `, ${d.skipped} omitidos` : ''}.` });
+    void pos.refresh();
+  }, [businessId, importRows, pos]);
+
   React.useEffect(() => {
     if (tab === 'equipo') void loadMembers();
   }, [tab, loadMembers]);
@@ -703,7 +764,10 @@ export function PosPage() {
 
         {tab === 'stock' && (
           <section className="al-panel">
-            <h3>Stock del negocio</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h3>Stock del negocio</h3>
+              <button type="button" className="al-btn" onClick={() => setImportOpen(true)}>Importar XLSX</button>
+            </div>
             <table className="al-table">
               <thead>
                 <tr>
@@ -1091,6 +1155,62 @@ export function PosPage() {
               <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void doPayment()}>Registrar pago</button>
               <button type="button" className="al-btn" onClick={() => setPayForm(null)}>Cancelar</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {importOpen && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Importar XLSX">
+          <div className="al-modal" style={{ maxWidth: 720 }}>
+            <div className="al-modal-head">
+              <h3>Importar productos (XLSX)</h3>
+              <button type="button" onClick={() => { setImportOpen(false); focusScan(); }} aria-label="Cerrar">✕</button>
+            </div>
+            <p className="al-hint">
+              Columnas reconocidas: código, nombre, marca, presentación, precio, costo, stock, stock mínimo (también en inglés).
+              El stock se fija al alta; al re-importar no se pisa el stock existente.
+            </p>
+            <input
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              className="al-input"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void onImportFile(f);
+              }}
+            />
+            {importRows.length > 0 && (
+              <>
+                <table className="al-table" style={{ marginTop: 10 }}>
+                  <thead>
+                    <tr>
+                      <th>Código</th>
+                      <th>Nombre</th>
+                      <th>Marca</th>
+                      <th>Precio</th>
+                      <th>Stock</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importRows.slice(0, 8).map((r, i) => (
+                      <tr key={i}>
+                        <td>{r.codigo}</td>
+                        <td>{r.nombre}</td>
+                        <td>{r.marca}</td>
+                        <td>{r.precio}</td>
+                        <td>{r.stock}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                  <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void doImport()}>
+                    Importar {importRows.length} productos
+                  </button>
+                  <button type="button" className="al-btn" onClick={() => { setImportOpen(false); setImportRows([]); }}>Cancelar</button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
