@@ -353,18 +353,7 @@ export function PosPage() {
     if (tab === 'ventas') void loadSales();
   }, [tab, loadSales]);
 
-  // Enter con el ticket abierto = imprimir (el diálogo del navegador es inevitable)
-  React.useEffect(() => {
-    if (!receipt) return;
-    const h = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        window.print();
-      }
-    };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [receipt]);
+  // (el Enter/Imprimir del ticket vive ahora en el teclado global, más abajo)
 
   React.useEffect(() => {
     void loadShift();
@@ -661,6 +650,94 @@ export function PosPage() {
     } as any);
     if (error) pos.setNotice({ kind: 'err', text: 'No se pudo guardar el acceso: ' + error.message });
   }, [businessId, permsMap, pos]);
+
+  // ── Teclado global + gesto de atrás (swipe) ─────────────────────────────
+  // Enter = confirmar lo que haya abierto (guardar/cobrar/imprimir) esté o no
+  // el foco en un campo; Esc = cerrar popups y vaciar el carrito; la pistola
+  // escribe el código aunque el foco esté en otra parte; el swipe de atrás
+  // de Android cierra el popup abierto (history push/pop).
+  const anyModal = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen);
+  const scanBuf = React.useRef('');
+  const pushedRef = React.useRef(false);
+
+  const closeAllModals = React.useCallback(() => {
+    setReceipt(null); setScannerOpen(false); setOpenForm(null); setAddForm(null);
+    setAdjustForm(null); setMovForm(null); setCloseForm(null); setCloseReport(null);
+    setPayForm(null); setImportOpen(false);
+  }, []);
+
+  React.useEffect(() => {
+    if (anyModal && !pushedRef.current) {
+      pushedRef.current = true;
+      window.history.pushState({ almModal: true }, '');
+    } else if (!anyModal && pushedRef.current) {
+      pushedRef.current = false;
+      window.history.back();
+    }
+  }, [anyModal]);
+
+  React.useEffect(() => {
+    const onPop = () => { pushedRef.current = false; closeAllModals(); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [closeAllModals]);
+
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const editable = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+      const inScanField = t === scanRef.current || t === stockScanRef.current;
+
+      if (e.key === 'Escape') {
+        if (receipt) setReceipt(null);
+        else if (scannerOpen) setScannerOpen(false);
+        else if (openForm) setOpenForm(null);
+        else if (addForm) setAddForm(null);
+        else if (adjustForm) setAdjustForm(null);
+        else if (movForm) setMovForm(null);
+        else if (closeForm) setCloseForm(null);
+        else if (closeReport) setCloseReport(null);
+        else if (payForm) setPayForm(null);
+        else if (importOpen) setImportOpen(false);
+        else if (tab === 'caja' && pos.cart.length) pos.clearCart();
+        return;
+      }
+
+      if (e.key !== 'Enter') {
+        // pistola sin foco en campo: los dígitos van a un buffer interno
+        if (!editable && e.key.length === 1 && /\d/.test(e.key)) scanBuf.current += e.key;
+        else scanBuf.current = '';
+        return;
+      }
+
+      const code = scanBuf.current;
+      scanBuf.current = '';
+      if (code.length >= 4) {
+        if (tab === 'stock') {
+          const p = pos.products.find((x) => x.codigo === code || x.codigo_interno === code);
+          if (p) setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' });
+          else pos.setNotice({ kind: 'err', text: `No hay producto con el código ${code}. Dale de alta con + Producto.` });
+        } else if (tab === 'caja') {
+          void pos.addByCode(code, handleMiss);
+        }
+        return;
+      }
+      if (receipt) { window.print(); return; }
+      if (scannerOpen) return;
+      if (openForm) { void doOpenShift(); return; }
+      if (addForm) { void submitAdd(); return; }
+      if (adjustForm) { void submitAdjust(); return; }
+      if (movForm) { void doMovement(); return; }
+      if (closeForm) { void doCloseShift(); return; }
+      if (payForm) { void doPayment(); return; }
+      if (importOpen) return;
+      if (closeReport) { setCloseReport(null); return; }
+      if (inScanField && scan.trim()) return; // el campo de scan ya maneja su propio Enter
+      if (tab === 'caja' && pos.cart.length) void onCobrar();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [receipt, scannerOpen, openForm, addForm, adjustForm, movForm, closeForm, closeReport, payForm, importOpen, tab, pos, scan, handleMiss, submitAdd, submitAdjust, doOpenShift, doMovement, doCloseShift, doPayment, onCobrar]);
 
   const doAddMember = React.useCallback(async () => {
     if (!businessId || !memberForm) return;
@@ -992,7 +1069,10 @@ export function PosPage() {
           <section className="al-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <h3>Stock del negocio</h3>
-              <button type="button" className="al-btn" onClick={() => setImportOpen(true)}>Importar XLSX</button>
+              <span style={{ display: 'inline-flex', gap: 8 }}>
+                <button type="button" className="al-btn" onClick={() => setAddForm({ codigo: '', nombre: '', marca: '', precio: '', stock: '' })}>+ Producto</button>
+                <button type="button" className="al-btn" onClick={() => setImportOpen(true)}>Importar XLSX</button>
+              </span>
             </div>
             <div className="al-scan-row" style={{ marginTop: 10 }}>
               <input
