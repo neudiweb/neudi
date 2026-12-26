@@ -5,6 +5,9 @@
 
 alter table public.business_members add column if not exists section_perms text[];
 
+-- el stock puede quedar en negativo (venta de lo que no estaba cargado)
+alter table public.business_products drop constraint if exists business_products_stock_check;
+
 create or replace function public.alm_set_member_perms(
   p_business_id uuid,
   p_member_user_id uuid,
