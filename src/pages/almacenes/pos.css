@@ -171,6 +171,30 @@
 .al-menu-type { font-size: 11px; font-weight: 600; color: var(--al-ink-soft); }
 .al-menu-create { color: var(--al-primary); border-top: 1px solid var(--al-hairline); }
 
+/* ---- Menú hamburguesa (drawer) ---- */
+.al-hamb { font-size: 16px; padding: 6px 10px; }
+.al-shift-till { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--al-ink-soft); }
+.al-drawer-backdrop { position: fixed; inset: 0; background: rgba(15, 25, 32, 0.45); z-index: 60; }
+.al-drawer {
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 61;
+  width: 280px; max-width: 85vw; background: var(--al-surface);
+  border-right: 1px solid var(--al-hairline); box-shadow: 8px 0 24px rgba(15, 25, 32, 0.18);
+  padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+}
+.al-drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 10px; }
+.al-drawer-head button { border: none; background: transparent; cursor: pointer; font-size: 14px; color: var(--al-ink-soft); }
+.al-drawer-nav { display: flex; flex-direction: column; gap: 2px; }
+.al-drawer-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  width: 100%; padding: 10px 10px; border: none; background: transparent; cursor: pointer;
+  font-size: 14px; font-weight: 600; color: var(--al-ink); text-align: left; text-decoration: none;
+  border-radius: 8px;
+}
+.al-drawer-item:hover { background: var(--al-bg); }
+.al-drawer-active { background: var(--al-primary-soft); color: var(--al-primary); }
+.al-drawer-sep { height: 1px; background: var(--al-hairline); margin: 8px 0; }
+.al-drawer-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--al-ink-soft); padding: 0 10px 4px; }
+
 /* ---- Barra de turno de caja ---- */
 .al-shift-bar {
   display: flex; gap: 8px; flex-wrap: wrap; align-items: center;

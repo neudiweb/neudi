@@ -17,6 +17,7 @@ export interface CheckoutPayment {
   descuento: number;
   customer_name?: string;
   notes?: string;
+  till?: number;
 }
 
 export interface ReceiptInfo {
@@ -110,6 +111,7 @@ export function usePos(businessId: string | null) {
         p_payment: r.payment,
         p_customer_name: r.customer_name,
         p_notes: r.notes,
+        p_till: r.till ?? 1,
       } as any);
       if (error) {
         try {
@@ -229,6 +231,7 @@ export function usePos(businessId: string | null) {
           p_payment: { method: p.method, pagado: p.pagado, descuento: p.descuento },
           p_customer_name: p.customer_name ?? '',
           p_notes: p.notes ?? '',
+          p_till: p.till ?? 1,
         } as any);
         setBusy(false);
         if (error) {
@@ -248,6 +251,7 @@ export function usePos(businessId: string | null) {
         subtotal,
         customer_name: p.customer_name ?? '',
         notes: p.notes ?? '',
+        till: p.till ?? 1,
         created_at: new Date().toISOString(),
         status: 'pending',
       };

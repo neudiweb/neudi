@@ -37,6 +37,7 @@ export interface OutboxRow {
   subtotal: number;
   customer_name: string;
   notes: string;
+  till?: number;
   created_at: string;
   status: 'pending' | 'error';
   error?: string;

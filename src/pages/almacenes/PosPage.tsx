@@ -6,7 +6,7 @@ import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
 import './pos.css';
 
-type Tab = 'caja' | 'stock' | 'ventas' | 'clientes';
+type Tab = 'caja' | 'stock' | 'ventas' | 'clientes' | 'reportes' | 'equipo';
 
 interface ReceiptLine {
   nombre: string;
@@ -41,6 +41,40 @@ interface ShiftRow {
   id: string;
   opened_at: string;
   opening_float: number;
+  till?: number;
+}
+
+interface MemberRow {
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: 'OWNER' | 'ADMIN' | 'STAFF';
+  created_at: string;
+}
+
+interface ReportShiftRow {
+  id: string;
+  till: number;
+  opened_at: string;
+  closed_at: string | null;
+  opening_float: number;
+  expected_cash: number;
+  counted_cash: number | null;
+  difference: number | null;
+  total_sales: number;
+  sales_count: number;
+}
+
+interface ReportSaleRow {
+  till: number;
+  total: number;
+  payment_method: string;
+}
+
+interface ReportMoveRow {
+  shift_id: string;
+  kind: 'in' | 'out';
+  amount: number;
 }
 
 interface CustomerRow {
@@ -89,8 +123,16 @@ export function PosPage() {
   const [sales, setSales] = React.useState<SaleRow[]>([]);
   const [receipt, setReceipt] = React.useState<ReceiptData | null>(null);
   const [scannerOpen, setScannerOpen] = React.useState(false);
-  const [bizMenuOpen, setBizMenuOpen] = React.useState(false);
   const [shift, setShift] = React.useState<ShiftRow | null>(null);
+  const [openShifts, setOpenShifts] = React.useState<Record<number, ShiftRow>>({});
+  const [till, setTill] = React.useState(1);
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [members, setMembers] = React.useState<MemberRow[]>([]);
+  const [memberForm, setMemberForm] = React.useState<{ email: string; role: 'STAFF' | 'ADMIN' } | null>(null);
+  const [reportDay, setReportDay] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [reportSales, setReportSales] = React.useState<ReportSaleRow[]>([]);
+  const [reportShifts, setReportShifts] = React.useState<ReportShiftRow[]>([]);
+  const [reportMoves, setReportMoves] = React.useState<ReportMoveRow[]>([]);
   const [customers, setCustomers] = React.useState<CustomerRow[]>([]);
   const [balances, setBalances] = React.useState<BalanceRow[]>([]);
   const [openForm, setOpenForm] = React.useState<{ float: string } | null>(null);
@@ -153,13 +195,21 @@ export function PosPage() {
     if (!businessId || !navigator.onLine) return;
     const { data } = await supabase
       .from('cash_shifts')
-      .select('id, opened_at, opening_float')
+      .select('id, opened_at, opening_float, till')
       .eq('business_id', businessId)
       .is('closed_at', null)
-      .order('opened_at', { ascending: false })
-      .limit(1);
-    setShift((data?.[0] as ShiftRow | undefined) ?? null);
+      .order('opened_at', { ascending: false });
+    const map: Record<number, ShiftRow> = {};
+    for (const r of (data ?? []) as unknown as ShiftRow[]) {
+      const t = r.till ?? 1;
+      if (!(t in map)) map[t] = r;
+    }
+    setOpenShifts(map);
   }, [businessId]);
+
+  React.useEffect(() => {
+    setShift(openShifts[till] ?? null);
+  }, [openShifts, till]);
 
   const loadClientes = React.useCallback(async () => {
     if (!businessId || !navigator.onLine) return;
@@ -188,6 +238,7 @@ export function PosPage() {
     const { error } = await supabase.rpc('alm_open_shift', {
       p_business_id: businessId,
       p_opening_float: openForm.float.trim() === '' ? 0 : Number(openForm.float),
+      p_till: till,
     } as any);
     if (error) {
       pos.setNotice({ kind: 'err', text: 'No se pudo abrir la caja: ' + error.message });
@@ -210,6 +261,7 @@ export function PosPage() {
       p_kind: movForm.kind,
       p_amount: amount,
       p_reason: movForm.reason,
+      p_till: till,
     } as any);
     if (error) {
       pos.setNotice({ kind: 'err', text: 'No se pudo registrar el movimiento: ' + error.message });
@@ -316,7 +368,7 @@ export function PosPage() {
       pos.setNotice({ kind: 'err', text: 'En fiado indicá el nombre del cliente.' });
       return;
     }
-    const info: ReceiptInfo | null = await pos.checkout({ method, pagado: pag, descuento: desc, customer_name: cliente, notes: '' });
+    const info: ReceiptInfo | null = await pos.checkout({ method, pagado: pag, descuento: desc, customer_name: cliente, notes: '', till });
     if (!info) return;
     setPagado('');
     setDescuento('');
@@ -387,11 +439,88 @@ export function PosPage() {
     void pos.refresh();
   }, [adjustForm, businessId, pos]);
 
+  const loadReport = React.useCallback(async () => {
+    if (!businessId || !navigator.onLine) return;
+    const start = new Date(reportDay + 'T00:00:00');
+    const end = new Date(reportDay + 'T23:59:59.999');
+    const [s, sh] = await Promise.all([
+      supabase
+        .from('sales')
+        .select('till, total, payment_method')
+        .eq('business_id', businessId)
+        .eq('status', 'completed')
+        .gte('created_at', start.toISOString())
+        .lte('created_at', end.toISOString()),
+      supabase
+        .from('cash_shifts')
+        .select('id, till, opened_at, closed_at, opening_float, expected_cash, counted_cash, difference, total_sales, sales_count')
+        .eq('business_id', businessId)
+        .or(`opened_at.gte.${start.toISOString()},opened_at.lte.${end.toISOString()}`),
+    ]);
+    setReportSales((s.data ?? []) as unknown as ReportSaleRow[]);
+    const shifts = (sh.data ?? []) as unknown as ReportShiftRow[];
+    setReportShifts(shifts);
+    if (shifts.length) {
+      const { data: mv } = await supabase
+        .from('cash_movements')
+        .select('shift_id, kind, amount')
+        .in('shift_id', shifts.map((x) => x.id));
+      setReportMoves((mv ?? []) as unknown as ReportMoveRow[]);
+    } else {
+      setReportMoves([]);
+    }
+  }, [businessId, reportDay]);
+
+  const loadMembers = React.useCallback(async () => {
+    if (!businessId || !navigator.onLine) return;
+    const { data, error } = await supabase.rpc('get_business_members', { p_business_id: businessId } as any);
+    if (!error) setMembers((data ?? []) as unknown as MemberRow[]);
+  }, [businessId]);
+
+  const doAddMember = React.useCallback(async () => {
+    if (!businessId || !memberForm) return;
+    const { error } = await supabase.rpc('add_business_member_by_email', {
+      p_business_id: businessId,
+      p_email: memberForm.email,
+      p_role: memberForm.role,
+    } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo agregar: ' + error.message });
+      return;
+    }
+    setMemberForm(null);
+    pos.setNotice({ kind: 'ok', text: 'Empleado agregado.' });
+    void loadMembers();
+  }, [businessId, memberForm, pos, loadMembers]);
+
+  const doRemoveMember = React.useCallback(async (userId: string) => {
+    if (!businessId) return;
+    const { error } = await supabase.rpc('remove_business_member', {
+      p_business_id: businessId,
+      p_member_user_id: userId,
+    } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo quitar: ' + error.message });
+      return;
+    }
+    pos.setNotice({ kind: 'ok', text: 'Miembro quitado.' });
+    void loadMembers();
+  }, [businessId, pos, loadMembers]);
+
+  React.useEffect(() => {
+    if (tab === 'reportes') void loadReport();
+  }, [tab, loadReport]);
+
+  React.useEffect(() => {
+    if (tab === 'equipo') void loadMembers();
+  }, [tab, loadMembers]);
+
   const almBusinesses = businesses.filter((b) => b.productCode === 'almacenes');
 
   return (
     <div className="al-root">
       <header className="al-head al-no-print">
+        <button type="button" className="al-btn al-btn-ghost al-hamb" onClick={() => setDrawerOpen(true)} aria-label="Abrir menú">☰</button>
         <div className="al-brand">
           <span className="al-brand-dot" />
           Neudi Almacenes
@@ -412,42 +541,6 @@ export function PosPage() {
           <span className="al-badge">{almBiz?.name ?? '—'}</span>
         )}
         <div className="al-head-spacer" />
-        <div style={{ position: 'relative' }}>
-          <button type="button" className="al-btn" onClick={() => setBizMenuOpen((v) => !v)} aria-label="Mis negocios" aria-expanded={bizMenuOpen}>
-            Mis negocios ▾
-          </button>
-          {bizMenuOpen && (
-            <>
-              <div style={{ position: 'fixed', inset: 0, zIndex: 40 }} onClick={() => setBizMenuOpen(false)} />
-              <div className="al-menu al-no-print" role="menu">
-                <div className="al-menu-head">Mis negocios ({businesses.length})</div>
-                {businesses.map((b) => (
-                  <button
-                    key={b.businessId}
-                    type="button"
-                    role="menuitem"
-                    className={`al-menu-item ${b.businessId === businessId ? 'al-menu-item-active' : ''}`}
-                    onClick={() => {
-                      setBizMenuOpen(false);
-                      // Escritura de preferencia + navegacion sincronicas: si
-                      // fuera async, el load del destino leeria la preferencia
-                      // vieja y TypeHostRedirect rebotaria a /almacenes.
-                      try {
-                        if (user?.id) window.localStorage.setItem(`selectedBusinessId:${user.id}`, b.businessId);
-                        window.sessionStorage.setItem('selectedBusinessId', b.businessId);
-                      } catch { /* storage no disponible */ }
-                      window.location.href = b.productCode === 'almacenes' ? '/almacenes' : '/agenda';
-                    }}
-                  >
-                    <span className="al-menu-name">{b.name}</span>
-                    <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
-                  </button>
-                ))}
-                <a className="al-menu-item al-menu-create" href="/onboarding">+ Crear negocio</a>
-              </div>
-            </>
-          )}
-        </div>
         <span className={`al-badge ${pos.online ? 'al-badge-on' : 'al-badge-off'}`}>
           {pos.online ? '● Online' : '● Offline'}
         </span>
@@ -457,22 +550,27 @@ export function PosPage() {
           </button>
         )}
         <button type="button" className="al-btn al-btn-ghost" onClick={() => void pos.refresh()}>↻ Stock</button>
-        <button type="button" className="al-btn al-btn-ghost" onClick={() => void logout()}>Salir</button>
       </header>
-
-      <nav className="al-tabs al-no-print">
-        {(['caja', 'stock', 'ventas', 'clientes'] as Tab[]).map((t) => (
-          <button key={t} type="button" className={`al-tab ${tab === t ? 'al-tab-active' : ''}`} onClick={() => setTab(t)}>
-            {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas', clientes: 'Clientes' }[t]}
-          </button>
-        ))}
-      </nav>
 
       <main className="al-main">
         {tab === 'caja' && (
           <div className="al-pos-grid">
             <section className="al-panel">
               <div className="al-shift-bar">
+                <label className="al-shift-till">
+                  Caja
+                  <select
+                    className="al-input"
+                    style={{ width: 'auto', padding: '4px 8px' }}
+                    value={till}
+                    onChange={(e) => setTill(Number(e.target.value))}
+                    aria-label="Caja"
+                  >
+                    {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
                 {shift ? (
                   <>
                     <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)}</span>
@@ -707,6 +805,114 @@ export function PosPage() {
             )}
           </section>
         )}
+
+        {tab === 'reportes' && (
+          <section className="al-panel">
+            <h3>Reporte por día</h3>
+            <div className="al-field" style={{ maxWidth: 240 }}>
+              <label>Día</label>
+              <input type="date" className="al-input" value={reportDay} onChange={(e) => setReportDay(e.target.value)} />
+            </div>
+            {!pos.online && <p className="al-hint">Sin conexión: el reporte se actualiza al reconectar.</p>}
+            {(() => {
+              const tills = Array.from(new Set([...reportSales.map((s) => s.till), ...reportShifts.map((s) => s.till)])).sort((a, b) => a - b);
+              const grand = reportSales.reduce((s, r) => s + Number(r.total), 0);
+              return (
+                <>
+                  <div className="al-summary">
+                    <div className="al-summary-item"><span>Total del día</span><strong>{fmtARS(grand)}</strong></div>
+                    <div className="al-summary-item"><span>Ventas</span><strong>{reportSales.length}</strong></div>
+                  </div>
+                  {tills.map((t) => {
+                    const sals = reportSales.filter((r) => r.till === t);
+                    const tTotal = sals.reduce((s, r) => s + Number(r.total), 0);
+                    const byM: Record<string, number> = {};
+                    for (const r of sals) byM[r.payment_method] = (byM[r.payment_method] ?? 0) + Number(r.total);
+                    const shs = reportShifts.filter((r) => r.till === t);
+                    return (
+                      <div key={t} className="al-panel" style={{ marginTop: 10, padding: 12 }}>
+                        <strong>Caja {t}</strong>
+                        <div className="al-summary">
+                          <div className="al-summary-item"><span>Ventas</span><strong>{sals.length} · {fmtARS(tTotal)}</strong></div>
+                          {Object.entries(byM).map(([m, v]) => (
+                            <div key={m} className="al-summary-item"><span>{m}</span><strong>{fmtARS(v)}</strong></div>
+                          ))}
+                        </div>
+                        {shs.map((sh) => (
+                          <div key={sh.id} className="al-ticket-line">
+                            <span>Turno {fmtFecha(sh.opened_at)} → {sh.closed_at ? fmtFecha(sh.closed_at) : 'abierto'}</span>
+                            <span>
+                              {sh.closed_at
+                                ? `esp ${fmtARS(sh.expected_cash)} · cont ${fmtARS(sh.counted_cash ?? 0)} · dif ${fmtARS(sh.difference ?? 0)}`
+                                : `abierto · inicial ${fmtARS(sh.opening_float)}`}
+                            </span>
+                          </div>
+                        ))}
+                        {shs.length === 0 && <p className="al-hint">Sin turnos ese día.</p>}
+                      </div>
+                    );
+                  })}
+                </>
+              );
+            })()}
+          </section>
+        )}
+
+        {tab === 'equipo' && (
+          <section className="al-panel">
+            <h3>Equipo</h3>
+            {!pos.online && <p className="al-hint">Sin conexión.</p>}
+            {almBiz?.role === 'OWNER' && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                <input
+                  className="al-input"
+                  style={{ flex: 1, minWidth: 200 }}
+                  placeholder="Email del empleado (debe tener cuenta Neudi)"
+                  value={memberForm?.email ?? ''}
+                  onChange={(e) => setMemberForm({ email: e.target.value, role: memberForm?.role ?? 'STAFF' })}
+                />
+                <select
+                  className="al-input"
+                  style={{ width: 'auto' }}
+                  value={memberForm?.role ?? 'STAFF'}
+                  onChange={(e) => setMemberForm({ email: memberForm?.email ?? '', role: e.target.value as 'STAFF' | 'ADMIN' })}
+                >
+                  <option value="STAFF">STAFF</option>
+                  <option value="ADMIN">ADMIN</option>
+                </select>
+                <button type="button" className="al-btn al-btn-primary" onClick={() => void doAddMember()}>Agregar</button>
+              </div>
+            )}
+            <table className="al-table">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Email</th>
+                  <th>Rol</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m) => (
+                  <tr key={m.user_id}>
+                    <td>{m.full_name}</td>
+                    <td>{m.email}</td>
+                    <td>{m.role}</td>
+                    <td>
+                      {almBiz?.role === 'OWNER' && m.user_id !== user?.id && (
+                        <button type="button" className="al-btn al-btn-danger" onClick={() => void doRemoveMember(m.user_id)}>Quitar</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {members.length === 0 && <p className="al-hint">Sin miembros todavía.</p>}
+            <p className="al-hint" style={{ marginTop: 8 }}>
+              Cada turno queda a nombre de quien lo abre (la caja se asigna al empleado al abrir su turno).
+            </p>
+          </section>
+        )}
       </main>
 
       {pos.notice && (
@@ -917,6 +1123,53 @@ export function PosPage() {
               <button type="button" className="al-btn" onClick={() => { setReceipt(null); focusScan(); }}>Cerrar</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {drawerOpen && (
+        <div className="al-no-print">
+          <div className="al-drawer-backdrop" onClick={() => setDrawerOpen(false)} />
+          <aside className="al-drawer" role="dialog" aria-label="Menú principal">
+            <div className="al-drawer-head">
+              <strong>Neudi Almacenes</strong>
+              <button type="button" onClick={() => setDrawerOpen(false)} aria-label="Cerrar menú">✕</button>
+            </div>
+            <nav className="al-drawer-nav">
+              {([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes'], ['reportes', 'Reportes'], ['equipo', 'Equipo']] as [Tab, string][]).map(([t, label]) => (
+                <button
+                  key={t}
+                  type="button"
+                  className={`al-drawer-item ${tab === t ? 'al-drawer-active' : ''}`}
+                  onClick={() => { setTab(t); setDrawerOpen(false); }}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <div className="al-drawer-sep" />
+            <div className="al-drawer-title">Mis negocios</div>
+            {businesses.map((b) => (
+              <button
+                key={b.businessId}
+                type="button"
+                className={`al-drawer-item ${b.businessId === businessId ? 'al-drawer-active' : ''}`}
+                onClick={() => {
+                  // preferencia + navegacion sincronicas (evita rebote de TypeHostRedirect)
+                  try {
+                    if (user?.id) window.localStorage.setItem(`selectedBusinessId:${user.id}`, b.businessId);
+                    window.sessionStorage.setItem('selectedBusinessId', b.businessId);
+                  } catch { /* storage no disponible */ }
+                  window.location.href = b.productCode === 'almacenes' ? '/almacenes' : '/agenda';
+                }}
+              >
+                <span>{b.name}</span>
+                <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacenes' : 'Agenda'}</span>
+              </button>
+            ))}
+            <a className="al-drawer-item" href="/onboarding">+ Crear negocio</a>
+            <div className="al-drawer-sep" />
+            <button type="button" className="al-drawer-item" onClick={() => void logout()}>Salir</button>
+          </aside>
         </div>
       )}
     </div>
