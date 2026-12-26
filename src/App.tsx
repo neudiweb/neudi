@@ -58,12 +58,12 @@ function LegacyDashboardRedirect() {
   return <Navigate to={`${rest ? `/${rest}` : '/agenda'}${location.search}`} replace />;
 }
 
-// En el subdominio almacenes.neudiweb.com, la entrada es el módulo
+// En el subdominio almacen.neudiweb.com, la entrada es el módulo
 // Almacenes (mismo build que agenda; agenda.neudiweb.com no se ve afectado).
 function AlmacenesHostRedirect() {
   const location = useLocation();
   if (
-    window.location.hostname === 'almacenes.neudiweb.com' &&
+    window.location.hostname === 'almacen.neudiweb.com' &&
     !location.pathname.startsWith('/almacenes')
   ) {
     return <Navigate to="/almacenes" replace />;
