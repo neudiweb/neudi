@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
-import { Menu, Moon, Sun, X, RefreshCw, ChevronDown } from 'lucide-react';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -28,6 +28,7 @@ interface ReceiptData {
   total: number;
   pagado: number;
   offline: boolean;
+  till?: number;
 }
 
 interface SaleRow {
@@ -37,6 +38,7 @@ interface SaleRow {
   payment_method: string;
   customer_name: string;
   status: string;
+  till?: number;
 }
 
 interface ShiftRow {
@@ -119,6 +121,71 @@ interface CloseReport {
 const fmtARS = (n: number) => '$' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
 const fmtFecha = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+const SECTIONS = ['stock', 'ventas', 'clientes', 'reportes', 'equipo'] as const;
+
+// Selector de día propio (el date nativo del navegador se ve mal y no hay que usarlo)
+function DayPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [month, setMonth] = React.useState(value.slice(0, 7));
+  React.useEffect(() => setMonth(value.slice(0, 7)), [value]);
+  const yy = Number(month.slice(0, 4));
+  const mm = Number(month.slice(5, 7));
+  const pad = (new Date(yy, mm - 1, 1).getDay() + 6) % 7;
+  const dim = new Date(yy, mm, 0).getDate();
+  const cells: (number | null)[] = [
+    ...Array.from({ length: pad }, () => null),
+    ...Array.from({ length: dim }, (_, i) => i + 1),
+  ];
+  const shift = (d: number) => {
+    const dt = new Date(yy, mm - 1 + d, 1);
+    setMonth(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`);
+  };
+  const monthName = new Date(yy, mm - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+  return (
+    <div className="al-dp">
+      <button type="button" className="al-btn al-dp-btn" onClick={() => setOpen((v) => !v)} aria-label="Elegir día">
+        {value.split('-').reverse().join('/')}
+      </button>
+      {open && (
+        <div className="al-dp-pop al-no-print">
+          <div className="al-dp-head">
+            <button type="button" onClick={() => shift(-1)} aria-label="Mes anterior"><ChevronLeft size={14} /></button>
+            <strong>{monthName}</strong>
+            <button type="button" onClick={() => shift(1)} aria-label="Mes siguiente"><ChevronRight size={14} /></button>
+          </div>
+          <div className="al-dp-grid">
+            {['lu', 'ma', 'mi', 'ju', 'vi', 'sa', 'do'].map((d) => (
+              <span key={d} className="al-dp-dow">{d}</span>
+            ))}
+            {cells.map((c, i) =>
+              c === null ? (
+                <span key={`p${i}`} />
+              ) : (
+                <button
+                  key={c}
+                  type="button"
+                  className={`al-dp-day ${value === `${month}-${String(c).padStart(2, '0')}` ? 'al-dp-active' : ''}`}
+                  onClick={() => { onChange(`${month}-${String(c).padStart(2, '0')}`); setOpen(false); }}
+                >
+                  {c}
+                </button>
+              )
+            )}
+          </div>
+          <div className="al-dp-foot">
+            <button type="button" onClick={() => setOpen(false)}>Cerrar</button>
+            <button type="button" onClick={() => {
+              const t = new Date();
+              onChange(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`);
+              setOpen(false);
+            }}>Hoy</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PosPage() {
   const { user, logout } = useAuth();
   const businesses = user?.businesses ?? [];
@@ -174,6 +241,7 @@ export function PosPage() {
   }, [user]);
   const [members, setMembers] = React.useState<MemberRow[]>([]);
   const [memberForm, setMemberForm] = React.useState<{ email: string; role: 'STAFF' | 'ADMIN' } | null>(null);
+  const [permsMap, setPermsMap] = React.useState<Record<string, string[] | null>>({});
   const [reportDay, setReportDay] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [reportSales, setReportSales] = React.useState<ReportSaleRow[]>([]);
   const [reportShifts, setReportShifts] = React.useState<ReportShiftRow[]>([]);
@@ -214,7 +282,7 @@ export function PosPage() {
     if (!businessId || !navigator.onLine) return;
     const { data, error } = await supabase
       .from('sales')
-      .select('id, created_at, total, payment_method, customer_name, status')
+      .select('id, created_at, total, payment_method, customer_name, status, till')
       .eq('business_id', businessId)
       .order('created_at', { ascending: false })
       .limit(40);
@@ -410,6 +478,7 @@ export function PosPage() {
       total: Number(s.total),
       pagado: Number(s.pagado),
       offline: false,
+      till: s.till ?? 1,
     });
   }, [almBiz]);
 
@@ -445,6 +514,7 @@ export function PosPage() {
         total: info.total,
         pagado: pag,
         offline: true,
+        till,
       });
     } else {
       await openReceiptFromSale(info.saleId);
@@ -536,6 +606,43 @@ export function PosPage() {
     const { data, error } = await supabase.rpc('get_business_members', { p_business_id: businessId } as any);
     if (!error) setMembers((data ?? []) as unknown as MemberRow[]);
   }, [businessId]);
+
+  const loadPerms = React.useCallback(async () => {
+    if (!businessId || !navigator.onLine) return;
+    const { data } = await supabase.rpc('alm_member_perms', { p_business_id: businessId } as any);
+    const rows = (data ?? []) as unknown as { user_id: string; perms: string[] | null }[];
+    const map: Record<string, string[] | null> = {};
+    for (const r of rows) map[r.user_id] = r.perms;
+    setPermsMap(map);
+  }, [businessId]);
+
+  React.useEffect(() => {
+    void loadPerms();
+  }, [loadPerms]);
+
+  // Acceso por sección: null = todo; si hay lista, solo lo listado (caja siempre)
+  const can = React.useCallback((s: string) => {
+    if (s === 'caja') return true;
+    const p = permsMap[user?.id ?? ''];
+    return !p ? true : p.includes(s);
+  }, [permsMap, user]);
+
+  React.useEffect(() => {
+    if (!can(tab)) setTab('caja');
+  }, [tab, can]);
+
+  const togglePerm = React.useCallback(async (userId: string, section: string) => {
+    if (!businessId) return;
+    const cur = permsMap[userId] ?? [...SECTIONS];
+    const next = cur.includes(section) ? cur.filter((s) => s !== section) : [...cur, section];
+    setPermsMap((m) => ({ ...m, [userId]: next }));
+    const { error } = await supabase.rpc('alm_set_member_perms', {
+      p_business_id: businessId,
+      p_member_user_id: userId,
+      p_perms: next,
+    } as any);
+    if (error) pos.setNotice({ kind: 'err', text: 'No se pudo guardar el acceso: ' + error.message });
+  }, [businessId, permsMap, pos]);
 
   const doAddMember = React.useCallback(async () => {
     if (!businessId || !memberForm) return;
@@ -629,15 +736,11 @@ export function PosPage() {
         <div className="al-brand">
           <span className="al-brand-biz">{almBiz?.name ?? '—'}</span>
           <span className="al-brand-neudi">Neudi</span>
-          <span className="al-brand-sub">almacén</span>
         </div>
         <div className="al-head-spacer" />
         <button type="button" className="al-btn al-btn-ghost al-icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-label="Cambiar tema">
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
-        <span className={`al-badge ${pos.online ? 'al-badge-on' : 'al-badge-off'}`}>
-          {pos.online ? 'Online' : 'Offline'}
-        </span>
         {pos.pending > 0 && (
           <button type="button" className="al-badge al-badge-pending" onClick={() => { void pos.syncOutbox(); void pos.refresh(); }}>
             {pos.pending} sin sincronizar
@@ -682,7 +785,7 @@ export function PosPage() {
                 <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú"><X size={16} /></button>
               </div>
               <nav className="al-drawer-nav">
-                {([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes'], ['reportes', 'Reportes'], ['equipo', 'Equipo']] as [Tab, string][]).map(([t, label]) => (
+                {(([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes'], ['reportes', 'Reportes'], ['equipo', 'Equipo']] as [Tab, string][]).filter(([t]) => can(t))).map(([t, label]) => (
                   <button
                     key={t}
                     type="button"
@@ -700,7 +803,7 @@ export function PosPage() {
         )}
         <div className="al-content">
           <nav className="al-tabs al-no-print">
-            {(['caja', 'stock', 'ventas'] as const).map((t) => (
+            {(['caja', 'stock', 'ventas'] as const).filter((t) => can(t)).map((t) => (
               <button key={t} type="button" className={`al-tab ${tab === t ? 'al-tab-active' : ''}`} onClick={() => setTab(t)}>
                 {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas' }[t]}
               </button>
@@ -728,8 +831,10 @@ export function PosPage() {
                 {shift ? (
                   <>
                     <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)}</span>
-                    <button type="button" className="al-btn al-btn-ico" aria-label="Egreso" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>−</button>
-                    <button type="button" className="al-btn al-btn-ico" aria-label="Ingreso" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+</button>
+                    <span className="al-shift-movs">
+                      <button type="button" className="al-btn al-btn-ico" aria-label="Egreso" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>−</button>
+                      <button type="button" className="al-btn al-btn-ico" aria-label="Ingreso" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+</button>
+                    </span>
                     <button type="button" className="al-btn al-btn-danger" onClick={() => setCloseForm({ counted: '' })}>Cerrar caja</button>
                   </>
                 ) : (
@@ -910,6 +1015,7 @@ export function PosPage() {
               <thead>
                 <tr>
                   <th>Fecha</th>
+                  <th>Caja</th>
                   <th>Método</th>
                   <th>Total</th>
                   <th />
@@ -919,6 +1025,7 @@ export function PosPage() {
                 {sales.map((s) => (
                   <tr key={s.id}>
                     <td>{fmtFecha(s.created_at)}</td>
+                    <td>Caja {s.till ?? 1}</td>
                     <td>{s.payment_method}</td>
                     <td>{fmtARS(Number(s.total))}</td>
                     <td><button type="button" className="al-btn" onClick={() => void openReceiptFromSale(s.id)}>Ticket</button></td>
@@ -972,7 +1079,7 @@ export function PosPage() {
             <h3>Reporte por día</h3>
             <div className="al-field" style={{ maxWidth: 240 }}>
               <label>Día</label>
-              <input type="date" className="al-input" value={reportDay} onChange={(e) => setReportDay(e.target.value)} />
+              <DayPicker value={reportDay} onChange={setReportDay} />
             </div>
             {!pos.online && <p className="al-hint">Sin conexión: el reporte se actualiza al reconectar.</p>}
             {(() => {
@@ -1050,6 +1157,7 @@ export function PosPage() {
                   <th>Nombre</th>
                   <th>Email</th>
                   <th>Rol</th>
+                  <th>Accesos</th>
                   <th />
                 </tr>
               </thead>
@@ -1059,6 +1167,26 @@ export function PosPage() {
                     <td>{m.full_name}</td>
                     <td>{m.email}</td>
                     <td>{m.role}</td>
+                    <td>
+                      {almBiz?.role === 'OWNER' && m.user_id !== user?.id && (
+                        <span className="al-perms">
+                          {SECTIONS.map((s) => {
+                            const p = permsMap[m.user_id] ?? [...SECTIONS];
+                            return (
+                              <button
+                                key={s}
+                                type="button"
+                                className={`al-chip al-chip-sm ${p.includes(s) ? 'al-chip-active' : ''}`}
+                                onClick={() => void togglePerm(m.user_id, s)}
+                                aria-label={`Acceso a ${s}`}
+                              >
+                                {s}
+                              </button>
+                            );
+                          })}
+                        </span>
+                      )}
+                    </td>
                     <td>
                       {almBiz?.role === 'OWNER' && m.user_id !== user?.id && (
                         <button type="button" className="al-btn al-btn-danger" onClick={() => void doRemoveMember(m.user_id)}>Quitar</button>
@@ -1079,7 +1207,7 @@ export function PosPage() {
       </div>
 
       {pos.notice && (
-        <div className={`al-notice ${pos.notice.kind === 'err' ? 'al-notice-err' : pos.notice.kind === 'ok' ? 'al-notice-ok' : ''} al-no-print`} role="status">
+        <div className={`al-notice ${pos.notice.kind === 'err' ? 'al-notice-err' : pos.notice.kind === 'ok' ? 'al-notice-ok' : pos.notice.kind === 'warn' ? 'al-notice-warn' : ''} al-no-print`} role="status">
           {pos.notice.text}
         </div>
       )}
@@ -1319,7 +1447,7 @@ export function PosPage() {
           <div className="al-modal">
             <div id="al-ticket" className="al-ticket">
               <h4>{receipt.negocio}</h4>
-              <div className="al-ticket-line"><span>{fmtFecha(receipt.fecha)}</span><span>{receipt.offline ? 'OFFLINE' : receipt.method}</span></div>
+              <div className="al-ticket-line"><span>{fmtFecha(receipt.fecha)}</span><span>Caja {receipt.till ?? 1}{receipt.offline ? ' · OFFLINE' : ` · ${receipt.method}`}</span></div>
               {receipt.cliente && <div className="al-ticket-line"><span>Cliente: {receipt.cliente}</span></div>}
               <div className="al-ticket-sep" />
               {receipt.lines.map((l, i) => (

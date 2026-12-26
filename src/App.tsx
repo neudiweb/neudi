@@ -59,19 +59,14 @@ function LegacyDashboardRedirect() {
 }
 
 // El tipo del negocio activo elige la interfaz: almacenes → /almacenes;
-// el resto → /agenda. SIEMPRE en el mismo origen: la sesión de Supabase
-// vive en localStorage por origen, así que cruzar de subdominio obligaría
-// a loguearse de nuevo (ese era el bug de "no hace nada" al cambiar a un
-// negocio Almacenes). Solo en hosts de producción; localhost no se toca.
+// el resto → /agenda. En cualquier host (un negocio de almacenes nunca debe
+// verse dentro de la interfaz de agenda y viceversa).
 function TypeHostRedirect() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const host = window.location.hostname;
-  const isProdHost = host === 'almacen.neudiweb.com' || host === 'agenda.neudiweb.com';
-
   React.useEffect(() => {
-    if (!user || !isProdHost) return;
+    if (!user) return;
     const biz = user.businesses?.find((b) => b.businessId === user.businessId);
     if (!biz) return;
     const isAlm = biz.productCode === 'almacenes';
@@ -80,7 +75,7 @@ function TypeHostRedirect() {
     } else if (!isAlm && location.pathname === '/almacenes') {
       navigate('/agenda', { replace: true });
     }
-  }, [user, isProdHost, location.pathname, navigate]);
+  }, [user, location.pathname, navigate]);
   return null;
 }
 

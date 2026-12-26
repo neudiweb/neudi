@@ -6,9 +6,12 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
   const [isOpen, setIsOpen] = React.useState(false);
   const [isSwitching, setIsSwitching] = React.useState<string | null>(null);
 
+  // En la interfaz de agenda nunca se muestran ni se listan negocios de almacenes.
+  const businesses = (user?.businesses ?? []).filter((b) => b.productCode !== 'almacenes');
+
   // Se muestra con 1 o más negocios: aunque el único sea el de otro (empleado),
   // desde acá se puede entrar a "Crear nuevo negocio" (link del footer).
-  if (!user?.businesses || user.businesses.length === 0) return null;
+  if (!user?.businesses || businesses.length === 0) return null;
 
   const current = user.businesses.find(
     (b) => b.businessId === user.businessId
@@ -73,11 +76,11 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
               style={{ borderBottom: '1px solid var(--ed-hairline)', background: 'var(--ed-paper-deep)' }}
             >
               <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--ed-muted)', fontFamily: 'var(--ed-font-mono)' }}>
-                Mis negocios ({user.businesses.length})
+                Mis negocios ({businesses.length})
               </p>
             </div>
             <div className="py-1.5 max-h-60 overflow-y-auto">
-              {user.businesses.map((biz) => {
+              {businesses.map((biz) => {
                 const isActive = biz.businessId === user.businessId;
                 const isSwitchingHere = isSwitching === biz.businessId;
                 return (

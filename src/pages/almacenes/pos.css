@@ -204,6 +204,36 @@
 }
 .al-notice-err { background: var(--al-danger); }
 .al-notice-ok { background: var(--al-primary); }
+.al-notice-warn { background: var(--al-warn); }
+
+/* ---- −/ + siempre juntos ---- */
+.al-shift-movs { display: inline-flex; gap: 8px; flex-wrap: nowrap; }
+
+/* ---- Chips de acceso (equipo) ---- */
+.al-perms { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.al-chip-sm { padding: 4px 9px; font-size: 11px; text-transform: capitalize; }
+
+/* ---- Selector de día (reportes) ---- */
+.al-dp { position: relative; display: inline-block; }
+.al-dp-btn { width: 100%; justify-content: center; font-variant-numeric: tabular-nums; }
+.al-dp-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 55; width: 250px;
+  background: var(--al-surface); border: 1px solid var(--al-hairline); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 25, 32, 0.18); padding: 10px;
+}
+.al-dp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.al-dp-head button { border: none; background: transparent; cursor: pointer; color: var(--al-ink-soft); display: inline-flex; }
+.al-dp-head strong { font-size: 13px; text-transform: capitalize; }
+.al-dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.al-dp-dow { text-align: center; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--al-ink-soft); padding: 3px 0; }
+.al-dp-day {
+  border: none; background: transparent; color: var(--al-ink); cursor: pointer;
+  border-radius: 8px; padding: 6px 0; font-size: 12px; font-weight: 600;
+}
+.al-dp-day:hover { background: var(--al-bg); }
+.al-dp-active { background: var(--al-primary); color: var(--al-primary-ink); }
+.al-dp-foot { display: flex; justify-content: space-between; margin-top: 8px; }
+.al-dp-foot button { border: none; background: transparent; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--al-primary); }
 
 /* ---- Menú de negocios (dropdown header) ---- */
 .al-menu {

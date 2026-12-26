@@ -24,6 +24,7 @@ export interface ReceiptInfo {
   saleId: string;
   total: number;
   offline: boolean;
+  till?: number;
 }
 
 interface LookupResult {
@@ -38,7 +39,7 @@ export function usePos(businessId: string | null) {
   const [online, setOnline] = React.useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [pending, setPending] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
-  const [notice, setNotice] = React.useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
+  const [notice, setNotice] = React.useState<{ kind: 'ok' | 'err' | 'info' | 'warn'; text: string } | null>(null);
 
   const refreshPending = React.useCallback(async () => {
     try {
@@ -238,9 +239,13 @@ export function usePos(businessId: string | null) {
           setNotice({ kind: 'err', text: 'No se pudo cobrar: ' + error.message });
           return null;
         }
+        const low = ((data as unknown as { low_stock?: string[] }).low_stock ?? []) as string[];
+        if (low.length) {
+          setNotice({ kind: 'warn', text: `Stock insuficiente (${low.join(', ')}): la venta se registró igual y el stock quedó en negativo.` });
+        }
         setCart([]);
         void refresh();
-        return { saleId: (data as unknown as { sale_id: string }).sale_id, total, offline: false };
+        return { saleId: (data as unknown as { sale_id: string }).sale_id, total, offline: false, till: p.till };
       }
       const row: OutboxRow = {
         client_uuid: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
