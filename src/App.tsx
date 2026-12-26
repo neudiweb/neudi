@@ -58,10 +58,11 @@ function LegacyDashboardRedirect() {
   return <Navigate to={`${rest ? `/${rest}` : '/agenda'}${location.search}`} replace />;
 }
 
-// El tipo del negocio activo elige la interfaz: almacenes → módulo
-// Almacenes (almacen.neudiweb.com); el resto → agenda. Solo en hosts de
-// producción (localhost no se ve afectado). Al cambiar de negocio, el
-// reload de switchBusiness dispara este redirect automáticamente.
+// El tipo del negocio activo elige la interfaz: almacenes → /almacenes;
+// el resto → /agenda. SIEMPRE en el mismo origen: la sesión de Supabase
+// vive en localStorage por origen, así que cruzar de subdominio obligaría
+// a loguearse de nuevo (ese era el bug de "no hace nada" al cambiar a un
+// negocio Almacenes). Solo en hosts de producción; localhost no se toca.
 function TypeHostRedirect() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -74,16 +75,12 @@ function TypeHostRedirect() {
     const biz = user.businesses?.find((b) => b.businessId === user.businessId);
     if (!biz) return;
     const isAlm = biz.productCode === 'almacenes';
-    const onAlmHost = host === 'almacen.neudiweb.com';
-
-    if (onAlmHost && isAlm) {
-      if (location.pathname !== '/almacenes') navigate('/almacenes', { replace: true });
-    } else if (onAlmHost && !isAlm) {
-      window.location.href = 'https://agenda.neudiweb.com/agenda';
-    } else if (!onAlmHost && isAlm) {
-      window.location.href = 'https://almacen.neudiweb.com/almacenes';
+    if (isAlm && location.pathname === '/agenda') {
+      navigate('/almacenes', { replace: true });
+    } else if (!isAlm && location.pathname === '/almacenes') {
+      navigate('/agenda', { replace: true });
     }
-  }, [user, isProdHost, host, location.pathname, navigate]);
+  }, [user, isProdHost, location.pathname, navigate]);
   return null;
 }
 

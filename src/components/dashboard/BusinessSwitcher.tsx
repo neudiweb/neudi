@@ -16,12 +16,11 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
 
   const handleSwitch = async (businessId: string) => {
     setIsSwitching(businessId);
-    const result = await switchBusiness(businessId);
+    // switchBusiness guarda la preferencia y navega a la interfaz del tipo
+    // de negocio destino (mismo origen) o recarga si ya está ahí.
+    await switchBusiness(businessId);
     setIsSwitching(null);
     setIsOpen(false);
-    if (!result.error) {
-      window.location.href = '/agenda';
-    }
   };
 
   const dropdownRef = React.useRef<HTMLDivElement>(null);

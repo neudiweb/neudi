@@ -439,8 +439,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.sessionStorage.setItem('selectedBusinessId', businessId);
       }
       
-      // Force full reload to pick up the new business
-      window.location.reload();
+      // Ir a la interfaz del tipo del negocio destino, en el MISMO origen
+      // (la sesión de Supabase es por origen: cruzar subdominio la rompería).
+      // Si ya estamos en esa ruta, recarga para que todo el árbol tome el
+      // negocio nuevo.
+      const targetPath = target.productCode === 'almacenes' ? '/almacenes' : '/agenda';
+      if (window.location.pathname === targetPath) {
+        window.location.reload();
+      } else {
+        window.location.href = targetPath;
+      }
       return {};
     } catch {
       setState((prev) => ({ ...prev, isLoading: false }));
