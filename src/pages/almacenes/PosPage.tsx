@@ -255,6 +255,9 @@ export function PosPage() {
   const [payForm, setPayForm] = React.useState<{ customer: BalanceRow; amount: string } | null>(null);
   const [importOpen, setImportOpen] = React.useState(false);
   const [importRows, setImportRows] = React.useState<ImportRow[]>([]);
+  const [stockScan, setStockScan] = React.useState('');
+  const [stockSearch, setStockSearch] = React.useState('');
+  const stockScanRef = React.useRef<HTMLInputElement>(null);
   const [todayStats, setTodayStats] = React.useState<{ count: number; total: number; byMethod: Record<string, number> } | null>(null);
   const [addForm, setAddForm] = React.useState<{ codigo: string; nombre: string; marca: string; precio: string; stock: string } | null>(null);
   const [adjustForm, setAdjustForm] = React.useState<{ product: BPCacheRow; cantidad: string; motivo: string } | null>(null);
@@ -270,6 +273,16 @@ export function PosPage() {
     if (!q) return list;
     return list.filter((p) => p.nombre.toLowerCase().includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q));
   }, [pos.products, search]);
+
+  const stockFiltered = React.useMemo(() => {
+    const q = stockSearch.trim().toLowerCase();
+    if (!q) return pos.products;
+    return pos.products.filter((p) => p.nombre.toLowerCase().includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q));
+  }, [pos.products, stockSearch]);
+
+  React.useEffect(() => {
+    if (tab === 'stock') setTimeout(() => stockScanRef.current?.focus(), 50);
+  }, [tab]);
 
   React.useEffect(() => {
     if (pos.notice) {
@@ -652,7 +665,13 @@ export function PosPage() {
       p_role: memberForm.role,
     } as any);
     if (error) {
-      pos.setNotice({ kind: 'err', text: 'No se pudo agregar: ' + error.message });
+      const msg = error.message ?? '';
+      pos.setNotice({
+        kind: 'err',
+        text: msg.includes('NO_ACCOUNT')
+          ? 'Ese email no tiene cuenta Neudi. Que se registre primero (Crear cuenta) y recién después volvé a agregarlo acá como empleado.'
+          : 'No se pudo agregar: ' + msg,
+      });
       return;
     }
     setMemberForm(null);
@@ -970,6 +989,36 @@ export function PosPage() {
               <h3>Stock del negocio</h3>
               <button type="button" className="al-btn" onClick={() => setImportOpen(true)}>Importar XLSX</button>
             </div>
+            <div className="al-scan-row" style={{ marginTop: 10 }}>
+              <input
+                ref={stockScanRef}
+                className="al-scan-input"
+                value={stockScan}
+                onChange={(e) => setStockScan(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  const code = stockScan.trim();
+                  if (!code) return;
+                  setStockScan('');
+                  const p = pos.products.find((x) => x.codigo === code || x.codigo_interno === code);
+                  if (p) {
+                    setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' });
+                  } else {
+                    pos.setNotice({ kind: 'err', text: `No hay producto con el código ${code}. Dale de alta desde Caja si existe.` });
+                  }
+                }}
+                placeholder="Escaneá o escribí un código para ajustar su stock…"
+                aria-label="Código para ajustar stock"
+              />
+            </div>
+            <input
+              className="al-search-input"
+              style={{ marginTop: 10 }}
+              value={stockSearch}
+              onChange={(e) => setStockSearch(e.target.value)}
+              placeholder="Buscar en stock…"
+              aria-label="Buscar en stock"
+            />
             <table className="al-table">
               <thead>
                 <tr>
@@ -981,7 +1030,7 @@ export function PosPage() {
                 </tr>
               </thead>
               <tbody>
-                {pos.products.map((p) => (
+                {stockFiltered.map((p) => (
                   <tr key={p.id}>
                     <td>{p.nombre}</td>
                     <td>{p.codigo}</td>
@@ -994,7 +1043,7 @@ export function PosPage() {
                 ))}
               </tbody>
             </table>
-            {pos.products.length === 0 && <p className="al-hint">Sin productos todavía.</p>}
+            {stockFiltered.length === 0 && <p className="al-hint">{pos.products.length === 0 ? 'Sin productos todavía.' : 'Sin resultados para esa búsqueda.'}</p>}
           </section>
         )}
 
