@@ -64,15 +64,14 @@
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-/* Thumb neutro ligado al color de texto del tema (currentColor): gris oscuro
-   en tema claro, gris claro en oscuro — nunca rosa (antes usaba
-   --color-zinc-400, que el tema pastel redefine a rosa). */
+/* Thumb gris neutro explícito: no depende del tema ni del accent del SO
+   (antes usaba --color-zinc-400, que el tema pastel redefine a rosa) */
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, currentColor 28%, transparent);
+  background: #9ca3af;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, currentColor 45%, transparent);
+  background: #6b7280;
 }
 
 /* === Scrollbar fino y redondeado para modales de ayuda ===
