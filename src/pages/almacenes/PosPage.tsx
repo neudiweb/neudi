@@ -1239,6 +1239,8 @@ export function PosPage() {
                   onChange={(e) => setScan(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return;
+                    // este Enter ya lo consumió el campo: el handler global no debe cobrar/escanear de nuevo
+                    e.stopPropagation();
                     if (!scan.trim() && pos.cart.length) void onCobrar();
                     else onScanEnter();
                   }}
