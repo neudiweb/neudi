@@ -185,7 +185,6 @@
 .al-table th { text-align: left; color: var(--al-ink-soft); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid var(--al-hairline); }
 .al-table td { padding: 8px; border-bottom: 1px solid var(--al-hairline); vertical-align: middle; }
 .al-table td:last-child { text-align: right; }
-.al-row-actions { justify-content: flex-end; }
 
 .al-modal-backdrop {
   position: fixed; inset: 0; background: rgba(15, 25, 32, 0.55);
@@ -382,7 +381,7 @@
   .al-pos-grid { display: flex; flex-direction: column; }
   .al-panel-cart { order: -1; }
 }
-.al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }
+.al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .al-sale-detail td { padding: 4px 10px 10px; }
 .al-lista { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .al-lista-row {

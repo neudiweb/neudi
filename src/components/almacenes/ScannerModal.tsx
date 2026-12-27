@@ -68,7 +68,8 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
       try {
         const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
         setCams(list.map((d) => ({ id: d.deviceId, label: d.label })));
-        const main = list.find((d) => /back|environment|trasera|rear/i.test(d.label) && !/wide|ultra|grand|angular/i.test(d.label));
+        // la principal normal: descartamos frontal y gran angular; nos queda la trasera main
+        const main = list.find((d) => !/wide|ultra|grand|angular|front|user|face|frontal/i.test(d.label));
         if (main) open(main.deviceId);
       } catch { /* labels no disponibles */ }
     })();
