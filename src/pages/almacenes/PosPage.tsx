@@ -1639,9 +1639,8 @@ export function PosPage() {
                     <td className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>{p.stock}</td>
                     <td>
                       <span className="al-row-actions">
-                        <button type="button" className="al-btn al-btn-ico" aria-label={`Ajustar ${p.nombre}`} onClick={(e) => { e.stopPropagation(); setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' }); }}>
-                          <Pencil size={14} className="al-adj-ico" />
-                          <span className="al-adj-txt">Ajustar</span>
+                        <button type="button" className="al-btn al-btn-ico" aria-label={`Ajustar ${p.nombre}`} title="Ajustar" onClick={(e) => { e.stopPropagation(); setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' }); }}>
+                          <Pencil size={14} />
                         </button>
                         <button type="button" className="al-btn al-btn-ico" aria-label={`Eliminar ${p.nombre}`} onClick={(e) => { e.stopPropagation(); void doDelete([p.id]); }}><Trash2 size={14} /></button>
                       </span>
