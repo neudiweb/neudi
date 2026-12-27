@@ -666,13 +666,9 @@ export function PosPage() {
   const mobileDrawer = sidebarOpen && window.innerWidth < 900;
   const anyModalNoDrawer = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen);
   const anyModal = anyModalNoDrawer || mobileDrawer;
-
-  // al abrir cualquier popup, el menú hamburguesa se cierra solo
-  React.useEffect(() => {
-    if (anyModalNoDrawer) setSidebarOpen(false);
-  }, [anyModalNoDrawer]);
   const scanBuf = React.useRef('');
   const pushedRef = React.useRef(false);
+  const selfPopRef = React.useRef(false);
 
   const closeAllModals = React.useCallback(() => {
     setReceipt(null); setScannerOpen(false); setOpenForm(null); setAddForm(null);
@@ -685,13 +681,19 @@ export function PosPage() {
       pushedRef.current = true;
       window.history.pushState({ almModal: true }, '');
     } else if (!anyModal && pushedRef.current) {
+      // cierre desde la UI (no por gesto): el back() posterior debe ignorarse
       pushedRef.current = false;
+      selfPopRef.current = true;
       window.history.back();
     }
   }, [anyModal]);
 
   React.useEffect(() => {
-    const onPop = () => { pushedRef.current = false; closeAllModals(); };
+    const onPop = () => {
+      if (selfPopRef.current) { selfPopRef.current = false; return; } // nuestro propio back() de limpieza
+      pushedRef.current = false;
+      closeAllModals(); // gesto real de atrás: cierra lo abierto
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [closeAllModals]);
