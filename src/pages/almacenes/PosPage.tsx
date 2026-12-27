@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
-import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera, Pencil } from 'lucide-react';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera, Pencil, Receipt } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -1634,8 +1634,8 @@ export function PosPage() {
                       />
                     </td>
                     <td>{p.nombre}</td>
-                    <td>{p.codigo}</td>
-                    <td>{fmtARS(p.precio)}</td>
+                    <td className="al-code-cell">{p.codigo}</td>
+                    <td className="al-price-cell">{fmtARS(p.precio)}</td>
                     <td className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>{p.stock}</td>
                     <td>
                       <span className="al-row-actions">
@@ -1730,9 +1730,9 @@ export function PosPage() {
                           <button type="button" className="al-btn al-btn-ico" aria-label={openSaleId === s.id ? 'Ocultar detalle' : 'Ver detalle'} onClick={() => void toggleSaleDetail(s.id)}>
                             {openSaleId === s.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                           </button>
-                          <button type="button" className="al-btn" onClick={() => void openReceiptFromSale(s.id)}>Ticket</button>
+                          <button type="button" className="al-btn al-btn-ico" aria-label="Ticket de venta" title="Ticket" onClick={() => void openReceiptFromSale(s.id)}><Receipt size={14} /></button>
                           {s.status === 'completed' && (almBiz?.role === 'OWNER' || almBiz?.role === 'ADMIN') && (
-                            <button type="button" className="al-btn al-btn-danger" onClick={() => setVoidForm({ saleId: s.id, reason: '' })}>Anular</button>
+                            <button type="button" className="al-btn al-btn-ico al-btn-danger" aria-label="Anular venta" title="Anular" onClick={() => setVoidForm({ saleId: s.id, reason: '' })}><Trash2 size={14} /></button>
                           )}
                         </span>
                       </td>

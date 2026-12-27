@@ -333,6 +333,8 @@
   .al-modal { max-height: 92vh; }
   .al-line-total { width: 70px; }
   .al-sel-cell { display: none; }
+  .al-code-cell { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .al-price-cell { white-space: nowrap; }
 }
 .al-stock-row { cursor: pointer; }
 .al-row-selected td { background: rgba(127, 127, 127, 0.10); }
