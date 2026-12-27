@@ -371,3 +371,12 @@
   .al-pos-grid { display: flex; flex-direction: column; }
   .al-panel-cart { order: -1; }
 }
+.al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }
+.al-kp-head { display: flex; justify-content: flex-end; margin-top: 8px; }
+.al-del-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
+  display: flex; justify-content: center;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: var(--al-surface); border-top: 1px solid var(--al-hairline);
+  box-shadow: 0 -6px 18px rgba(15, 25, 32, 0.12);
+}

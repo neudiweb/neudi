@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
-import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -1333,6 +1333,7 @@ export function PosPage() {
                     <input
                       value={l.cantidad}
                       onChange={(e) => pos.setQty(l.product.id, Number(e.target.value) || 1)}
+                      onFocus={() => { setSelectedLine(l.product.id); setNumTarget('cantidad'); }}
                       aria-label={`Cantidad de ${l.product.nombre}`}
                     />
                     <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad + 1)} aria-label="Sumar">+</button>
@@ -1364,12 +1365,12 @@ export function PosPage() {
                   )}
                   <div className="al-field">
                     <label>Descuento</label>
-                    <input className="al-input" value={descuento} onChange={(e) => setDescuento(e.target.value)} placeholder="0" inputMode="decimal" />
+                    <input className="al-input" value={descuento} onChange={(e) => setDescuento(e.target.value)} onFocus={() => setNumTarget('descuento')} placeholder="0" inputMode="decimal" />
                   </div>
                   {method !== 'fiado' && (
                     <div className="al-field">
                       <label>Efectivo recibido (cambio)</label>
-                      <input className="al-input" value={pagado} onChange={(e) => setPagado(e.target.value)} placeholder={String(total)} inputMode="decimal" />
+                      <input className="al-input" value={pagado} onChange={(e) => setPagado(e.target.value)} onFocus={() => setNumTarget('pagado')} placeholder={String(total)} inputMode="decimal" />
                     </div>
                   )}
                   <div className="al-totales">
@@ -1388,14 +1389,14 @@ export function PosPage() {
                     <button type="button" className="al-btn al-btn-danger" onClick={pos.clearCart}>Vaciar</button>
                   </div>
                   <div className="al-keypad">
-                    <div className="al-chips" style={{ marginBottom: 6 }}>
-                      {([['pagado', 'Importe'], ['descuento', 'Descuento'], ['cantidad', 'Cantidad']] as const).map(([t, label]) => (
-                        <button key={t} type="button" className={`al-chip ${numTarget === t ? 'al-chip-active' : ''}`} onClick={() => setNumTarget(t)}>
-                          {label}
-                        </button>
-                      ))}
-                      <button type="button" className={`al-chip ${keypadOpen ? 'al-chip-active' : ''}`} onClick={() => setKeypadOpen((v) => !v)}>
-                        Teclado
+                    <div className="al-kp-head">
+                      <button
+                        type="button"
+                        className="al-btn al-btn-ico"
+                        aria-label={keypadOpen ? 'Ocultar teclado' : 'Mostrar teclado'}
+                        onClick={() => setKeypadOpen((v) => !v)}
+                      >
+                        {keypadOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                       </button>
                     </div>
                     {keypadOpen && (
@@ -1483,17 +1484,21 @@ export function PosPage() {
                     <td>{fmtARS(p.precio)}</td>
                     <td className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>{p.stock}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Ajustar</button>
-                      <button type="button" className="al-btn al-btn-ico" aria-label={`Eliminar ${p.nombre}`} onClick={() => void doDelete([p.id])}><Trash2 size={14} /></button>
+                      <span className="al-row-actions">
+                        <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Ajustar</button>
+                        <button type="button" className="al-btn al-btn-ico" aria-label={`Eliminar ${p.nombre}`} onClick={() => void doDelete([p.id])}><Trash2 size={14} /></button>
+                      </span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {selProds.length > 0 && (
-              <button type="button" className="al-btn al-btn-danger" style={{ marginTop: 8 }} onClick={() => void doDelete(selProds)}>
-                Eliminar ({selProds.length})
-              </button>
+              <div className="al-del-bar al-no-print">
+                <button type="button" className="al-btn al-btn-danger" onClick={() => void doDelete(selProds)}>
+                  Eliminar ({selProds.length})
+                </button>
+              </div>
             )}
             {stockFiltered.length === 0 && <p className="al-hint">{pos.products.length === 0 ? 'Sin productos todavía.' : 'Sin resultados para esa búsqueda.'}</p>}
             {(() => {
