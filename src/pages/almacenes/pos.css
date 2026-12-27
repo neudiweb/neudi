@@ -107,6 +107,7 @@
 .al-icon-btn { padding: 8px; border-radius: 10px; }
 .al-ico-on { border-color: var(--al-primary); color: var(--al-primary); }
 .al-shift-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.al-scanner-video { width: 100%; max-height: 50vh; border-radius: 10px; background: #000; display: block; }
 .al-btn:focus-visible, .al-tab:focus-visible, .al-chip:focus-visible, .al-drawer-item:focus-visible, .al-prod:focus-visible {
   outline: 2px solid var(--al-primary); outline-offset: 2px;
 }

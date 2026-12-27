@@ -1,70 +1,62 @@
 import * as React from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
 
 /**
- * Escáner de cámara (QR / código de barras 1D) vía html5-qrcode.
- * Android (ej. Galaxy S23): si los constraints ricas fallan, reintenta
- * con { facingMode: 'environment' } pelado y fuerza autofocus continuo.
- * Al detectar un código lo manda al mismo pipeline que la pistola.
+ * Escáner de cámara (QR / código de barras 1D) con getUserMedia + BarcodeDetector.
+ * Evita html5-qrcode (su inyección de DOM fallaba en Android/PWA y dejaba la
+ * pantalla en blanco al reintentar). Si el navegador no soporta BarcodeDetector
+ * avisa y se usa el campo de scan manual.
  */
 export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => void; onClose: () => void }) {
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const lastRef = React.useRef<{ text: string; at: number }>({ text: '', at: 0 });
   const [error, setError] = React.useState<string | null>(null);
+  const [supported, setSupported] = React.useState(true);
   const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
-    // limpiamos la región para que un reintento no herede un <video> viejo (pantalla en blanco)
-    const regionEl = document.getElementById('al-scanner-region');
-    if (regionEl) regionEl.innerHTML = '';
-    const scanner = new Html5Qrcode('al-scanner-region');
+    let stream: MediaStream | null = null;
+    let timer: number | null = null;
     let stopped = false;
-    const cfg = { fps: 15, qrbox: { width: 300, height: 300 } };
-    const onOk = (text: string) => {
-      if (stopped) return;
-      const now = Date.now();
-      if (text === lastRef.current.text && now - lastRef.current.at < 1500) return;
-      lastRef.current = { text, at: now };
-      onScan(text);
-    };
-    const applyFocus = async () => {
-      const video = document.getElementById('al-scanner-region')?.querySelector('video') as HTMLVideoElement | null;
-      const track = (video?.srcObject as MediaStream | null)?.getVideoTracks?.()[0];
-      if (!track) return;
-      try {
-        await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] as any });
-      } catch {
-        try {
-          await track.applyConstraints({ advanced: [{ focusMode: 'auto' }] as any });
-        } catch { /* el track no soporta focusMode */ }
-      }
-    };
+
     const start = async () => {
       try {
-        await scanner.start({ facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, cfg, onOk, () => {});
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       } catch {
         try {
-          await scanner.start({ facingMode: 'environment' }, cfg, onOk, () => {});
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
         } catch {
-          try {
-            await scanner.start({ video: true } as any, cfg, onOk, () => {});
-          } catch {
-            if (!stopped) setError('No se pudo abrir la cámara. Revisá los permisos del navegador y reintentá.');
-          }
+          if (!stopped) setError('No se pudo abrir la cámara. Revisá los permisos del navegador y reintentá.');
+          return;
         }
       }
-      void applyFocus();
+      if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const v = videoRef.current;
+      if (v) { v.srcObject = stream; await v.play().catch(() => { /* autoplay */ }); }
+
+      const Detector = (window as unknown as { BarcodeDetector?: new (o?: unknown) => { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> } }).BarcodeDetector;
+      if (!Detector) { setSupported(false); return; }
+      const det = new Detector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'] });
+      timer = window.setInterval(() => {
+        if (stopped || !videoRef.current || videoRef.current.readyState < 2) return;
+        void det.detect(videoRef.current).then((codes) => {
+          if (!codes.length) return;
+          const text = codes[0].rawValue;
+          const now = Date.now();
+          if (text !== lastRef.current.text || now - lastRef.current.at >= 1500) {
+            lastRef.current = { text, at: now };
+            onScan(text);
+          }
+        }).catch(() => { /* frame sin código */ });
+      }, 250);
     };
     void start();
-    const onTap = () => { void applyFocus(); };
-    document.getElementById('al-scanner-region')?.addEventListener('click', onTap);
+
     return () => {
       stopped = true;
-      document.getElementById('al-scanner-region')?.removeEventListener('click', onTap);
-      scanner.stop().catch(() => { /* ya estaba parada */ });
-      if (regionEl) regionEl.innerHTML = '';
+      if (timer) window.clearInterval(timer);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
+  }, [attempt, onScan]);
 
   return (
     <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Escáner de cámara">
@@ -73,16 +65,19 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
           <h3>Escáner de cámara</h3>
           <button type="button" onClick={onClose} aria-label="Cerrar escáner">✕</button>
         </div>
-        <div id="al-scanner-region" className="al-scanner-region" />
+        <video ref={videoRef} playsInline muted className="al-scanner-video" />
         {error && (
           <div>
             <p className="al-err">{error}</p>
-            <button type="button" className="al-btn" onClick={() => { setError(null); setAttempt((a) => a + 1); }}>
+            <button type="button" className="al-btn" onClick={() => { setError(null); setSupported(true); setAttempt((a) => a + 1); }}>
               Reintentar
             </button>
           </div>
         )}
-        <p className="al-hint">Aproximá el código al recuadro (o tocá la imagen para enfocar). Se carga solo en la caja.</p>
+        {!supported && !error && (
+          <p className="al-hint">Tu navegador no soporta la detección automática; escribí el código en el campo de scan.</p>
+        )}
+        <p className="al-hint">Aproximá el código a la cámara. Se carga solo en la caja.</p>
         <button type="button" className="al-btn al-btn-ghost" onClick={onClose}>Cerrar</button>
       </div>
     </div>
