@@ -491,6 +491,10 @@ export function PosPage() {
 
   const onCobrar = React.useCallback(async () => {
     if (!pos.cart.length) return;
+    if (!shift) {
+      pos.setNotice({ kind: 'err', text: `No hay caja abierta (caja ${till}). Aprieta "Abrir caja" para poder cobrar.` });
+      return;
+    }
     const pag = pagado.trim() === '' ? total : Number(pagado);
     if (Number.isNaN(pag)) {
       pos.setNotice({ kind: 'err', text: 'Importe pagado inválido.' });
@@ -526,7 +530,7 @@ export function PosPage() {
     } else {
       await openReceiptFromSale(info.saleId);
     }
-  }, [pos, pagado, total, method, cliente, desc, almBiz, openReceiptFromSale, subtotal]);
+  }, [pos, pagado, total, method, cliente, desc, almBiz, openReceiptFromSale, subtotal, shift, till]);
 
   const submitAdd = React.useCallback(async () => {
     if (!addForm || !businessId) return;
@@ -734,7 +738,7 @@ export function PosPage() {
         if (tab === 'stock') {
           const p = pos.products.find((x) => x.codigo === code || x.codigo_interno === code);
           if (p) setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' });
-          else pos.setNotice({ kind: 'err', text: `No hay producto con el código ${code}. Dale de alta con + Producto.` });
+          else setAddForm({ codigo: code, nombre: '', marca: '', precio: '', stock: '' });
         } else if (tab === 'caja') {
           void pos.addByCode(code, handleMiss);
         }
@@ -1252,7 +1256,13 @@ export function PosPage() {
                   if (!code) return;
                   // código exacto (escaneo o escrito): abrir ajuste directo
                   const p = pos.products.find((x) => x.codigo === code || x.codigo_interno === code);
-                  if (p) setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' });
+                  if (p) {
+                    setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' });
+                  } else {
+                    // código inexistente: alta rápida con el código precargado
+                    setStockSearch('');
+                    setAddForm({ codigo: code, nombre: '', marca: '', precio: '', stock: '' });
+                  }
                 }}
                 placeholder="Buscá por nombre o código; escaneá para ajustar su stock…"
                 aria-label="Buscar o escanear en stock"
