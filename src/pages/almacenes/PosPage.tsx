@@ -321,6 +321,7 @@ export function PosPage() {
   const [importRows, setImportRows] = React.useState<ImportRow[]>([]);
   const [importZeroStock, setImportZeroStock] = React.useState(false);
   const [stockSearch, setStockSearch] = React.useState('');
+  const [stockSort, setStockSort] = React.useState<{ key: 'nombre' | 'precio' | 'stock'; dir: 1 | -1 }>({ key: 'nombre', dir: 1 });
   const stockScanRef = React.useRef<HTMLInputElement>(null);
   const [todayStats, setTodayStats] = React.useState<{ count: number; total: number; byMethod: Record<string, number> } | null>(null);
   const [openSaleId, setOpenSaleId] = React.useState<string | null>(null);
@@ -356,9 +357,16 @@ export function PosPage() {
 
   const stockFiltered = React.useMemo(() => {
     const q = stockSearch.trim().toLowerCase();
-    if (!q) return pos.products;
-    return pos.products.filter((p) => p.nombre.toLowerCase().includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q));
-  }, [pos.products, stockSearch]);
+    const base = q
+      ? pos.products.filter((p) => p.nombre.toLowerCase().includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q))
+      : pos.products;
+    const { key, dir } = stockSort;
+    return [...base].sort((a, b) => {
+      if (key === 'nombre') return a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }) * dir;
+      if (key === 'precio') return (a.precio - b.precio) * dir;
+      return (a.stock - b.stock) * dir;
+    });
+  }, [pos.products, stockSearch, stockSort]);
 
   React.useEffect(() => {
     if (tab === 'stock') setTimeout(() => stockScanRef.current?.focus(), 50);
@@ -1615,10 +1623,22 @@ export function PosPage() {
             <table className="al-table">
               <thead>
                 <tr>
-                  <th>Producto</th>
+                  <th>
+                    <button type="button" className="al-sort-th" onClick={() => setStockSort((s) => (s.key === 'nombre' ? { key: 'nombre', dir: s.dir === 1 ? -1 : 1 } : { key: 'nombre', dir: 1 }))}>
+                      Producto{stockSort.key === 'nombre' ? (stockSort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  </th>
                   <th>Código</th>
-                  <th>Precio</th>
-                  <th>Stock</th>
+                  <th>
+                    <button type="button" className="al-sort-th" onClick={() => setStockSort((s) => (s.key === 'precio' ? { key: 'precio', dir: s.dir === 1 ? -1 : 1 } : { key: 'precio', dir: 1 }))}>
+                      Precio{stockSort.key === 'precio' ? (stockSort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" className="al-sort-th" onClick={() => setStockSort((s) => (s.key === 'stock' ? { key: 'stock', dir: s.dir === 1 ? -1 : 1 } : { key: 'stock', dir: 1 }))}>
+                      Stock{stockSort.key === 'stock' ? (stockSort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  </th>
                   <th />
                 </tr>
               </thead>
@@ -1833,7 +1853,7 @@ export function PosPage() {
                         </div>
                         {shs.map((sh) => (
                           <div key={sh.id} className="al-ticket-line">
-                            <span>Turno {fmtFecha(sh.opened_at)} → {sh.closed_at ? fmtFecha(sh.closed_at) : 'abierto'}</span>
+                            <span>Caja {sh.till} · Turno {fmtFecha(sh.opened_at)} → {sh.closed_at ? fmtFecha(sh.closed_at) : 'abierto'}</span>
                             <span>
                               {sh.closed_at
                                 ? sh.counted_cash == null
