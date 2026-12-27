@@ -274,7 +274,10 @@
     position: fixed; top: 0; left: 0; bottom: 0; z-index: 61;
     box-shadow: 8px 0 24px rgba(15, 25, 32, 0.18);
   }
-  .al-sidebar-backdrop { z-index: 60; }
+  .al-sidebar-backdrop {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(15, 25, 32, 0.4);
+  }
 }
 @media (min-width: 900px) {
   .al-sidebar-backdrop { display: none; }
