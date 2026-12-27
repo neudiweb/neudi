@@ -664,7 +664,13 @@ export function PosPage() {
   // de Android cierra el popup abierto (history push/pop).
   // en mobile el sidebar es un overlay: el swipe de atrás lo cierra sin cambiar de pestaña
   const mobileDrawer = sidebarOpen && window.innerWidth < 900;
-  const anyModal = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen || mobileDrawer);
+  const anyModalNoDrawer = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen);
+  const anyModal = anyModalNoDrawer || mobileDrawer;
+
+  // al abrir cualquier popup, el menú hamburguesa se cierra solo
+  React.useEffect(() => {
+    if (anyModalNoDrawer) setSidebarOpen(false);
+  }, [anyModalNoDrawer]);
   const scanBuf = React.useRef('');
   const pushedRef = React.useRef(false);
 
