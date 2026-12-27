@@ -1629,7 +1629,7 @@ export function PosPage() {
                     <td>{p.codigo}</td>
                     <td>{fmtARS(p.precio)}</td>
                     <td className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>{p.stock}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
+                    <td>
                       <span className="al-row-actions">
                         <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Ajustar</button>
                         <button type="button" className="al-btn al-btn-ico" aria-label={`Eliminar ${p.nombre}`} onClick={() => void doDelete([p.id])}><Trash2 size={14} /></button>
