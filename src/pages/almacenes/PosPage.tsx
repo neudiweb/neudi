@@ -39,6 +39,19 @@ interface SaleRow {
   customer_name: string;
   status: string;
   till?: number;
+  voided_at?: string | null;
+  void_reason?: string | null;
+  voided_by?: string | null;
+}
+
+interface StockAdjRow {
+  id: string;
+  product_name: string;
+  old_quantity: number;
+  new_quantity: number;
+  reason: string;
+  user_name: string;
+  created_at: string;
 }
 
 interface ShiftRow {
@@ -279,6 +292,7 @@ export function PosPage() {
   const [permsMap, setPermsMap] = React.useState<Record<string, string[] | null>>({});
   const [reportDay, setReportDay] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [reportSales, setReportSales] = React.useState<ReportSaleRow[]>([]);
+  const [reportVoided, setReportVoided] = React.useState<{ count: number; total: number }>({ count: 0, total: 0 });
   const [reportShifts, setReportShifts] = React.useState<ReportShiftRow[]>([]);
   const [reportMoves, setReportMoves] = React.useState<ReportMoveRow[]>([]);
   const [customers, setCustomers] = React.useState<CustomerRow[]>([]);
@@ -300,6 +314,14 @@ export function PosPage() {
   const [openSaleId, setOpenSaleId] = React.useState<string | null>(null);
   const [saleLines, setSaleLines] = React.useState<Record<string, SaleLineRow[]>>({});
   const [saleLinesLoading, setSaleLinesLoading] = React.useState<string | null>(null);
+  const [ventasView, setVentasView] = React.useState<'activas' | 'historial'>('activas');
+  const [stockAdj, setStockAdj] = React.useState<StockAdjRow[]>([]);
+  const memberNames = React.useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const x of members) m[x.user_id] = x.full_name || x.email;
+    return m;
+  }, [members]);
+  const shownSales = ventasView === 'historial' ? sales.filter((s) => s.status === 'voided') : sales.filter((s) => s.status !== 'voided');
   const [addForm, setAddForm] = React.useState<{ codigo: string; nombre: string; marca: string; precio: string; stock: string } | null>(null);
   const [adjustForm, setAdjustForm] = React.useState<{ product: BPCacheRow; cantidad: string; motivo: string } | null>(null);
   const scanRef = React.useRef<HTMLInputElement>(null);
@@ -336,7 +358,7 @@ export function PosPage() {
     if (!businessId || !navigator.onLine) return;
     const { data, error } = await supabase
       .from('sales')
-      .select('id, created_at, total, payment_method, customer_name, status, till')
+      .select('id, created_at, total, payment_method, customer_name, status, till, voided_at, void_reason, voided_by')
       .eq('business_id', businessId)
       .order('created_at', { ascending: false })
       .limit(40);
@@ -359,6 +381,21 @@ export function PosPage() {
       setTodayStats({ count: (td as unknown as unknown[]).length, total, byMethod });
     }
   }, [businessId]);
+
+  const loadStockAdj = React.useCallback(async () => {
+    if (!businessId || !navigator.onLine) return;
+    const { data } = await supabase
+      .from('stock_adjustments')
+      .select('id, product_name, old_quantity, new_quantity, reason, user_name, created_at')
+      .eq('business_id', businessId)
+      .order('created_at', { ascending: false })
+      .limit(60);
+    setStockAdj((data ?? []) as unknown as StockAdjRow[]);
+  }, [businessId]);
+
+  React.useEffect(() => {
+    if (tab === 'stock') void loadStockAdj();
+  }, [tab, loadStockAdj]);
 
   const toggleSaleDetail = React.useCallback(async (id: string) => {
     if (openSaleId === id) { setOpenSaleId(null); return; }
@@ -649,7 +686,7 @@ export function PosPage() {
     if (!businessId || !navigator.onLine) return;
     const start = new Date(reportDay + 'T00:00:00');
     const end = new Date(reportDay + 'T23:59:59.999');
-    const [s, sh] = await Promise.all([
+    const [s, sh, sv] = await Promise.all([
       supabase
         .from('sales')
         .select('id, created_at, till, total, payment_method, customer_name')
@@ -662,8 +699,16 @@ export function PosPage() {
         .select('id, till, opened_at, closed_at, opening_float, expected_cash, counted_cash, difference, total_sales, sales_count')
         .eq('business_id', businessId)
         .or(`opened_at.gte.${start.toISOString()},opened_at.lte.${end.toISOString()}`),
+      supabase
+        .from('sales')
+        .select('total')
+        .eq('business_id', businessId)
+        .eq('status', 'voided')
+        .gte('created_at', start.toISOString())
+        .lte('created_at', end.toISOString()),
     ]);
     setReportSales((s.data ?? []) as unknown as ReportSaleRow[]);
+    setReportVoided({ count: (sv.data ?? []).length, total: (sv.data ?? []).reduce((a, r) => a + Number((r as unknown as { total: number }).total), 0) });
     const shifts = (sh.data ?? []) as unknown as ReportShiftRow[];
     setReportShifts(shifts);
     if (shifts.length) {
@@ -1573,6 +1618,16 @@ export function PosPage() {
                 </div>
               );
             })()}
+            <div className="al-parked-wrap" style={{ marginTop: 12 }}>
+              <h3 style={{ margin: '0 0 4px' }}>Historial de ajustes de stock</h3>
+              {stockAdj.length === 0 && <p className="al-hint">Sin ajustes registrados.</p>}
+              {stockAdj.map((a) => (
+                <div key={a.id} className="al-ticket-line">
+                  <span>{fmtFecha(a.created_at)} · {a.product_name}: {a.old_quantity} → {a.new_quantity} · {a.reason}</span>
+                  <span>{a.user_name}</span>
+                </div>
+              ))}
+            </div>
           </section>
         )}
 
@@ -1589,23 +1644,29 @@ export function PosPage() {
               </div>
             )}
             {!pos.online && <p className="al-hint">Sin conexión: se muestran las ventas guardadas localmente cuando sincronices.</p>}
+            <div className="al-chips" style={{ marginBottom: 8 }}>
+              <button type="button" className={`al-chip ${ventasView === 'activas' ? 'al-chip-active' : ''}`} onClick={() => setVentasView('activas')}>Activas</button>
+              <button type="button" className={`al-chip ${ventasView === 'historial' ? 'al-chip-active' : ''}`} onClick={() => setVentasView('historial')}>Historial (anuladas)</button>
+            </div>
             <table className="al-table">
               <thead>
                 <tr>
                   <th>Fecha</th>
                   <th>Caja</th>
-                  <th>Método</th>
+                  <th>{ventasView === 'historial' ? 'Motivo / anuló' : 'Método'}</th>
                   <th>Total</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
-                {sales.map((s) => (
+                {shownSales.map((s) => (
                   <React.Fragment key={s.id}>
                     <tr>
-                      <td>{fmtFecha(s.created_at)}</td>
+                      <td>{fmtFecha(ventasView === 'historial' && s.voided_at ? s.voided_at : s.created_at)}</td>
                       <td>Caja {s.till ?? 1}</td>
-                      <td>{s.status === 'voided' ? <span className="al-badge">anulada</span> : s.payment_method}</td>
+                      <td>{ventasView === 'historial'
+                        ? <span>{s.void_reason?.trim() || 'sin motivo'} · anuló {s.voided_by ? memberNames[s.voided_by] ?? '—' : '—'}</span>
+                        : (s.status === 'voided' ? <span className="al-badge">anulada</span> : s.payment_method)}</td>
                       <td>{fmtARS(Number(s.total))}</td>
                       <td>
                         <span className="al-row-actions">
@@ -1694,6 +1755,9 @@ export function PosPage() {
                   <div className="al-summary">
                     <div className="al-summary-item"><span>Total del día</span><strong>{fmtARS(grand)}</strong></div>
                     <div className="al-summary-item"><span>Ventas</span><strong>{reportSales.length}</strong></div>
+                    {reportVoided.count > 0 && (
+                      <div className="al-summary-item"><span>Anuladas</span><strong>{reportVoided.count} · {fmtARS(reportVoided.total)}</strong></div>
+                    )}
                   </div>
                   {tills.map((t) => {
                     const sals = reportSales.filter((r) => r.till === t);
