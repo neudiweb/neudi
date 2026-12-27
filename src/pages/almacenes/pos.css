@@ -184,6 +184,8 @@
 .al-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .al-table th { text-align: left; color: var(--al-ink-soft); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid var(--al-hairline); }
 .al-table td { padding: 8px; border-bottom: 1px solid var(--al-hairline); vertical-align: middle; }
+.al-table td:last-child { text-align: right; }
+.al-row-actions { justify-content: flex-end; }
 
 .al-modal-backdrop {
   position: fixed; inset: 0; background: rgba(15, 25, 32, 0.55);
@@ -328,7 +330,6 @@
   .al-panel { overflow-x: visible; }
   .al-table { min-width: 0; font-size: 12px; }
   .al-table th, .al-table td { padding: 6px 4px; overflow-wrap: anywhere; }
-  .al-row-actions { flex-wrap: wrap; }
   .al-head { gap: 8px; padding: 10px 12px; }
   .al-modal { max-height: 92vh; }
   .al-line-total { width: 70px; }
