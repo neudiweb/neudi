@@ -221,6 +221,7 @@ export function PosPage() {
   const [parked, setParked] = React.useState<ParkedCart[]>(() => {
     try { return JSON.parse(window.localStorage.getItem('al-parked') ?? '[]') as ParkedCart[]; } catch { return []; }
   });
+  const [parkOpen, setParkOpen] = React.useState(false);
   const [numTarget, setNumTarget] = React.useState<'pagado' | 'descuento' | 'cantidad'>('pagado');
   const [selectedLine, setSelectedLine] = React.useState<string | null>(null);
   const [qtyBuf, setQtyBuf] = React.useState('');
@@ -689,6 +690,13 @@ export function PosPage() {
     try { window.localStorage.setItem('al-parked', JSON.stringify(parked)); } catch { /* ignore */ }
   }, [parked]);
 
+  // los errores se ven como pop-up rojo y se solos a los 4s
+  React.useEffect(() => {
+    if (pos.notice?.kind !== 'err') return;
+    const t = window.setTimeout(() => pos.setNotice(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [pos.notice, pos.setNotice]);
+
   const parkCart = React.useCallback(() => {
     if (!pos.cart.length) return;
     const c: ParkedCart = {
@@ -769,7 +777,7 @@ export function PosPage() {
   // de Android cierra el popup abierto (history push/pop).
   // en mobile el sidebar es un overlay: el swipe de atrás lo cierra sin cambiar de pestaña
   const mobileDrawer = sidebarOpen && window.innerWidth < 900;
-  const anyModalNoDrawer = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen || voidForm);
+  const anyModalNoDrawer = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen || voidForm || parkOpen);
   const anyModal = anyModalNoDrawer || mobileDrawer;
   const scanBuf = React.useRef('');
   const pushedRef = React.useRef(false);
@@ -778,7 +786,7 @@ export function PosPage() {
   const closeAllModals = React.useCallback(() => {
     setReceipt(null); setScannerOpen(false); setOpenForm(null); setAddForm(null);
     setAdjustForm(null); setMovForm(null); setCloseForm(null); setCloseReport(null);
-    setPayForm(null); setImportOpen(false); setExportOpen(false); setSidebarOpen(false); setVoidForm(null);
+    setPayForm(null); setImportOpen(false); setExportOpen(false); setSidebarOpen(false); setVoidForm(null); setParkOpen(false);
   }, []);
 
   React.useEffect(() => {
@@ -822,6 +830,7 @@ export function PosPage() {
         else if (importOpen) setImportOpen(false);
         else if (exportOpen) setExportOpen(false);
         else if (voidForm) setVoidForm(null);
+        else if (parkOpen) setParkOpen(false);
         else if (mobileDrawer) setSidebarOpen(false);
         else if (tab === 'caja' && pos.cart.length) pos.clearCart();
         return;
@@ -857,6 +866,7 @@ export function PosPage() {
       if (payForm) { void doPayment(); return; }
       if (importOpen) return;
       if (exportOpen) return;
+      if (parkOpen) return;
       if (voidForm) { void doVoid(); return; }
       if (closeReport) { setCloseReport(null); return; }
       if (inScanField && scan.trim()) return; // el campo de scan ya maneja su propio Enter
@@ -1182,6 +1192,9 @@ export function PosPage() {
                 {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas' }[t]}
               </button>
             ))}
+            <button type="button" className="al-tab al-parked-btn" onClick={() => setParkOpen(true)}>
+              Pausados{parked.length ? ` (${parked.length})` : ''}
+            </button>
           </nav>
           <main className="al-main">
         {tab === 'caja' && (
@@ -1357,23 +1370,6 @@ export function PosPage() {
               )}
             </section>
 
-            {parked.length > 0 && (
-              <section className="al-panel">
-                <h3>En pausa ({parked.length})</h3>
-                {parked.map((c) => (
-                  <div key={c.id} className="al-parked-row">
-                    <span>
-                      {c.items[0]?.nombre}
-                      {c.items.length > 1 ? ` +${c.items.length - 1}` : ''} · {fmtARS(c.items.reduce((s, i) => s + i.precio * i.cantidad, 0))}
-                    </span>
-                    <span style={{ display: 'inline-flex', gap: 6 }}>
-                      <button type="button" className="al-btn" onClick={() => resumeCart(c)}>Retomar</button>
-                      <button type="button" className="al-btn al-btn-danger" onClick={() => setParked((p) => p.filter((x) => x.id !== c.id))}>Borrar</button>
-                    </span>
-                  </div>
-                ))}
-              </section>
-            )}
           </div>
         )}
 
@@ -1670,8 +1666,13 @@ export function PosPage() {
         </div>
       </div>
 
-      {pos.notice && (
-        <div className={`al-notice ${pos.notice.kind === 'err' ? 'al-notice-err' : pos.notice.kind === 'ok' ? 'al-notice-ok' : pos.notice.kind === 'warn' ? 'al-notice-warn' : ''} al-no-print`} role="status">
+      {pos.notice && pos.notice.kind === 'err' && (
+        <div className="al-notice-pop al-no-print" role="alert" onClick={() => pos.setNotice(null)}>
+          {pos.notice.text}
+        </div>
+      )}
+      {pos.notice && pos.notice.kind !== 'err' && (
+        <div className={`al-notice ${pos.notice.kind === 'ok' ? 'al-notice-ok' : pos.notice.kind === 'warn' ? 'al-notice-warn' : ''} al-no-print`} role="status">
           {pos.notice.text}
         </div>
       )}
@@ -1805,6 +1806,30 @@ export function PosPage() {
               <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void doMovement()}>Registrar</button>
               <button type="button" className="al-btn" onClick={() => setMovForm(null)}>Cancelar</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {parkOpen && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Carritos en pausa">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Carritos en pausa ({parked.length})</h3>
+              <button type="button" onClick={() => setParkOpen(false)} aria-label="Cerrar"><X size={16} /></button>
+            </div>
+            {parked.length === 0 && <p className="al-hint">No hay carritos guardados.</p>}
+            {parked.map((c) => (
+              <div key={c.id} className="al-parked-row">
+                <span>
+                  {c.items[0]?.nombre}
+                  {c.items.length > 1 ? ` +${c.items.length - 1}` : ''} · {fmtARS(c.items.reduce((s, i) => s + i.precio * i.cantidad, 0))} · caja {c.till}
+                </span>
+                <span style={{ display: 'inline-flex', gap: 6 }}>
+                  <button type="button" className="al-btn" onClick={() => { resumeCart(c); setParkOpen(false); }}>Retomar</button>
+                  <button type="button" className="al-btn al-btn-danger" onClick={() => setParked((p) => p.filter((x) => x.id !== c.id))}>Borrar</button>
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       )}

@@ -356,3 +356,12 @@
   gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--al-hairline);
   flex-wrap: wrap;
 }
+.al-parked-btn { margin-left: auto; }
+.al-notice-pop {
+  position: fixed; left: 50%; top: 16%; transform: translateX(-50%);
+  z-index: 200; max-width: min(92vw, 430px);
+  background: var(--al-danger); color: #fff;
+  padding: 14px 18px; border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  font-weight: 600; text-align: center; cursor: pointer;
+}
