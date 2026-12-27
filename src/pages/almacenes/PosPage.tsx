@@ -1339,23 +1339,33 @@ export function PosPage() {
           </nav>
           <main className="al-main">
         {tab === 'caja' && (
+          <div className="al-shift-top al-no-print">
+            <label className="al-shift-till">
+              Caja
+              <select
+                className="al-input"
+                style={{ width: 'auto', padding: '4px 8px' }}
+                value={till}
+                onChange={(e) => setTill(Number(e.target.value))}
+                aria-label="Caja"
+              >
+                {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            {!shift && (
+              <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
+            )}
+            {shift && shiftStale && (
+              <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja nueva</button>
+            )}
+          </div>
+        )}
+        {tab === 'caja' && (
           <div className="al-pos-grid">
             <section className="al-panel al-panel-prod">
               <div className="al-shift-bar">
-                <label className="al-shift-till">
-                  Caja
-                  <select
-                    className="al-input"
-                    style={{ width: 'auto', padding: '4px 8px' }}
-                    value={till}
-                    onChange={(e) => setTill(Number(e.target.value))}
-                    aria-label="Caja"
-                  >
-                    {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>{n}</option>
-                    ))}
-                  </select>
-                </label>
                 {shift ? (
                   <>
                     <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)} · turno de {shift.user_id ? shiftNames[shift.user_id] ?? '…' : '—'}{shiftStale ? ` · abierta desde ${fmtFecha(shift.opened_at)}` : ''}</span>
@@ -1364,14 +1374,10 @@ export function PosPage() {
                       <button type="button" className="al-btn al-btn-ico" aria-label="Ingreso" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+</button>
                     </span>
                     <button type="button" className="al-btn al-btn-danger" onClick={() => setCloseForm({ counted: '' })}>Cerrar caja</button>
-                    {shiftStale && (
-                      <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja nueva</button>
-                    )}
                   </>
                 ) : (
                   <>
                     <span className="al-badge">Caja cerrada</span>
-                    <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
                   </>
                 )}
                 <span className="al-shift-movs" style={{ marginLeft: 'auto' }}>
