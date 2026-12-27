@@ -373,6 +373,16 @@
 }
 .al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }
 .al-sale-detail td { padding: 4px 10px 10px; }
+.al-lista { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.al-lista-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 12px; border: 1px solid var(--al-hairline); border-radius: 10px;
+  background: var(--al-surface); color: var(--al-ink); cursor: pointer; text-align: left;
+}
+.al-lista-row:hover { filter: brightness(0.98); }
+.al-lista-right { display: inline-flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.al-lista-precio { font-weight: 700; color: var(--al-primary); }
+.al-lista-stock { opacity: 0.7; font-size: 12px; }
 .al-sale-detail .al-ticket-line { display: grid; grid-template-columns: minmax(0, 46%) 110px; gap: 16px; width: min(520px, 100%); }
 .al-kp-head { display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 8px; }
 .al-del-bar {

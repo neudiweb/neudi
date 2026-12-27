@@ -255,12 +255,24 @@ export function PosPage() {
   const [qtyBuf, setQtyBuf] = React.useState('');
   const [till, setTill] = React.useState(1);
   const [sidebarOpen, setSidebarOpen] = React.useState<boolean>(() => {
+    // en mobile el drawer siempre arranca cerrado (no heredamos la preferencia desktop)
+    if (typeof window !== 'undefined' && window.innerWidth < 900) return false;
     try {
       const v = window.localStorage.getItem('al-sidebar');
       if (v !== null) return v === '1';
     } catch { /* storage no disponible */ }
-    return typeof window !== 'undefined' ? window.innerWidth >= 900 : true;
+    return true;
   });
+  React.useEffect(() => {
+    let prev = typeof window !== 'undefined' ? window.innerWidth : 900;
+    const onResize = () => {
+      const w = window.innerWidth;
+      if (w < 900 && prev >= 900) setSidebarOpen(false);
+      prev = w;
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const toggleSidebar = React.useCallback(() => {
     setSidebarOpen((v) => {
       const n = !v;
@@ -321,6 +333,10 @@ export function PosPage() {
   const [ventasView, setVentasView] = React.useState<'activas' | 'historial'>('activas');
   const [stockView, setStockView] = React.useState<'lista' | 'historial'>('lista');
   const [stockAdj, setStockAdj] = React.useState<StockAdjRow[]>([]);
+  const [prodView, setProdView] = React.useState<'grid' | 'lista'>(() => {
+    try { return (window.localStorage.getItem('al-prodview') as 'grid' | 'lista') || 'grid'; } catch { return 'grid'; }
+  });
+  React.useEffect(() => { try { window.localStorage.setItem('al-prodview', prodView); } catch { /* ignore */ } }, [prodView]);
   const memberNames = React.useMemo(() => {
     const m: Record<string, string> = {};
     for (const x of members) m[x.user_id] = x.full_name || x.email;
@@ -1391,13 +1407,17 @@ export function PosPage() {
                 placeholder="Buscar producto…"
                 aria-label="Buscar producto"
               />
+              <div className="al-chips" style={{ marginTop: 8 }}>
+                <button type="button" className={`al-chip ${prodView === 'grid' ? 'al-chip-active' : ''}`} onClick={() => setProdView('grid')}>Tarjetas</button>
+                <button type="button" className={`al-chip ${prodView === 'lista' ? 'al-chip-active' : ''}`} onClick={() => setProdView('lista')}>Lista</button>
+              </div>
               {filtered.length === 0 ? (
                 <p className="al-hint" style={{ marginTop: 12 }}>
                   {pos.products.length === 0
                     ? 'Todavía no hay productos: escaneá un código para dar de alta el primero.'
                     : 'Sin resultados para esa búsqueda.'}
                 </p>
-              ) : (
+              ) : prodView === 'grid' ? (
                 <div className="al-grid">
                   {filtered.map((p) => (
                     <button key={p.id} type="button" className="al-prod" onClick={() => pos.addToCart(p)}>
@@ -1405,6 +1425,18 @@ export function PosPage() {
                       <span className="al-prod-meta">
                         <span className="al-prod-precio">{fmtARS(p.precio)}</span>
                         <span className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>stock {p.stock}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="al-lista">
+                  {filtered.map((p) => (
+                    <button key={p.id} type="button" className="al-lista-row" onClick={() => pos.addToCart(p)}>
+                      <span>{p.nombre}</span>
+                      <span className="al-lista-right">
+                        <span className="al-lista-precio">{fmtARS(p.precio)}</span>
+                        <span className={p.stock <= p.stock_minimo ? 'al-prod-low' : 'al-lista-stock'}>stock {p.stock}</span>
                       </span>
                     </button>
                   ))}
