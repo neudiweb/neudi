@@ -1310,7 +1310,7 @@ export function PosPage() {
                 <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú"><X size={16} /></button>
               </div>
               <nav className="al-drawer-nav">
-                {(([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes'], ['reportes', 'Reportes'], ['equipo', 'Equipo']] as [Tab, string][]).filter(([t]) => can(t))).map(([t, label]) => (
+                {(([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes']] as [Tab, string][]).filter(([t]) => can(t))).map(([t, label]) => (
                   <button
                     key={t}
                     type="button"
@@ -1321,6 +1321,21 @@ export function PosPage() {
                   </button>
                 ))}
               </nav>
+              <div className="al-drawer-sep" />
+              <nav className="al-drawer-nav">
+                {(([['equipo', 'Equipo'], ['reportes', 'Reportes']] as [Tab, string][]).filter(([t]) => can(t))).map(([t, label]) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className={`al-drawer-item ${tab === t ? 'al-drawer-active' : ''}`}
+                    onClick={() => { setTab(t); if (window.innerWidth < 900) setSidebarOpen(false); }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+              <div className="al-drawer-sep" />
+              <button type="button" className="al-drawer-item" onClick={() => pos.setNotice({ kind: 'ok', text: 'Configuración: próximamente.' })}>Configuración</button>
               <div className="al-drawer-sep" />
               <button type="button" className="al-drawer-item" onClick={() => void logout()}>Salir</button>
             </aside>
