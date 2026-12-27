@@ -291,6 +291,15 @@
 }
 @media (min-width: 900px) {
   .al-sidebar-backdrop { display: none; }
+  /* Configuracion + Salir fijos abajo del todo en desktop: siempre visibles
+     sin scroll (el sidebar mide la altura del contenido, no del viewport) */
+  .al-drawer-bottom {
+    position: fixed; left: 0; bottom: 0; width: 240px; z-index: 35;
+    background: var(--al-surface);
+    border-top: 1px solid var(--al-hairline);
+    padding: 4px 12px 12px;
+    box-shadow: 0 -8px 24px rgba(15, 25, 32, 0.08);
+  }
 }
 .al-drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 14px; font-size: 14px; }
 .al-drawer-head button { border: none; background: transparent; cursor: pointer; color: var(--al-ink-soft); display: inline-flex; }
