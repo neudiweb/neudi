@@ -731,6 +731,7 @@ export function PosPage() {
       const code = scanBuf.current;
       scanBuf.current = '';
       if (code.length >= 4) {
+        e.preventDefault(); // el Enter de la pistola no debe re-activar el botón con foco
         if (tab === 'stock') {
           const p = pos.products.find((x) => x.codigo === code || x.codigo_interno === code);
           if (p) setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' });
