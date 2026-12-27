@@ -68,9 +68,12 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
       try {
         const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
         setCams(list.map((d) => ({ id: d.deviceId, label: d.label })));
-        // la principal normal: descartamos frontal y gran angular; nos queda la trasera main
-        const main = list.find((d) => !/wide|ultra|grand|angular|front|user|face|frontal/i.test(d.label));
-        if (main) open(main.deviceId);
+        // preferencia guardada del usuario (la lente que eligió), si sigue disponible
+        let pref: string | null = null;
+        try { pref = window.localStorage.getItem('al-cam'); } catch { /* ignore */ }
+        const chosen = (pref && list.some((d) => d.deviceId === pref)) ? pref
+          : list.find((d) => !/wide|ultra|grand|angular|front|user|face|frontal/i.test(d.label))?.deviceId ?? null;
+        if (chosen) open(chosen);
       } catch { /* labels no disponibles */ }
     })();
 
@@ -96,7 +99,9 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
               onClick={() => {
                 const cur = (videoRef.current?.srcObject as MediaStream | null)?.getVideoTracks?.()[0]?.getSettings?.().deviceId;
                 const idx = Math.max(0, cams.findIndex((c) => c.id === cur));
-                openRef.current(cams[(idx + 1) % cams.length].id);
+                const next = cams[(idx + 1) % cams.length];
+                try { window.localStorage.setItem('al-cam', next.id); } catch { /* ignore */ }
+                openRef.current(next.id);
               }}
             >
               Cambiar lente
