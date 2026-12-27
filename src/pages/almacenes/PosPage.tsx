@@ -279,6 +279,7 @@ export function PosPage() {
   const [openForm, setOpenForm] = React.useState<{ float: string } | null>(null);
   const [movForm, setMovForm] = React.useState<{ kind: 'in' | 'out'; amount: string; reason: string } | null>(null);
   const [closeForm, setCloseForm] = React.useState<{ counted: string } | null>(null);
+  const [closeDays, setCloseDays] = React.useState<{ day: string; count: number; total: number }[]>([]);
   const [closeReport, setCloseReport] = React.useState<CloseReport | null>(null);
   const [payForm, setPayForm] = React.useState<{ customer: BalanceRow; amount: string } | null>(null);
   const [importOpen, setImportOpen] = React.useState(false);
@@ -403,7 +404,7 @@ export function PosPage() {
 
   const doOpenShift = React.useCallback(async () => {
     if (!businessId || !openForm) return;
-    const { error } = await supabase.rpc('alm_open_shift', {
+    const { data, error } = await supabase.rpc('alm_open_shift', {
       p_business_id: businessId,
       p_opening_float: openForm.float.trim() === '' ? 0 : Number(openForm.float),
       p_till: till,
@@ -413,7 +414,12 @@ export function PosPage() {
       return;
     }
     setOpenForm(null);
-    pos.setNotice({ kind: 'ok', text: 'Caja abierta.' });
+    const info = data as unknown as { auto_closed?: boolean; auto_opened_at?: string } | null;
+    if (info?.auto_closed && info.auto_opened_at) {
+      pos.setNotice({ kind: 'ok', text: `Caja abierta. El turno pendiente del ${fmtFecha(info.auto_opened_at)} se cerró solo (sin conteo físico).` });
+    } else {
+      pos.setNotice({ kind: 'ok', text: 'Caja abierta.' });
+    }
     void loadShift();
   }, [businessId, openForm, pos, loadShift]);
 
@@ -708,6 +714,31 @@ export function PosPage() {
   React.useEffect(() => {
     try { window.localStorage.setItem('al-keypad', keypadOpen ? '1' : '0'); } catch { /* ignore */ }
   }, [keypadOpen]);
+
+  // desglose por día del turno que se está cerrando (si abarca más de un día)
+  React.useEffect(() => {
+    if (!closeForm || !shift || !businessId) return;
+    let on = true;
+    void (async () => {
+      const { data } = await supabase
+        .from('sales')
+        .select('created_at, total')
+        .eq('business_id', businessId)
+        .eq('status', 'completed')
+        .gte('created_at', shift.opened_at);
+      if (!on) return;
+      const map = new Map<string, { count: number; total: number }>();
+      for (const r of (data ?? []) as unknown as { created_at: string; total: number }[]) {
+        const key = new Date(r.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+        const e = map.get(key) ?? { count: 0, total: 0 };
+        e.count += 1;
+        e.total += Number(r.total);
+        map.set(key, e);
+      }
+      setCloseDays([...map.entries()].map(([day, v]) => ({ day, ...v })).sort((a, b) => (a.day < b.day ? 1 : -1)));
+    })();
+    return () => { on = false; };
+  }, [closeForm, shift, businessId]);
 
   // eliminar productos: papelera por fila o varias a la vez, sin confirmación
   const doDelete = React.useCallback(async (ids: string[]) => {
@@ -1077,8 +1108,8 @@ export function PosPage() {
       for (const r of sals) byM[r.payment_method] = (byM[r.payment_method] ?? 0) + Number(r.total);
       resumen.push([String(t), String(sals.length), String(byM.efectivo ?? 0), String(byM.transferencia ?? 0), String(byM.tarjeta ?? 0), String(byM.fiado ?? 0), String(sals.reduce((s, r) => s + Number(r.total), 0))]);
     }
-    const turnos: string[][] = [['caja', 'apertura', 'cierre', 'inicial', 'esperado', 'contado', 'diferencia']];
-    for (const sh of reportShifts) turnos.push([String(sh.till), sh.opened_at, sh.closed_at ?? '', String(sh.opening_float), String(sh.expected_cash), String(sh.counted_cash ?? ''), String(sh.difference ?? '')]);
+    const turnos: string[][] = [['caja', 'apertura', 'cierre', 'inicial', 'esperado', 'contado', 'diferencia', 'nota']];
+    for (const sh of reportShifts) turnos.push([String(sh.till), sh.opened_at, sh.closed_at ?? '', String(sh.opening_float), String(sh.expected_cash), String(sh.counted_cash ?? ''), String(sh.difference ?? ''), sh.counted_cash == null && sh.closed_at ? 'cierre automático, sin conteo físico' : '']);
     const movs: string[][] = [['caja', 'tipo', 'importe']];
     for (const m of reportMoves) movs.push([String(shiftTill(m.shift_id)), m.kind, String(m.amount)]);
     const ventas: string[][] = [['fecha', 'caja', 'metodo', 'cliente', 'total']];
@@ -1137,6 +1168,8 @@ export function PosPage() {
   React.useEffect(() => {
     if (tab === 'equipo') void loadMembers();
   }, [tab, loadMembers]);
+
+  const shiftStale = shift ? Date.now() - new Date(shift.opened_at).getTime() > 12 * 3600 * 1000 : false;
 
   return (
     <div className="al-root" data-theme={theme}>
@@ -1242,12 +1275,15 @@ export function PosPage() {
                 </label>
                 {shift ? (
                   <>
-                    <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)} · turno de {shift.user_id ? shiftNames[shift.user_id] ?? '…' : '—'}</span>
+                    <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)} · turno de {shift.user_id ? shiftNames[shift.user_id] ?? '…' : '—'}{shiftStale ? ` · abierta desde ${fmtFecha(shift.opened_at)}` : ''}</span>
                     <span className="al-shift-movs">
                       <button type="button" className="al-btn al-btn-ico" aria-label="Egreso" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>−</button>
                       <button type="button" className="al-btn al-btn-ico" aria-label="Ingreso" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+</button>
                     </span>
                     <button type="button" className="al-btn al-btn-danger" onClick={() => setCloseForm({ counted: '' })}>Cerrar caja</button>
+                    {shiftStale && (
+                      <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja nueva</button>
+                    )}
                   </>
                 ) : (
                   <>
@@ -1640,7 +1676,9 @@ export function PosPage() {
                             <span>Turno {fmtFecha(sh.opened_at)} → {sh.closed_at ? fmtFecha(sh.closed_at) : 'abierto'}</span>
                             <span>
                               {sh.closed_at
-                                ? `esp ${fmtARS(sh.expected_cash)} · cont ${fmtARS(sh.counted_cash ?? 0)} · dif ${fmtARS(sh.difference ?? 0)}`
+                                ? sh.counted_cash == null
+                                  ? 'cierre automático · sin conteo físico'
+                                  : `esp ${fmtARS(sh.expected_cash)} · cont ${fmtARS(sh.counted_cash)} · dif ${fmtARS(sh.difference ?? 0)}`
                                 : `abierto · inicial ${fmtARS(sh.opening_float)}`}
                             </span>
                           </div>
@@ -1935,6 +1973,10 @@ export function PosPage() {
               <input className="al-input" value={closeForm.counted} onChange={(e) => setCloseForm({ counted: e.target.value })} placeholder="0" inputMode="decimal" autoFocus />
             </div>
             <p className="al-hint">El esperado se calcula solo: inicial + ingresos − egresos + ventas en efectivo.</p>
+            <p className="al-hint">Período: {shift ? fmtFecha(shift.opened_at) : '—'} hasta ahora.</p>
+            {closeDays.length > 1 && closeDays.map((d) => (
+              <div key={d.day} className="al-ticket-line"><span>{d.day}</span><span>{d.count} ventas · {fmtARS(d.total)}</span></div>
+            ))}
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <button type="button" className="al-btn al-btn-danger" style={{ flex: 1 }} onClick={() => void doCloseShift()}>Cerrar turno</button>
               <button type="button" className="al-btn" onClick={() => setCloseForm(null)}>Cancelar</button>
