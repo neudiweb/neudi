@@ -46,6 +46,7 @@ interface ShiftRow {
   opened_at: string;
   opening_float: number;
   till?: number;
+  user_id?: string;
 }
 
 interface MemberRow {
@@ -105,6 +106,13 @@ interface BalanceRow {
   name: string;
   debt: number;
   last_at: string | null;
+}
+
+interface ParkedCart {
+  id: string;
+  till: number;
+  savedAt: string;
+  items: { product_id: string; codigo: string; nombre: string; precio: number; cantidad: number }[];
 }
 
 interface CloseReport {
@@ -208,6 +216,14 @@ export function PosPage() {
   const [scannerOpen, setScannerOpen] = React.useState(false);
   const [shift, setShift] = React.useState<ShiftRow | null>(null);
   const [openShifts, setOpenShifts] = React.useState<Record<number, ShiftRow>>({});
+  const [shiftNames, setShiftNames] = React.useState<Record<string, string>>({});
+  const [voidForm, setVoidForm] = React.useState<{ saleId: string; reason: string } | null>(null);
+  const [parked, setParked] = React.useState<ParkedCart[]>(() => {
+    try { return JSON.parse(window.localStorage.getItem('al-parked') ?? '[]') as ParkedCart[]; } catch { return []; }
+  });
+  const [numTarget, setNumTarget] = React.useState<'pagado' | 'descuento' | 'cantidad'>('pagado');
+  const [selectedLine, setSelectedLine] = React.useState<string | null>(null);
+  const [qtyBuf, setQtyBuf] = React.useState('');
   const [till, setTill] = React.useState(1);
   const [sidebarOpen, setSidebarOpen] = React.useState<boolean>(() => {
     try {
@@ -328,7 +344,7 @@ export function PosPage() {
     if (!businessId || !navigator.onLine) return;
     const { data } = await supabase
       .from('cash_shifts')
-      .select('id, opened_at, opening_float, till')
+      .select('id, opened_at, opening_float, till, user_id')
       .eq('business_id', businessId)
       .is('closed_at', null)
       .order('opened_at', { ascending: false });
@@ -338,6 +354,14 @@ export function PosPage() {
       if (!(t in map)) map[t] = r;
     }
     setOpenShifts(map);
+    // nombre de quien abrió cada turno (para mostrarlo en la caja)
+    const uid = Object.values(map).map((s) => s.user_id).find(Boolean);
+    if (uid) {
+      const { data: mem } = await supabase.rpc('get_business_members', { p_business_id: businessId } as any);
+      const names: Record<string, string> = {};
+      for (const m of (mem ?? []) as unknown as MemberRow[]) names[m.user_id] = m.full_name || m.email;
+      setShiftNames(names);
+    }
   }, [businessId]);
 
   React.useEffect(() => {
@@ -660,6 +684,84 @@ export function PosPage() {
     if (error) pos.setNotice({ kind: 'err', text: 'No se pudo guardar el acceso: ' + error.message });
   }, [businessId, permsMap, pos]);
 
+  // ── Carritos en pausa (persisten en localStorage) ──
+  React.useEffect(() => {
+    try { window.localStorage.setItem('al-parked', JSON.stringify(parked)); } catch { /* ignore */ }
+  }, [parked]);
+
+  const parkCart = React.useCallback(() => {
+    if (!pos.cart.length) return;
+    const c: ParkedCart = {
+      id: String(Date.now()),
+      till,
+      savedAt: new Date().toISOString(),
+      items: pos.cart.map((l) => ({ product_id: l.product.id, codigo: l.product.codigo, nombre: l.product.nombre, precio: l.product.precio, cantidad: l.cantidad })),
+    };
+    setParked((p) => [c, ...p].slice(0, 10));
+    pos.clearCart();
+    pos.setNotice({ kind: 'ok', text: 'Carrito puesto en pausa.' });
+  }, [pos, till]);
+
+  const resumeCart = React.useCallback((c: ParkedCart) => {
+    const lines = c.items
+      .map((it) => {
+        const p = pos.products.find((x) => x.id === it.product_id);
+        return p ? { product: p, cantidad: it.cantidad } : null;
+      })
+      .filter((x): x is NonNullable<typeof x> => !!x);
+    if (!lines.length) {
+      pos.setNotice({ kind: 'err', text: 'Ningún producto de ese carrito sigue existiendo.' });
+      return;
+    }
+    pos.setCartLines(lines as never);
+    setParked((p) => p.filter((x) => x.id !== c.id));
+    pos.setNotice({ kind: 'ok', text: 'Carrito retomado.' });
+  }, [pos]);
+
+  // ── Anular venta (OWNER/ADMIN) con repuesto de stock ──
+  const doVoid = React.useCallback(async () => {
+    if (!voidForm) return;
+    const { error } = await supabase.rpc('alm_void_sale', { p_sale_id: voidForm.saleId, p_reason: voidForm.reason } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo anular: ' + error.message });
+      return;
+    }
+    setVoidForm(null);
+    pos.setNotice({ kind: 'ok', text: 'Venta anulada y stock repuesto.' });
+    void loadSales();
+    void pos.refresh();
+  }, [voidForm, pos, loadSales]);
+
+  // ── Teclado numérico en pantalla (mobile) ──
+  const padPress = React.useCallback((d: string) => {
+    if (numTarget === 'pagado') {
+      if (d === 'back') setPagado((v) => v.slice(0, -1));
+      else setPagado((v) => (v + d).slice(0, 9));
+    } else if (numTarget === 'descuento') {
+      if (d === 'back') setDescuento((v) => v.slice(0, -1));
+      else setDescuento((v) => (v + d).slice(0, 9));
+    } else {
+      if (!selectedLine) {
+        pos.setNotice({ kind: 'err', text: 'Tocá una línea del carrito para cambiar su cantidad.' });
+        return;
+      }
+      if (d === 'back') {
+        if (qtyBuf) setQtyBuf((b) => b.slice(0, -1));
+        else {
+          const cur = pos.cart.find((l) => l.product.id === selectedLine)?.cantidad ?? 1;
+          pos.setQty(selectedLine, Math.max(0, cur - 1));
+        }
+        return;
+      }
+      const next = (qtyBuf + d).slice(0, 4);
+      setQtyBuf(next);
+      const n = Number(next);
+      if (Number.isFinite(n) && n > 0) pos.setQty(selectedLine, n);
+    }
+  }, [numTarget, selectedLine, qtyBuf, pos]);
+
+  React.useEffect(() => { setQtyBuf(''); }, [numTarget, selectedLine]);
+
   // ── Teclado global + gesto de atrás (swipe) ─────────────────────────────
   // Enter = confirmar lo que haya abierto (guardar/cobrar/imprimir) esté o no
   // el foco en un campo; Esc = cerrar popups y vaciar el carrito; la pistola
@@ -667,7 +769,7 @@ export function PosPage() {
   // de Android cierra el popup abierto (history push/pop).
   // en mobile el sidebar es un overlay: el swipe de atrás lo cierra sin cambiar de pestaña
   const mobileDrawer = sidebarOpen && window.innerWidth < 900;
-  const anyModalNoDrawer = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen);
+  const anyModalNoDrawer = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen || voidForm);
   const anyModal = anyModalNoDrawer || mobileDrawer;
   const scanBuf = React.useRef('');
   const pushedRef = React.useRef(false);
@@ -676,7 +778,7 @@ export function PosPage() {
   const closeAllModals = React.useCallback(() => {
     setReceipt(null); setScannerOpen(false); setOpenForm(null); setAddForm(null);
     setAdjustForm(null); setMovForm(null); setCloseForm(null); setCloseReport(null);
-    setPayForm(null); setImportOpen(false); setExportOpen(false); setSidebarOpen(false);
+    setPayForm(null); setImportOpen(false); setExportOpen(false); setSidebarOpen(false); setVoidForm(null);
   }, []);
 
   React.useEffect(() => {
@@ -719,6 +821,7 @@ export function PosPage() {
         else if (payForm) setPayForm(null);
         else if (importOpen) setImportOpen(false);
         else if (exportOpen) setExportOpen(false);
+        else if (voidForm) setVoidForm(null);
         else if (mobileDrawer) setSidebarOpen(false);
         else if (tab === 'caja' && pos.cart.length) pos.clearCart();
         return;
@@ -754,13 +857,14 @@ export function PosPage() {
       if (payForm) { void doPayment(); return; }
       if (importOpen) return;
       if (exportOpen) return;
+      if (voidForm) { void doVoid(); return; }
       if (closeReport) { setCloseReport(null); return; }
       if (inScanField && scan.trim()) return; // el campo de scan ya maneja su propio Enter
       if (tab === 'caja' && pos.cart.length) void onCobrar();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [receipt, scannerOpen, openForm, addForm, adjustForm, movForm, closeForm, closeReport, payForm, importOpen, exportOpen, mobileDrawer, tab, pos, scan, handleMiss, submitAdd, submitAdjust, doOpenShift, doMovement, doCloseShift, doPayment, onCobrar]);
+  }, [receipt, scannerOpen, openForm, addForm, adjustForm, movForm, closeForm, closeReport, payForm, importOpen, exportOpen, voidForm, mobileDrawer, tab, pos, scan, handleMiss, submitAdd, submitAdjust, doOpenShift, doMovement, doCloseShift, doPayment, onCobrar, doVoid]);
 
   const doAddMember = React.useCallback(async () => {
     if (!businessId || !memberForm) return;
@@ -1100,7 +1204,7 @@ export function PosPage() {
                 </label>
                 {shift ? (
                   <>
-                    <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)}</span>
+                    <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)} · turno de {shift.user_id ? shiftNames[shift.user_id] ?? '…' : '—'}</span>
                     <span className="al-shift-movs">
                       <button type="button" className="al-btn al-btn-ico" aria-label="Egreso" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>−</button>
                       <button type="button" className="al-btn al-btn-ico" aria-label="Ingreso" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+</button>
@@ -1165,7 +1269,11 @@ export function PosPage() {
               <h3>Carrito ({pos.cart.length})</h3>
               {pos.cart.length === 0 && <p className="al-hint">Escaneá un código o tocá un producto.</p>}
               {pos.cart.map((l) => (
-                <div key={l.product.id} className="al-cart-line">
+                <div
+                  key={l.product.id}
+                  className={`al-cart-line ${selectedLine === l.product.id ? 'al-cart-selected' : ''}`}
+                  onClick={() => setSelectedLine(l.product.id)}
+                >
                   <div className="al-cart-nombre">
                     {l.product.nombre}
                     <small>{fmtARS(l.product.precio)} c/u</small>
@@ -1226,11 +1334,46 @@ export function PosPage() {
                     <button type="button" className="al-btn al-btn-primary al-btn-lg" style={{ flex: 1 }} disabled={pos.busy} onClick={() => void onCobrar()}>
                       {pos.busy ? 'Cobrando…' : `Cobrar ${fmtARS(total)}`}
                     </button>
+                    <button type="button" className="al-btn" onClick={parkCart}>Pausar</button>
                     <button type="button" className="al-btn al-btn-danger" onClick={pos.clearCart}>Vaciar</button>
+                  </div>
+                  <div className="al-keypad">
+                    <div className="al-chips" style={{ marginBottom: 6 }}>
+                      {([['pagado', 'Importe'], ['descuento', 'Descuento'], ['cantidad', 'Cantidad']] as const).map(([t, label]) => (
+                        <button key={t} type="button" className={`al-chip ${numTarget === t ? 'al-chip-active' : ''}`} onClick={() => setNumTarget(t)}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="al-keypad-grid">
+                      {['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '⌫'].map((k) => (
+                        <button key={k} type="button" className="al-keypad-key" onClick={() => padPress(k === '⌫' ? 'back' : k)}>
+                          {k}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </>
               )}
             </section>
+
+            {parked.length > 0 && (
+              <section className="al-panel">
+                <h3>En pausa ({parked.length})</h3>
+                {parked.map((c) => (
+                  <div key={c.id} className="al-parked-row">
+                    <span>
+                      {c.items[0]?.nombre}
+                      {c.items.length > 1 ? ` +${c.items.length - 1}` : ''} · {fmtARS(c.items.reduce((s, i) => s + i.precio * i.cantidad, 0))}
+                    </span>
+                    <span style={{ display: 'inline-flex', gap: 6 }}>
+                      <button type="button" className="al-btn" onClick={() => resumeCart(c)}>Retomar</button>
+                      <button type="button" className="al-btn al-btn-danger" onClick={() => setParked((p) => p.filter((x) => x.id !== c.id))}>Borrar</button>
+                    </span>
+                  </div>
+                ))}
+              </section>
+            )}
           </div>
         )}
 
@@ -1293,6 +1436,21 @@ export function PosPage() {
               </tbody>
             </table>
             {stockFiltered.length === 0 && <p className="al-hint">{pos.products.length === 0 ? 'Sin productos todavía.' : 'Sin resultados para esa búsqueda.'}</p>}
+            {(() => {
+              const low = pos.products.filter((p) => p.activo && p.stock <= p.stock_minimo);
+              if (!low.length) return null;
+              return (
+                <div className="al-parked-wrap">
+                  <h3 style={{ margin: '12px 0 4px' }}>A reponer ({low.length})</h3>
+                  {low.map((p) => (
+                    <div key={p.id} className="al-parked-row">
+                      <span>{p.nombre} · stock {p.stock} / mín {p.stock_minimo}</span>
+                      <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Reponer</button>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </section>
         )}
 
@@ -1324,9 +1482,14 @@ export function PosPage() {
                   <tr key={s.id}>
                     <td>{fmtFecha(s.created_at)}</td>
                     <td>Caja {s.till ?? 1}</td>
-                    <td>{s.payment_method}</td>
+                    <td>{s.status === 'voided' ? <span className="al-badge">anulada</span> : s.payment_method}</td>
                     <td>{fmtARS(Number(s.total))}</td>
-                    <td><button type="button" className="al-btn" onClick={() => void openReceiptFromSale(s.id)}>Ticket</button></td>
+                    <td>
+                      <button type="button" className="al-btn" onClick={() => void openReceiptFromSale(s.id)}>Ticket</button>
+                      {s.status === 'completed' && (almBiz?.role === 'OWNER' || almBiz?.role === 'ADMIN') && (
+                        <button type="button" className="al-btn al-btn-danger" onClick={() => setVoidForm({ saleId: s.id, reason: '' })}>Anular</button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1641,6 +1804,26 @@ export function PosPage() {
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <button type="button" className="al-btn al-btn-primary" style={{ flex: 1 }} onClick={() => void doMovement()}>Registrar</button>
               <button type="button" className="al-btn" onClick={() => setMovForm(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {voidForm && (
+        <div className="al-modal-backdrop al-no-print" role="dialog" aria-label="Anular venta">
+          <div className="al-modal">
+            <div className="al-modal-head">
+              <h3>Anular venta</h3>
+              <button type="button" onClick={() => setVoidForm(null)} aria-label="Cerrar"><X size={16} /></button>
+            </div>
+            <p className="al-hint">Se marca la venta como anulada y el stock se repone. El saldo fiado del cliente se recalcula solo.</p>
+            <div className="al-field">
+              <label>Motivo</label>
+              <input className="al-input" value={voidForm.reason} onChange={(e) => setVoidForm({ ...voidForm, reason: e.target.value })} placeholder="Ej: cobro equivocado" autoFocus />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="al-btn al-btn-danger" style={{ flex: 1 }} onClick={() => void doVoid()}>Anular venta</button>
+              <button type="button" className="al-btn" onClick={() => setVoidForm(null)}>Cancelar</button>
             </div>
           </div>
         </div>

@@ -338,3 +338,21 @@
   }
   .al-no-print { display: none !important; }
 }
+
+/* ── selección de línea, teclado numérico, carritos en pausa, a reponer ── */
+.al-cart-line { cursor: pointer; }
+.al-cart-selected { outline: 2px solid var(--al-primary); outline-offset: 2px; }
+.al-keypad { margin-top: 10px; }
+.al-keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.al-keypad-key {
+  min-height: 44px; font-size: 17px; font-weight: 600;
+  border: 1px solid var(--al-hairline); border-radius: 8px;
+  background: var(--al-surface); color: var(--al-ink); cursor: pointer;
+}
+.al-keypad-key:active { background: var(--al-primary-soft); }
+.al-parked-wrap { margin-top: 14px; }
+.al-parked-row {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--al-hairline);
+  flex-wrap: wrap;
+}

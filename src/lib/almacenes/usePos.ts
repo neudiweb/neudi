@@ -165,6 +165,7 @@ export function usePos(businessId: string | null) {
   }, []);
 
   const clearCart = React.useCallback(() => setCart([]), []);
+  const setCartLines = React.useCallback((lines: CartLine[]) => setCart(lines), []);
 
   /**
    * Procesa un código escaneado/teclado: cache local → RPC catálogo.
@@ -287,6 +288,7 @@ export function usePos(businessId: string | null) {
     setQty,
     removeLine,
     clearCart,
+    setCartLines,
     addByCode,
     checkout,
   };
