@@ -882,7 +882,7 @@ export function PosPage() {
   const doImport = React.useCallback(async () => {
     if (!businessId || !importRows.length) return;
     const rows = importZeroStock ? importRows.map((r) => ({ ...r, stock: '0' })) : importRows;
-    const { data, error } = await supabase.rpc('alm_import_products', { p_business_id: businessId, p_rows: rows } as any);
+    const { data, error } = await supabase.rpc('alm_import_products', { p_business_id: businessId, p_rows: rows, p_zero_stock: importZeroStock } as any);
     if (error) {
       pos.setNotice({ kind: 'err', text: 'Import falló: ' + error.message });
       return;
