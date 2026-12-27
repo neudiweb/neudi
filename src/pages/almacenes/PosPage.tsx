@@ -261,7 +261,6 @@ export function PosPage() {
   const [exportScope, setExportScope] = React.useState<'productos' | 'reporte'>('productos');
   const [importRows, setImportRows] = React.useState<ImportRow[]>([]);
   const [importZeroStock, setImportZeroStock] = React.useState(false);
-  const [stockScan, setStockScan] = React.useState('');
   const [stockSearch, setStockSearch] = React.useState('');
   const stockScanRef = React.useRef<HTMLInputElement>(null);
   const [todayStats, setTodayStats] = React.useState<{ count: number; total: number; byMethod: Record<string, number> } | null>(null);
@@ -1245,32 +1244,20 @@ export function PosPage() {
               <input
                 ref={stockScanRef}
                 className="al-scan-input"
-                value={stockScan}
-                onChange={(e) => setStockScan(e.target.value)}
+                value={stockSearch}
+                onChange={(e) => setStockSearch(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return;
-                  const code = stockScan.trim();
+                  const code = stockSearch.trim();
                   if (!code) return;
-                  setStockScan('');
+                  // código exacto (escaneo o escrito): abrir ajuste directo
                   const p = pos.products.find((x) => x.codigo === code || x.codigo_interno === code);
-                  if (p) {
-                    setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' });
-                  } else {
-                    pos.setNotice({ kind: 'err', text: `No hay producto con el código ${code}. Dale de alta desde Caja si existe.` });
-                  }
+                  if (p) setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' });
                 }}
-                placeholder="Escaneá o escribí un código para ajustar su stock…"
-                aria-label="Código para ajustar stock"
+                placeholder="Buscá por nombre o código; escaneá para ajustar su stock…"
+                aria-label="Buscar o escanear en stock"
               />
             </div>
-            <input
-              className="al-search-input"
-              style={{ marginTop: 10 }}
-              value={stockSearch}
-              onChange={(e) => setStockSearch(e.target.value)}
-              placeholder="Buscar en stock…"
-              aria-label="Buscar en stock"
-            />
             <table className="al-table">
               <thead>
                 <tr>
