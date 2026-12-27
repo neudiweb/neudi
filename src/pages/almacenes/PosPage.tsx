@@ -290,7 +290,11 @@ export function PosPage() {
   const [members, setMembers] = React.useState<MemberRow[]>([]);
   const [memberForm, setMemberForm] = React.useState<{ email: string; role: 'STAFF' | 'ADMIN' } | null>(null);
   const [permsMap, setPermsMap] = React.useState<Record<string, string[] | null>>({});
-  const [reportDay, setReportDay] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const localToday = React.useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, []);
+  const [reportDay, setReportDay] = React.useState(() => localToday);
   const [reportSales, setReportSales] = React.useState<ReportSaleRow[]>([]);
   const [reportVoided, setReportVoided] = React.useState<{ count: number; total: number }>({ count: 0, total: 0 });
   const [reportShifts, setReportShifts] = React.useState<ReportShiftRow[]>([]);
@@ -1745,6 +1749,7 @@ export function PosPage() {
             <div className="al-field" style={{ maxWidth: 240 }}>
               <label>Día</label>
               <DayPicker value={reportDay} onChange={setReportDay} />
+              <button type="button" className="al-btn" style={{ marginTop: 6 }} onClick={() => setReportDay(localToday)}>Hoy</button>
             </div>
             {!pos.online && <p className="al-hint">Sin conexión: el reporte se actualiza al reconectar.</p>}
             {(() => {
