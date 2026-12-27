@@ -10,6 +10,9 @@ import './pos.css';
 
 type Tab = 'caja' | 'stock' | 'ventas' | 'clientes' | 'reportes' | 'equipo';
 
+/** Busqueda insensible a acentos y mayúsculas/minúsculas */
+const normTxt = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 interface ReceiptLine {
   nombre: string;
   cantidad: number;
@@ -339,7 +342,17 @@ export function PosPage() {
     for (const x of members) m[x.user_id] = x.full_name || x.email;
     return m;
   }, [members]);
-  const shownSales = ventasView === 'historial' ? sales.filter((s) => s.status === 'voided') : sales.filter((s) => s.status !== 'voided');
+  const [ventasSort, setVentasSort] = React.useState<{ key: 'fecha' | 'caja' | 'metodo' | 'total'; dir: 1 | -1 }>({ key: 'fecha', dir: -1 });
+  const shownSales = React.useMemo(() => {
+    const base = ventasView === 'historial' ? sales.filter((s) => s.status === 'voided') : sales.filter((s) => s.status !== 'voided');
+    const { key, dir } = ventasSort;
+    return [...base].sort((a, b) => {
+      if (key === 'fecha') return (a.created_at ?? '').localeCompare(b.created_at ?? '') * dir;
+      if (key === 'caja') return ((a.till ?? 1) - (b.till ?? 1)) * dir;
+      if (key === 'metodo') return String(a.payment_method ?? '').localeCompare(String(b.payment_method ?? ''), 'es') * dir;
+      return (Number(a.total) - Number(b.total)) * dir;
+    });
+  }, [sales, ventasView, ventasSort]);
   const [addForm, setAddForm] = React.useState<{ codigo: string; nombre: string; marca: string; precio: string; stock: string } | null>(null);
   const [adjustForm, setAdjustForm] = React.useState<{ product: BPCacheRow; cantidad: string; motivo: string } | null>(null);
   const scanRef = React.useRef<HTMLInputElement>(null);
@@ -349,16 +362,16 @@ export function PosPage() {
   const total = Math.max(0, subtotal - desc);
 
   const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normTxt(search.trim());
     const list = pos.products.filter((p) => p.activo);
     if (!q) return list;
-    return list.filter((p) => p.nombre.toLowerCase().includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q));
+    return list.filter((p) => normTxt(p.nombre).includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q));
   }, [pos.products, search]);
 
   const stockFiltered = React.useMemo(() => {
-    const q = stockSearch.trim().toLowerCase();
+    const q = normTxt(stockSearch.trim());
     const base = q
-      ? pos.products.filter((p) => p.nombre.toLowerCase().includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q))
+      ? pos.products.filter((p) => normTxt(p.nombre).includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q))
       : pos.products;
     const { key, dir } = stockSort;
     return [...base].sort((a, b) => {
@@ -1727,10 +1740,26 @@ export function PosPage() {
             <table className="al-table">
               <thead>
                 <tr>
-                  <th>Fecha</th>
-                  <th>Caja</th>
-                  <th>{ventasView === 'historial' ? 'Motivo / anuló' : 'Método'}</th>
-                  <th>Total</th>
+                  <th>
+                    <button type="button" className="al-sort-th" onClick={() => setVentasSort((s) => (s.key === 'fecha' ? { key: 'fecha', dir: s.dir === 1 ? -1 : 1 } : { key: 'fecha', dir: -1 }))}>
+                      Fecha{ventasSort.key === 'fecha' ? (ventasSort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" className="al-sort-th" onClick={() => setVentasSort((s) => (s.key === 'caja' ? { key: 'caja', dir: s.dir === 1 ? -1 : 1 } : { key: 'caja', dir: 1 }))}>
+                      Caja{ventasSort.key === 'caja' ? (ventasSort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  </th>
+                  <th>{ventasView === 'historial' ? 'Motivo / anuló' : (
+                    <button type="button" className="al-sort-th" onClick={() => setVentasSort((s) => (s.key === 'metodo' ? { key: 'metodo', dir: s.dir === 1 ? -1 : 1 } : { key: 'metodo', dir: 1 }))}>
+                      Método{ventasSort.key === 'metodo' ? (ventasSort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  )}</th>
+                  <th>
+                    <button type="button" className="al-sort-th" onClick={() => setVentasSort((s) => (s.key === 'total' ? { key: 'total', dir: s.dir === 1 ? -1 : 1 } : { key: 'total', dir: -1 }))}>
+                      Total{ventasSort.key === 'total' ? (ventasSort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  </th>
                   <th />
                 </tr>
               </thead>
