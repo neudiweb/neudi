@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
-import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera } from 'lucide-react';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera, Pencil } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -1599,7 +1599,7 @@ export function PosPage() {
             <table className="al-table">
               <thead>
                 <tr>
-                  <th style={{ width: 30 }}>
+                  <th className="al-sel-cell" style={{ width: 30 }}>
                     <input
                       type="checkbox"
                       checked={stockFiltered.length > 0 && selProds.length === stockFiltered.length}
@@ -1616,13 +1616,21 @@ export function PosPage() {
               </thead>
               <tbody>
                 {stockFiltered.map((p) => (
-                  <tr key={p.id}>
-                    <td>
+                  <tr
+                    key={p.id}
+                    className={`al-stock-row ${selProds.includes(p.id) ? 'al-row-selected' : ''}`}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('button')) return;
+                      setSelProds((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]));
+                    }}
+                  >
+                    <td className="al-sel-cell">
                       <input
                         type="checkbox"
                         checked={selProds.includes(p.id)}
                         onChange={(e) => setSelProds((s) => (e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id)))}
                         aria-label={`Seleccionar ${p.nombre}`}
+                        onClick={(e) => e.stopPropagation()}
                       />
                     </td>
                     <td>{p.nombre}</td>
@@ -1631,8 +1639,11 @@ export function PosPage() {
                     <td className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>{p.stock}</td>
                     <td>
                       <span className="al-row-actions">
-                        <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Ajustar</button>
-                        <button type="button" className="al-btn al-btn-ico" aria-label={`Eliminar ${p.nombre}`} onClick={() => void doDelete([p.id])}><Trash2 size={14} /></button>
+                        <button type="button" className="al-btn al-btn-ico" aria-label={`Ajustar ${p.nombre}`} onClick={(e) => { e.stopPropagation(); setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' }); }}>
+                          <Pencil size={14} className="al-adj-ico" />
+                          <span className="al-adj-txt">Ajustar</span>
+                        </button>
+                        <button type="button" className="al-btn al-btn-ico" aria-label={`Eliminar ${p.nombre}`} onClick={(e) => { e.stopPropagation(); void doDelete([p.id]); }}><Trash2 size={14} /></button>
                       </span>
                     </td>
                   </tr>

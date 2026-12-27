@@ -332,7 +332,14 @@
   .al-head { gap: 8px; padding: 10px 12px; }
   .al-modal { max-height: 92vh; }
   .al-line-total { width: 70px; }
+  .al-sel-cell { display: none; }
+  .al-adj-txt { display: none; }
 }
+@media (min-width: 640px) {
+  .al-adj-ico { display: none; }
+}
+.al-stock-row { cursor: pointer; }
+.al-row-selected td { background: rgba(127, 127, 127, 0.10); }
 
 @media print {
   body * { visibility: hidden; }

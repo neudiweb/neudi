@@ -2,15 +2,17 @@ import * as React from 'react';
 
 /**
  * Escáner de cámara (QR / código de barras 1D) con getUserMedia + BarcodeDetector.
- * Evita html5-qrcode (su inyección de DOM fallaba en Android/PWA y dejaba la
- * pantalla en blanco al reintentar). Si el navegador no soporta BarcodeDetector
- * avisa y se usa el campo de scan manual.
+ * Prefiere la cámara trasera NORMAL (no la gran angular): tras pedir permiso,
+ * lista los videoinputs y elige uno "back/environment" que no sea wide/ultra.
+ * Incluye un botón para ciclar de lente si la detección automática falla.
  */
 export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => void; onClose: () => void }) {
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const lastRef = React.useRef<{ text: string; at: number }>({ text: '', at: 0 });
+  const openRef = React.useRef<(deviceId?: string) => void>(() => {});
   const [error, setError] = React.useState<string | null>(null);
   const [supported, setSupported] = React.useState(true);
+  const [cams, setCams] = React.useState<{ id: string; label: string }[]>([]);
   const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
@@ -18,9 +20,18 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
     let timer: number | null = null;
     let stopped = false;
 
-    const start = async () => {
+    const cleanup = () => {
+      if (timer) { window.clearInterval(timer); timer = null; }
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+    };
+
+    const open = async (deviceId?: string) => {
+      cleanup();
+      setError(null);
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        stream = deviceId
+          ? await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId } } })
+          : await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       } catch {
         try {
           stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -49,12 +60,22 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
         }).catch(() => { /* frame sin código */ });
       }, 250);
     };
-    void start();
+    openRef.current = open;
+
+    void (async () => {
+      await open();
+      // tras tener permiso, elegí la lente trasera normal (evita la gran angular)
+      try {
+        const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+        setCams(list.map((d) => ({ id: d.deviceId, label: d.label })));
+        const main = list.find((d) => /back|environment|trasera|rear/i.test(d.label) && !/wide|ultra|grand|angular/i.test(d.label));
+        if (main) open(main.deviceId);
+      } catch { /* labels no disponibles */ }
+    })();
 
     return () => {
       stopped = true;
-      if (timer) window.clearInterval(timer);
-      if (stream) stream.getTracks().forEach((t) => t.stop());
+      cleanup();
     };
   }, [attempt, onScan]);
 
@@ -66,6 +87,21 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
           <button type="button" onClick={onClose} aria-label="Cerrar escáner">✕</button>
         </div>
         <video ref={videoRef} playsInline muted className="al-scanner-video" />
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          {cams.length > 1 && (
+            <button
+              type="button"
+              className="al-btn"
+              onClick={() => {
+                const cur = (videoRef.current?.srcObject as MediaStream | null)?.getVideoTracks?.()[0]?.getSettings?.().deviceId;
+                const idx = Math.max(0, cams.findIndex((c) => c.id === cur));
+                openRef.current(cams[(idx + 1) % cams.length].id);
+              }}
+            >
+              Cambiar lente
+            </button>
+          )}
+        </div>
         {error && (
           <div>
             <p className="al-err">{error}</p>
