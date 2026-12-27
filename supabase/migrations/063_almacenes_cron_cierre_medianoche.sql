@@ -98,7 +98,8 @@ end $$;
 
 select cron.schedule(
   'alm-auto-close-midnight',
-  '0 0 * * *',
-  $$ select public.alm_auto_close_shifts() $$,
-  'America/Argentina/Buenos_Aires'
+  '0 3 * * *',
+  $$ select public.alm_auto_close_shifts() $$
 );
+-- 03:00 UTC = 00:00 America/Argentina/Buenos_Aires (sin DST); el pg_cron de
+-- este proyecto no expone el argumento de timezone, por eso la conversión manual.
