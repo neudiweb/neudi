@@ -79,6 +79,13 @@ interface ReportSaleRow {
   customer_name: string | null;
 }
 
+interface SaleLineRow {
+  nombre: string;
+  cantidad: number;
+  precio: number;
+  subtotal: number;
+}
+
 interface ReportMoveRow {
   shift_id: string;
   kind: 'in' | 'out';
@@ -290,6 +297,9 @@ export function PosPage() {
   const [stockSearch, setStockSearch] = React.useState('');
   const stockScanRef = React.useRef<HTMLInputElement>(null);
   const [todayStats, setTodayStats] = React.useState<{ count: number; total: number; byMethod: Record<string, number> } | null>(null);
+  const [openSaleId, setOpenSaleId] = React.useState<string | null>(null);
+  const [saleLines, setSaleLines] = React.useState<Record<string, SaleLineRow[]>>({});
+  const [saleLinesLoading, setSaleLinesLoading] = React.useState<string | null>(null);
   const [addForm, setAddForm] = React.useState<{ codigo: string; nombre: string; marca: string; precio: string; stock: string } | null>(null);
   const [adjustForm, setAdjustForm] = React.useState<{ product: BPCacheRow; cantidad: string; motivo: string } | null>(null);
   const scanRef = React.useRef<HTMLInputElement>(null);
@@ -349,6 +359,17 @@ export function PosPage() {
       setTodayStats({ count: (td as unknown as unknown[]).length, total, byMethod });
     }
   }, [businessId]);
+
+  const toggleSaleDetail = React.useCallback(async (id: string) => {
+    if (openSaleId === id) { setOpenSaleId(null); return; }
+    setOpenSaleId(id);
+    if (!saleLines[id]) {
+      setSaleLinesLoading(id);
+      const { data } = await supabase.from('sale_items').select('product_name, cantidad, precio_unit, subtotal').eq('sale_id', id);
+      setSaleLines((m) => ({ ...m, [id]: ((data ?? []) as unknown as { product_name: string; cantidad: number; precio_unit: number; subtotal: number }[]).map((i) => ({ nombre: i.product_name, cantidad: i.cantidad, precio: i.precio_unit, subtotal: i.subtotal })) }));
+      setSaleLinesLoading(null);
+    }
+  }, [openSaleId, saleLines]);
 
   const loadShift = React.useCallback(async () => {
     if (!businessId || !navigator.onLine) return;
@@ -1580,18 +1601,36 @@ export function PosPage() {
               </thead>
               <tbody>
                 {sales.map((s) => (
-                  <tr key={s.id}>
-                    <td>{fmtFecha(s.created_at)}</td>
-                    <td>Caja {s.till ?? 1}</td>
-                    <td>{s.status === 'voided' ? <span className="al-badge">anulada</span> : s.payment_method}</td>
-                    <td>{fmtARS(Number(s.total))}</td>
-                    <td>
-                      <button type="button" className="al-btn" onClick={() => void openReceiptFromSale(s.id)}>Ticket</button>
-                      {s.status === 'completed' && (almBiz?.role === 'OWNER' || almBiz?.role === 'ADMIN') && (
-                        <button type="button" className="al-btn al-btn-danger" onClick={() => setVoidForm({ saleId: s.id, reason: '' })}>Anular</button>
-                      )}
-                    </td>
-                  </tr>
+                  <React.Fragment key={s.id}>
+                    <tr>
+                      <td>{fmtFecha(s.created_at)}</td>
+                      <td>Caja {s.till ?? 1}</td>
+                      <td>{s.status === 'voided' ? <span className="al-badge">anulada</span> : s.payment_method}</td>
+                      <td>{fmtARS(Number(s.total))}</td>
+                      <td>
+                        <span className="al-row-actions">
+                          <button type="button" className="al-btn al-btn-ico" aria-label={openSaleId === s.id ? 'Ocultar detalle' : 'Ver detalle'} onClick={() => void toggleSaleDetail(s.id)}>
+                            {openSaleId === s.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                          </button>
+                          <button type="button" className="al-btn" onClick={() => void openReceiptFromSale(s.id)}>Ticket</button>
+                          {s.status === 'completed' && (almBiz?.role === 'OWNER' || almBiz?.role === 'ADMIN') && (
+                            <button type="button" className="al-btn al-btn-danger" onClick={() => setVoidForm({ saleId: s.id, reason: '' })}>Anular</button>
+                          )}
+                        </span>
+                      </td>
+                    </tr>
+                    {openSaleId === s.id && (
+                      <tr className="al-sale-detail">
+                        <td colSpan={5}>
+                          {saleLinesLoading === s.id && <p className="al-hint">Cargando detalle…</p>}
+                          {saleLines[s.id]?.map((l, i) => (
+                            <div key={i} className="al-ticket-line"><span>{l.cantidad}× {l.nombre}</span><span>{fmtARS(l.subtotal)}</span></div>
+                          ))}
+                          {saleLines[s.id]?.length === 0 && saleLinesLoading !== s.id && <p className="al-hint">Sin detalle.</p>}
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>

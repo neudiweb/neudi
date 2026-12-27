@@ -372,7 +372,8 @@
   .al-panel-cart { order: -1; }
 }
 .al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }
-.al-kp-head { display: flex; justify-content: flex-end; margin-top: 8px; }
+.al-sale-detail td { padding: 4px 10px 10px; }
+.al-kp-head { display: flex; justify-content: flex-end; margin-top: 8px; margin-bottom: 8px; }
 .al-del-bar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
   display: flex; justify-content: center;
