@@ -337,7 +337,8 @@
   .al-price-cell { white-space: nowrap; }
 }
 .al-stock-row { cursor: pointer; }
-.al-row-selected td { background: rgba(127, 127, 127, 0.10); }
+.al-row-selected td { background: rgba(27, 122, 84, 0.14); }
+.al-row-selected td:first-child { box-shadow: inset 3px 0 0 var(--al-primary); }
 
 @media print {
   body * { visibility: hidden; }
