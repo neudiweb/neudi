@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
-import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -222,6 +222,14 @@ export function PosPage() {
     try { return JSON.parse(window.localStorage.getItem('al-parked') ?? '[]') as ParkedCart[]; } catch { return []; }
   });
   const [parkOpen, setParkOpen] = React.useState(false);
+  const [selProds, setSelProds] = React.useState<string[]>([]);
+  const [cartOpen, setCartOpen] = React.useState(true);
+  const [keypadOpen, setKeypadOpen] = React.useState<boolean>(() => {
+    try {
+      const v = window.localStorage.getItem('al-keypad');
+      return v === null ? window.innerWidth >= 900 : v === '1';
+    } catch { return window.innerWidth >= 900; }
+  });
   const [numTarget, setNumTarget] = React.useState<'pagado' | 'descuento' | 'cantidad'>('pagado');
   const [selectedLine, setSelectedLine] = React.useState<string | null>(null);
   const [qtyBuf, setQtyBuf] = React.useState('');
@@ -696,6 +704,23 @@ export function PosPage() {
     const t = window.setTimeout(() => pos.setNotice(null), 4000);
     return () => window.clearTimeout(t);
   }, [pos.notice, pos.setNotice]);
+
+  React.useEffect(() => {
+    try { window.localStorage.setItem('al-keypad', keypadOpen ? '1' : '0'); } catch { /* ignore */ }
+  }, [keypadOpen]);
+
+  // eliminar productos: papelera por fila o varias a la vez, sin confirmación
+  const doDelete = React.useCallback(async (ids: string[]) => {
+    if (!ids.length || !businessId) return;
+    const { data, error } = await supabase.rpc('alm_delete_products', { p_business_id: businessId, p_ids: ids } as any);
+    if (error) {
+      pos.setNotice({ kind: 'err', text: 'No se pudo eliminar: ' + error.message });
+      return;
+    }
+    pos.setNotice({ kind: 'ok', text: Number(data) === 1 ? 'Producto eliminado.' : `${Number(data)} productos eliminados.` });
+    setSelProds((s) => s.filter((x) => !ids.includes(x)));
+    void pos.refresh();
+  }, [businessId, pos]);
 
   const parkCart = React.useCallback(() => {
     if (!pos.cart.length) return;
@@ -1199,7 +1224,7 @@ export function PosPage() {
           <main className="al-main">
         {tab === 'caja' && (
           <div className="al-pos-grid">
-            <section className="al-panel">
+            <section className="al-panel al-panel-prod">
               <div className="al-shift-bar">
                 <label className="al-shift-till">
                   Caja
@@ -1280,10 +1305,20 @@ export function PosPage() {
               )}
             </section>
 
-            <section className="al-panel">
-              <h3>Carrito ({pos.cart.length})</h3>
+            <section className="al-panel al-panel-cart">
+              <div className="al-cart-head">
+                <h3>Carrito ({pos.cart.length})</h3>
+                <button
+                  type="button"
+                  className="al-btn al-btn-ico"
+                  aria-label={cartOpen ? 'Ocultar líneas del carrito' : 'Mostrar líneas del carrito'}
+                  onClick={() => setCartOpen((v) => !v)}
+                >
+                  <ChevronDown size={14} style={{ transform: cartOpen ? 'none' : 'rotate(-90deg)' }} />
+                </button>
+              </div>
               {pos.cart.length === 0 && <p className="al-hint">Escaneá un código o tocá un producto.</p>}
-              {pos.cart.map((l) => (
+              {cartOpen && pos.cart.map((l) => (
                 <div
                   key={l.product.id}
                   className={`al-cart-line ${selectedLine === l.product.id ? 'al-cart-selected' : ''}`}
@@ -1359,14 +1394,19 @@ export function PosPage() {
                           {label}
                         </button>
                       ))}
+                      <button type="button" className={`al-chip ${keypadOpen ? 'al-chip-active' : ''}`} onClick={() => setKeypadOpen((v) => !v)}>
+                        Teclado
+                      </button>
                     </div>
-                    <div className="al-keypad-grid">
-                      {['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '⌫'].map((k) => (
-                        <button key={k} type="button" className="al-keypad-key" onClick={() => padPress(k === '⌫' ? 'back' : k)}>
-                          {k}
-                        </button>
-                      ))}
-                    </div>
+                    {keypadOpen && (
+                      <div className="al-keypad-grid">
+                        {['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '⌫'].map((k) => (
+                          <button key={k} type="button" className="al-keypad-key" onClick={() => padPress(k === '⌫' ? 'back' : k)}>
+                            {k}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -1412,6 +1452,14 @@ export function PosPage() {
             <table className="al-table">
               <thead>
                 <tr>
+                  <th style={{ width: 30 }}>
+                    <input
+                      type="checkbox"
+                      checked={stockFiltered.length > 0 && selProds.length === stockFiltered.length}
+                      onChange={(e) => setSelProds(e.target.checked ? stockFiltered.map((p) => p.id) : [])}
+                      aria-label="Seleccionar todos los productos"
+                    />
+                  </th>
                   <th>Producto</th>
                   <th>Código</th>
                   <th>Precio</th>
@@ -1422,17 +1470,31 @@ export function PosPage() {
               <tbody>
                 {stockFiltered.map((p) => (
                   <tr key={p.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={selProds.includes(p.id)}
+                        onChange={(e) => setSelProds((s) => (e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id)))}
+                        aria-label={`Seleccionar ${p.nombre}`}
+                      />
+                    </td>
                     <td>{p.nombre}</td>
                     <td>{p.codigo}</td>
                     <td>{fmtARS(p.precio)}</td>
                     <td className={p.stock <= p.stock_minimo ? 'al-prod-low' : ''}>{p.stock}</td>
-                    <td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Ajustar</button>
+                      <button type="button" className="al-btn al-btn-ico" aria-label={`Eliminar ${p.nombre}`} onClick={() => void doDelete([p.id])}><Trash2 size={14} /></button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {selProds.length > 0 && (
+              <button type="button" className="al-btn al-btn-danger" style={{ marginTop: 8 }} onClick={() => void doDelete(selProds)}>
+                Eliminar ({selProds.length})
+              </button>
+            )}
             {stockFiltered.length === 0 && <p className="al-hint">{pos.products.length === 0 ? 'Sin productos todavía.' : 'Sin resultados para esa búsqueda.'}</p>}
             {(() => {
               const low = pos.products.filter((p) => p.activo && p.stock <= p.stock_minimo);
