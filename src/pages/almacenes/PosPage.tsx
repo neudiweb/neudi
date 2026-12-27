@@ -1599,14 +1599,6 @@ export function PosPage() {
             <table className="al-table">
               <thead>
                 <tr>
-                  <th className="al-sel-cell" style={{ width: 30 }}>
-                    <input
-                      type="checkbox"
-                      checked={stockFiltered.length > 0 && selProds.length === stockFiltered.length}
-                      onChange={(e) => setSelProds(e.target.checked ? stockFiltered.map((p) => p.id) : [])}
-                      aria-label="Seleccionar todos los productos"
-                    />
-                  </th>
                   <th>Producto</th>
                   <th>Código</th>
                   <th>Precio</th>
@@ -1624,15 +1616,6 @@ export function PosPage() {
                       setSelProds((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]));
                     }}
                   >
-                    <td className="al-sel-cell">
-                      <input
-                        type="checkbox"
-                        checked={selProds.includes(p.id)}
-                        onChange={(e) => setSelProds((s) => (e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id)))}
-                        aria-label={`Seleccionar ${p.nombre}`}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </td>
                     <td>{p.nombre}</td>
                     <td className="al-code-cell">{p.codigo}</td>
                     <td className="al-price-cell">{fmtARS(p.precio)}</td>
