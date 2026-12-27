@@ -319,6 +319,7 @@ export function PosPage() {
   const [saleLines, setSaleLines] = React.useState<Record<string, SaleLineRow[]>>({});
   const [saleLinesLoading, setSaleLinesLoading] = React.useState<string | null>(null);
   const [ventasView, setVentasView] = React.useState<'activas' | 'historial'>('activas');
+  const [stockView, setStockView] = React.useState<'lista' | 'historial'>('lista');
   const [stockAdj, setStockAdj] = React.useState<StockAdjRow[]>([]);
   const memberNames = React.useMemo(() => {
     const m: Record<string, string> = {};
@@ -1532,6 +1533,11 @@ export function PosPage() {
                 <button type="button" className="al-btn" onClick={() => { setExportScope('productos'); setExportOpen(true); }}>Exportar</button>
               </span>
             </div>
+            <div className="al-chips" style={{ marginTop: 8 }}>
+              <button type="button" className={`al-chip ${stockView === 'lista' ? 'al-chip-active' : ''}`} onClick={() => setStockView('lista')}>Productos</button>
+              <button type="button" className={`al-chip ${stockView === 'historial' ? 'al-chip-active' : ''}`} onClick={() => setStockView('historial')}>Historial</button>
+            </div>
+            {stockView === 'lista' && (<>
             <div className="al-scan-row" style={{ marginTop: 10 }}>
               <input
                 ref={stockScanRef}
@@ -1622,6 +1628,8 @@ export function PosPage() {
                 </div>
               );
             })()}
+            </>)}
+            {stockView === 'historial' && (<>
             <div className="al-parked-wrap" style={{ marginTop: 12 }}>
               <h3 style={{ margin: '0 0 4px' }}>Historial de ajustes de stock</h3>
               {stockAdj.length === 0 && <p className="al-hint">Sin ajustes registrados.</p>}
@@ -1632,6 +1640,7 @@ export function PosPage() {
                 </div>
               ))}
             </div>
+            </>)}
           </section>
         )}
 
