@@ -325,8 +325,10 @@
 .al-ticket-sep { border-top: 1px dashed #000; margin: 6px 0; }
 
 @media (max-width: 639px) {
-  .al-panel { overflow-x: auto; }
-  .al-table { min-width: 520px; }
+  .al-panel { overflow-x: visible; }
+  .al-table { min-width: 0; font-size: 12px; }
+  .al-table th, .al-table td { padding: 6px 4px; }
+  .al-row-actions { flex-wrap: wrap; }
   .al-head { gap: 8px; padding: 10px 12px; }
   .al-modal { max-height: 92vh; }
   .al-line-total { width: 70px; }

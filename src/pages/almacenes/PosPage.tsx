@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
-import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List } from 'lucide-react';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -1402,7 +1402,7 @@ export function PosPage() {
                   autoFocus
                   aria-label="Código de barras"
                 />
-                <button type="button" className="al-btn" onClick={() => setScannerOpen(true)}>Cámara</button>
+                <button type="button" className="al-btn al-btn-ico" aria-label="Abrir cámara" onClick={() => setScannerOpen(true)}><Camera size={16} /></button>
                 <button type="button" className="al-btn" onClick={() => setAddForm({ codigo: '', nombre: '', marca: '', precio: '', stock: '' })}>+ Producto</button>
               </div>
               <input
