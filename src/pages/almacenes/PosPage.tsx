@@ -662,14 +662,16 @@ export function PosPage() {
   // el foco en un campo; Esc = cerrar popups y vaciar el carrito; la pistola
   // escribe el código aunque el foco esté en otra parte; el swipe de atrás
   // de Android cierra el popup abierto (history push/pop).
-  const anyModal = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen);
+  // en mobile el sidebar es un overlay: el swipe de atrás lo cierra sin cambiar de pestaña
+  const mobileDrawer = sidebarOpen && window.innerWidth < 900;
+  const anyModal = !!(receipt || scannerOpen || openForm || addForm || adjustForm || movForm || closeForm || closeReport || payForm || importOpen || exportOpen || mobileDrawer);
   const scanBuf = React.useRef('');
   const pushedRef = React.useRef(false);
 
   const closeAllModals = React.useCallback(() => {
     setReceipt(null); setScannerOpen(false); setOpenForm(null); setAddForm(null);
     setAdjustForm(null); setMovForm(null); setCloseForm(null); setCloseReport(null);
-    setPayForm(null); setImportOpen(false); setExportOpen(false);
+    setPayForm(null); setImportOpen(false); setExportOpen(false); setSidebarOpen(false);
   }, []);
 
   React.useEffect(() => {
@@ -706,6 +708,7 @@ export function PosPage() {
         else if (payForm) setPayForm(null);
         else if (importOpen) setImportOpen(false);
         else if (exportOpen) setExportOpen(false);
+        else if (mobileDrawer) setSidebarOpen(false);
         else if (tab === 'caja' && pos.cart.length) pos.clearCart();
         return;
       }
@@ -745,7 +748,7 @@ export function PosPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [receipt, scannerOpen, openForm, addForm, adjustForm, movForm, closeForm, closeReport, payForm, importOpen, exportOpen, tab, pos, scan, handleMiss, submitAdd, submitAdjust, doOpenShift, doMovement, doCloseShift, doPayment, onCobrar]);
+  }, [receipt, scannerOpen, openForm, addForm, adjustForm, movForm, closeForm, closeReport, payForm, importOpen, exportOpen, mobileDrawer, tab, pos, scan, handleMiss, submitAdd, submitAdjust, doOpenShift, doMovement, doCloseShift, doPayment, onCobrar]);
 
   const doAddMember = React.useCallback(async () => {
     if (!businessId || !memberForm) return;
