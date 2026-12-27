@@ -277,7 +277,12 @@
   .al-sidebar {
     position: fixed; top: 0; left: 0; bottom: 0; z-index: 61;
     box-shadow: 8px 0 24px rgba(15, 25, 32, 0.18);
+    padding: 12px 10px; gap: 2px;
   }
+  /* Menu compacto en mobile: todo visible sin scroll (pantallas bajas) */
+  .al-drawer-item { padding: 9px 12px; }
+  .al-drawer-sep { margin: 6px 0; }
+  .al-drawer-head { padding: 4px 6px 8px; }
   .al-sidebar-backdrop {
     position: fixed; inset: 0; z-index: 60;
     background: rgba(15, 25, 32, 0.4);
