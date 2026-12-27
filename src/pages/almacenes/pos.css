@@ -283,6 +283,7 @@
   .al-drawer-item { padding: 9px 12px; }
   .al-drawer-sep { margin: 6px 0; }
   .al-drawer-head { padding: 4px 6px 8px; }
+  .al-drawer-bottom { margin-top: auto; }
   .al-sidebar-backdrop {
     position: fixed; inset: 0; z-index: 60;
     background: rgba(15, 25, 32, 0.4);
@@ -303,8 +304,9 @@
 .al-drawer-item:hover { background: var(--al-bg); }
 .al-drawer-active { background: var(--al-primary-soft); color: var(--al-primary); }
 .al-drawer-sep { height: 1px; background: var(--al-hairline); margin: 10px 0; }
-/* Bloque inferior del drawer (Configuración + Salir) pegado al fondo */
-.al-drawer-bottom { margin-top: auto; display: flex; flex-direction: column; }
+/* Bloque inferior del drawer (Configuración + Salir): en mobile se pega al
+   fondo del drawer; en desktop queda en el flujo (todo visible sin scroll) */
+.al-drawer-bottom { display: flex; flex-direction: column; }
 .al-drawer-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--al-ink-soft); padding: 0 12px 4px; }
 
 /* ---- Barra de turno de caja ---- */
