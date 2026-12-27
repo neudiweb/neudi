@@ -105,6 +105,7 @@
 .al-btn-lg { padding: 13px 18px; font-size: 15px; }
 .al-btn-ico { padding: 9px 12px; min-width: 42px; font-size: 16px; font-weight: 800; }
 .al-icon-btn { padding: 8px; border-radius: 10px; }
+.al-ico-on { border-color: var(--al-primary); color: var(--al-primary); }
 .al-btn:focus-visible, .al-tab:focus-visible, .al-chip:focus-visible, .al-drawer-item:focus-visible, .al-prod:focus-visible {
   outline: 2px solid var(--al-primary); outline-offset: 2px;
 }

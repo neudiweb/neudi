@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
-import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2 } from 'lucide-react';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -264,14 +264,10 @@ export function PosPage() {
     return true;
   });
   React.useEffect(() => {
-    let prev = typeof window !== 'undefined' ? window.innerWidth : 900;
-    const onResize = () => {
-      const w = window.innerWidth;
-      if (w < 900 && prev >= 900) setSidebarOpen(false);
-      prev = w;
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const mq = window.matchMedia('(max-width: 899px)');
+    const onChange = () => { if (mq.matches) setSidebarOpen(false); };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
   const toggleSidebar = React.useCallback(() => {
     setSidebarOpen((v) => {
@@ -1378,6 +1374,10 @@ export function PosPage() {
                     <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
                   </>
                 )}
+                <span className="al-shift-movs" style={{ marginLeft: 'auto' }}>
+                  <button type="button" className={`al-btn al-btn-ico ${prodView === 'grid' ? 'al-ico-on' : ''}`} aria-label="Vista de tarjetas" onClick={() => setProdView('grid')}><LayoutGrid size={15} /></button>
+                  <button type="button" className={`al-btn al-btn-ico ${prodView === 'lista' ? 'al-ico-on' : ''}`} aria-label="Vista de lista" onClick={() => setProdView('lista')}><List size={15} /></button>
+                </span>
               </div>
               <div className="al-scan-row">
                 <input
@@ -1407,10 +1407,6 @@ export function PosPage() {
                 placeholder="Buscar producto…"
                 aria-label="Buscar producto"
               />
-              <div className="al-chips" style={{ marginTop: 8 }}>
-                <button type="button" className={`al-chip ${prodView === 'grid' ? 'al-chip-active' : ''}`} onClick={() => setProdView('grid')}>Tarjetas</button>
-                <button type="button" className={`al-chip ${prodView === 'lista' ? 'al-chip-active' : ''}`} onClick={() => setProdView('lista')}>Lista</button>
-              </div>
               {filtered.length === 0 ? (
                 <p className="al-hint" style={{ marginTop: 12 }}>
                   {pos.products.length === 0

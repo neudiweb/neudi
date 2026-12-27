@@ -13,6 +13,9 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
   const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
+    // limpiamos la región para que un reintento no herede un <video> viejo (pantalla en blanco)
+    const regionEl = document.getElementById('al-scanner-region');
+    if (regionEl) regionEl.innerHTML = '';
     const scanner = new Html5Qrcode('al-scanner-region');
     let stopped = false;
     const cfg = { fps: 15, qrbox: { width: 300, height: 300 } };
@@ -42,7 +45,11 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
         try {
           await scanner.start({ facingMode: 'environment' }, cfg, onOk, () => {});
         } catch {
-          if (!stopped) setError('No se pudo abrir la cámara. Revisá los permisos del navegador y reintentá.');
+          try {
+            await scanner.start({ video: true } as any, cfg, onOk, () => {});
+          } catch {
+            if (!stopped) setError('No se pudo abrir la cámara. Revisá los permisos del navegador y reintentá.');
+          }
         }
       }
       void applyFocus();
@@ -54,6 +61,7 @@ export function ScannerModal({ onScan, onClose }: { onScan: (text: string) => vo
       stopped = true;
       document.getElementById('al-scanner-region')?.removeEventListener('click', onTap);
       scanner.stop().catch(() => { /* ya estaba parada */ });
+      if (regionEl) regionEl.innerHTML = '';
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
