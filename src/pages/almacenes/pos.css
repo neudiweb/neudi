@@ -298,6 +298,8 @@
 .al-drawer-item:hover { background: var(--al-bg); }
 .al-drawer-active { background: var(--al-primary-soft); color: var(--al-primary); }
 .al-drawer-sep { height: 1px; background: var(--al-hairline); margin: 10px 0; }
+/* Bloque inferior del drawer (Configuración + Salir) pegado al fondo */
+.al-drawer-bottom { margin-top: auto; display: flex; flex-direction: column; }
 .al-drawer-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--al-ink-soft); padding: 0 12px 4px; }
 
 /* ---- Barra de turno de caja ---- */

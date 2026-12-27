@@ -1334,10 +1334,11 @@ export function PosPage() {
                   </button>
                 ))}
               </nav>
-              <div className="al-drawer-sep" />
-              <button type="button" className="al-drawer-item" onClick={() => pos.setNotice({ kind: 'ok', text: 'Configuración: próximamente.' })}>Configuración</button>
-              <div className="al-drawer-sep" />
-              <button type="button" className="al-drawer-item" onClick={() => void logout()}>Salir</button>
+              <div className="al-drawer-bottom">
+                <button type="button" className="al-drawer-item" onClick={() => pos.setNotice({ kind: 'ok', text: 'Configuración: próximamente.' })}>Configuración</button>
+                <div className="al-drawer-sep" />
+                <button type="button" className="al-drawer-item" onClick={() => void logout()}>Salir</button>
+              </div>
             </aside>
           </>
         )}
