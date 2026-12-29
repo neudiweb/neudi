@@ -490,7 +490,7 @@ export function DashboardSettings() {
             <ul className="text-sm mb-5 pl-4 space-y-2" style={{ color: 'var(--ed-ink-soft)' }}>
               <li>• Para que vuelva: creá un negocio del <strong>mismo tipo</strong> con el <strong>mismo nombre</strong> (con este mismo mail) y reaparece solo.</li>
               <li>• El borrado total y permanente lo hacemos nosotros: escribinos a{' '}
-                <a href="mailto:jorgeeneuendorf@gmail.com" style={{ color: 'var(--color-accent-600)', textDecoration: 'underline' }}>jorgeeneuendorf@gmail.com</a>.
+                <a href="mailto:soporte@neudiweb.com" style={{ color: 'var(--color-accent-600)', textDecoration: 'underline' }}>soporte@neudiweb.com</a>.
               </li>
             </ul>
             <div className="flex gap-2 justify-end">
