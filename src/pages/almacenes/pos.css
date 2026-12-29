@@ -386,6 +386,8 @@
 .al-cart-line { cursor: pointer; }
 .al-cart-selected { outline: 2px solid var(--al-primary); outline-offset: 2px; }
 .al-keypad { margin-top: 10px; }
+/* Botón para desplegar el teclado: solo mobile (en desktop el teclado va inline) */
+.al-kp-toggle { display: none; }
 .al-keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .al-keypad-key {
   min-height: 44px; font-size: 17px; font-weight: 600;
@@ -415,6 +417,7 @@
   position: sticky; bottom: 0; z-index: 5;
   background: var(--al-surface);
   padding: 8px 0 2px;
+  margin-top: 10px;
 }
 @media (min-width: 900px) {
   /* Todo fluido: el grid llena EXACTAMENTE la altura de .al-main y cada
@@ -480,31 +483,45 @@
        compacta + escáner + lista con scroll interno. ── */
   .al-main:has(.al-pos-grid) { overflow-y: auto; padding: 8px 10px 10px; }
   .al-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px 0; }
-  .al-pos-grid { display: flex; flex-direction: column; gap: 8px; }
+  .al-pos-grid { display: flex; flex-direction: column; gap: 6px; }
   .al-panel-cart { order: -1; flex: none; min-height: 0; padding: 8px 10px; }
   .al-panel-cart > .al-cart-head { flex: none; margin-bottom: 6px; }
   .al-panel-cart > .al-hint { flex: none; margin: 4px 0; }
   /* Líneas del carrito: ~20% de la pantalla, scroll interno si hay muchas */
-  .al-panel-cart .al-cart-lines { flex: none; height: 14dvh; min-height: 80px; overflow-y: auto; max-height: none; }
+  .al-panel-cart .al-cart-lines { flex: none; height: 12dvh; min-height: 76px; overflow-y: auto; max-height: none; }
   /* Checkout: siempre completo, compacto; la botonera numérica se oculta */
   .al-panel-cart .al-checkout { flex: none; overflow-y: auto; max-height: 55dvh; }
-  .al-panel-cart .al-pay-chips { gap: 5px; margin: 6px 0; }
+  .al-panel-cart .al-pay-chips { gap: 5px; margin: 4px 0; }
   .al-panel-cart .al-chip { padding: 4px 9px; font-size: 11px; }
-  .al-panel-cart .al-field { margin-top: 5px; }
-  .al-panel-cart .al-field label { font-size: 10px; margin-bottom: 2px; }
+  .al-panel-cart .al-field { margin-top: 4px; }
+  .al-panel-cart .al-field label { font-size: 10px; margin-bottom: 1px; }
   .al-panel-cart .al-input { padding: 5px 8px; font-size: 12px; }
-  .al-totales { margin-top: 5px; font-size: 12px; }
-  .al-totales-row { padding: 1px 0; }
+  .al-totales { margin-top: 4px; font-size: 12px; }
+  .al-totales-row { padding: 0; }
   .al-totales-row-total { font-size: 14px; }
   .al-panel-cart .al-btn { padding: 6px 10px; font-size: 12px; }
   .al-panel-cart .al-btn-lg { padding: 8px 11px; font-size: 13px; }
+  .al-checkout-actions { margin-top: 6px; padding: 6px 0 2px; }
   .al-keypad { display: none; }
+  .al-kp-toggle { display: inline-flex; }
+  /* Teclado superponible en mobile: se despliega TAPANDO la zona de
+     productos; al usarlo se cierra con el mismo botón. */
+  .al-keypad.al-kp-open {
+    display: block;
+    position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 60;
+    background: var(--al-surface); border: 1px solid var(--al-hairline); border-radius: 14px;
+    padding: 10px; box-shadow: 0 -8px 24px rgba(15, 25, 32, 0.22);
+  }
+  .al-keypad.al-kp-open .al-keypad-key { min-height: 44px; font-size: 18px; }
   /* Vista dividida: solo desktop */
   .al-panel-lines { display: none; }
   .al-split-btn { display: none; }
-  /* Zona de productos: barra de turno compacta + escáner + lista scrollea */
-  .al-panel-prod { flex: 1 1 auto; min-height: 186px; overflow: hidden; display: flex; flex-direction: column; padding: 8px 10px; }
-  .al-shift-bar { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 6px; padding: 4px 6px; gap: 5px; }
+  /* Zona de productos: altura FIJA por vista — 3 filas en lista, 4 tarjetas
+     en grid — y scroll interno; el espacio sobrante se lo damos al carrito. */
+  .al-panel-prod { flex: none; overflow: hidden; display: flex; flex-direction: column; padding: 8px 10px; }
+  .al-view-list .al-prod-scroll { flex: none; height: 146px; overflow-y: auto; }
+  .al-view-grid .al-prod-scroll { flex: none; height: 152px; overflow-y: auto; }
+  .al-shift-bar { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 4px; padding: 2px 6px; gap: 5px; }
   .al-shift-bar .al-btn { padding: 4px 8px; font-size: 11px; }
   .al-shift-bar .al-btn-ico { width: 28px; height: 28px; padding: 0; }
   .al-shift-bar .al-badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30%; flex: none; font-size: 10px; }
@@ -512,6 +529,7 @@
   .al-shift-bar .al-shift-till .al-input { padding: 2px 4px; font-size: 11px; }
   .al-shift-bar .al-shift-movs { flex-wrap: nowrap; }
   .al-scan-row { flex: none; }
+  .al-scan-row .al-scan-input { padding: 7px 10px; font-size: 13px; }
   .al-prod-scroll { flex: 1 1 auto; min-height: 96px; overflow-y: auto; }
 }
 .al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }

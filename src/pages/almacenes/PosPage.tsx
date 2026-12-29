@@ -1446,7 +1446,7 @@ export function PosPage() {
               {splitView && (
                 <section className="al-panel al-panel-lines">{renderCartLines()}</section>
               )}
-              <section className="al-panel al-panel-prod">
+              <section className={`al-panel al-panel-prod ${prodView === 'grid' ? 'al-view-grid' : 'al-view-list'}`}>
               <div className="al-shift-bar">
                 {shift ? (
                   <>
@@ -1602,15 +1602,18 @@ export function PosPage() {
                   <div className="al-totales-row"><span>Vuelto</span><span>{fmtARS(Number(pagado) - total)}</span></div>
                 )}
               </div>
-              <div className="al-checkout-actions" style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              <div className="al-checkout-actions" style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="al-btn al-btn-primary al-btn-lg" style={{ flex: 1 }} disabled={pos.busy || pos.cart.length === 0} onClick={() => void onCobrar()}>
                   {pos.busy ? 'Cobrando…' : `Cobrar ${fmtARS(total)}`}
                 </button>
                 <button type="button" className="al-btn" disabled={pos.cart.length === 0} onClick={parkCart}>Pausar</button>
                 <button type="button" className="al-btn al-btn-danger" disabled={pos.cart.length === 0} onClick={() => { playClick(); pos.clearCart(); }}>Vaciar</button>
+                {pos.cart.length > 0 && (
+                  <button type="button" className="al-btn al-kp-toggle" aria-label="Mostrar u ocultar teclado numérico" aria-pressed={keypadOpen} onClick={() => setKeypadOpen((v) => !v)}>⌗</button>
+                )}
               </div>
               {pos.cart.length > 0 && (
-                <div className="al-keypad">
+                <div className={`al-keypad ${keypadOpen ? 'al-kp-open' : ''}`}>
                   <div className="al-kp-head">
                     <button
                       type="button"
