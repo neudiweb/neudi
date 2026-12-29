@@ -525,6 +525,10 @@
   .al-panel-cart .al-btn { padding: 6px 10px; font-size: 12px; }
   .al-panel-cart .al-btn-lg { padding: 8px 11px; font-size: 13px; }
   .al-checkout-actions { margin-top: 6px; padding: 6px 0 2px; }
+  /* Igual que desktop: metodo de pago (chips) arriba del boton Cobrar,
+     repartidos homogeneamente */
+  .al-checkout > .al-pay-chips { order: 10; justify-content: space-evenly; }
+  .al-checkout-actions { order: 11; }
   .al-keypad { display: none; }
   .al-kp-toggle { display: inline-flex; }
   /* Teclado superponible en mobile: se despliega TAPANDO la zona de
