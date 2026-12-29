@@ -124,9 +124,13 @@
 .al-tab-active { background: var(--al-primary-soft); border-color: var(--al-primary); color: var(--al-primary); }
 
 .al-main { padding: 16px 18px 90px; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
-/* Columna del carrito: botón "Carritos pausados" arriba del panel, por fuera */
-.al-cart-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.al-cart-col-head { display: flex; justify-content: flex-end; }
+/* Columna del carrito: el botón "Carritos pausados" flota JUSTO arriba del
+   panel (sin consumir altura: el carrito conserva su tamaño completo) */
+.al-cart-col { position: relative; display: flex; flex-direction: column; min-height: 0; }
+.al-cart-col-head {
+  position: absolute; left: 22px; bottom: calc(100% + 6px);
+  display: flex; z-index: 6;
+}
 .al-pos-grid { display: grid; grid-template-columns: 1fr; gap: 14px; flex: 1 1 auto; min-height: 0; }
 @media (min-width: 900px) { .al-pos-grid { grid-template-columns: 1.5fr 1fr; grid-template-rows: minmax(0, 1fr); align-items: stretch; } }
 
