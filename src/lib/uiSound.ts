@@ -63,3 +63,13 @@ export function playCheckout(): void {
   tone(2093.0, 0.16, 0.42, 0.09);               // Do7 (brillo)
   tone(2637.0, 0.16, 0.30, 0.035);              // armónico suave encima
 }
+
+/**
+ * Avisos entrantes (invitación al equipo, etc.): dos notas ascendentes
+ * tipo "ding-dong", suave, para que se note sin asustar.
+ */
+export function playNotify(): void {
+  tone(1318.5, 0, 0.12, 0.08, 'triangle');      // Mi6
+  tone(1760.0, 0.11, 0.22, 0.08, 'triangle');   // La6
+  tone(2637.0, 0.11, 0.18, 0.025);              // armónico suave encima
+}
