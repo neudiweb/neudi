@@ -1479,7 +1479,7 @@ export function PosPage() {
                 <span className="al-shift-movs">
                   <button type="button" className={`al-btn al-btn-ico ${prodView === 'grid' ? 'al-ico-on' : ''}`} aria-label="Vista de tarjetas" onClick={() => setProdView('grid')}><LayoutGrid size={15} /></button>
                   <button type="button" className={`al-btn al-btn-ico ${prodView === 'lista' ? 'al-ico-on' : ''}`} aria-label="Vista de lista" onClick={() => setProdView('lista')}><List size={15} /></button>
-                  <button type="button" className={`al-btn al-btn-ico ${splitView ? 'al-ico-on' : ''}`} aria-label="Vista dividida: carrito arriba, productos abajo" aria-pressed={splitView} onClick={() => setSplitView((v) => !v)}>
+                  <button type="button" className={`al-btn al-btn-ico al-split-btn ${splitView ? 'al-ico-on' : ''}`} aria-label="Vista dividida: carrito arriba, productos abajo" aria-pressed={splitView} onClick={() => setSplitView((v) => !v)}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <rect x="3" y="4" width="18" height="7" rx="2" />
                       <rect x="3" y="13" width="18" height="7" rx="2" />
@@ -1557,7 +1557,10 @@ export function PosPage() {
                   <ChevronDown size={14} style={{ transform: cartOpen ? 'none' : 'rotate(-90deg)' }} />
                 </button>
               </div>
-              {!splitView && renderCartLines()}
+              {renderCartLines()}
+              {/* En mobile las líneas SIEMPRE viven acá (el panel-lines de la
+                  columna izquierda se oculta <900px); en desktop dividido el
+                  CSS esconde este bloque y muestra .al-panel-lines. */}
 
               {/* Checkout SIEMPRE activo: con el carrito vacío se puede
                   preseleccionar la forma de pago; campos y acciones quedan

@@ -427,6 +427,9 @@
      el alto de la columna izquierda; el carrito de la derecha sigue fijo. */
   .al-pos-split .al-left-col > .al-panel-lines { flex: 1 1 0; }
   .al-pos-split .al-left-col > .al-panel-prod { flex: 1 1 0; }
+  /* Las líneas viven en .al-panel-lines: acá adentro del carrito se ocultan. */
+  .al-pos-split .al-panel-cart > .al-cart-lines,
+  .al-pos-split .al-panel-cart > .al-hint { display: none; }
   .al-panel-lines .al-cart-lines { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   .al-panel-cart { position: static; height: 100%; min-height: 0; }
 }
@@ -473,6 +476,12 @@
 @media (max-width: 899px) {
   .al-pos-grid { display: flex; flex-direction: column; }
   .al-panel-cart { order: -1; }
+  /* Mobile: SIEMPRE el layout normal — el panel de líneas de la columna
+     izquierda y el botón de vista dividida no aplican acá. */
+  .al-panel-lines { display: none; }
+  .al-split-btn { display: none; }
+  /* Las líneas del carrito no se comen la pantalla: scrollean adentro. */
+  .al-panel-cart .al-cart-lines { max-height: 30dvh; }
 }
 .al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .al-sale-detail td { padding: 4px 10px 10px; }
