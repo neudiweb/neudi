@@ -393,7 +393,7 @@
 /* Teclado con tope: teclas casi cuadradas, crecen con el espacio hasta
    96px (tope) y achican hacia 44px cuando no hay lugar — sin scroll. */
 .al-keypad { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.al-keypad-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(44px, 96px); max-width: 360px; margin: 0 auto; width: 100%; }
+.al-keypad-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(44px, 96px); }
 .al-keypad-key { max-height: 96px; }
 /* Los campos numéricos del checkout estiran con el espacio sobrante
    (tope 52px): el resto del carrito crece verticalmente. */
