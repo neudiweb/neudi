@@ -254,6 +254,9 @@ export function PosPage() {
       return v === null ? window.innerWidth >= 900 : v === '1';
     } catch { return window.innerWidth >= 900; }
   });
+  const [splitView, setSplitView] = React.useState<boolean>(() => {
+    try { return window.localStorage.getItem('al-split') === '1'; } catch { return false; }
+  });
   const [numTarget, setNumTarget] = React.useState<'pagado' | 'descuento' | 'cantidad'>('pagado');
   const [selectedLine, setSelectedLine] = React.useState<string | null>(null);
   const [qtyBuf, setQtyBuf] = React.useState('');
@@ -369,6 +372,41 @@ export function PosPage() {
     if (!q) return list;
     return list.filter((p) => normTxt(p.nombre).includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q));
   }, [pos.products, scan]);
+
+  // Líneas del carrito en un solo lugar: en modo normal van dentro del panel
+  // del carrito; en modo dividido, en la columna izquierda (arriba de los
+  // productos, mitad y mitad).
+  const renderCartLines = () => (
+    <>
+      {pos.cart.length === 0 && <p className="al-hint">Escaneá un código o tocá un producto.</p>}
+      <div className="al-cart-lines">
+        {cartOpen && pos.cart.map((l) => (
+          <div
+            key={l.product.id}
+            className={`al-cart-line ${selectedLine === l.product.id ? 'al-cart-selected' : ''}`}
+            onClick={() => setSelectedLine(l.product.id)}
+          >
+            <div className="al-cart-nombre">
+              {l.product.nombre}
+              <small>{fmtARS(l.product.precio)} c/u</small>
+            </div>
+            <div className="al-qty">
+              <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad - 1)} aria-label="Restar">−</button>
+              <input
+                value={l.cantidad}
+                onChange={(e) => pos.setQty(l.product.id, Number(e.target.value) || 1)}
+                onFocus={() => { setSelectedLine(l.product.id); setNumTarget('cantidad'); }}
+                aria-label={`Cantidad de ${l.product.nombre}`}
+              />
+              <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad + 1)} aria-label="Sumar">+</button>
+            </div>
+            <span className="al-line-total">{fmtARS(l.product.precio * l.cantidad)}</span>
+            <button type="button" className="al-btn al-btn-ghost" onClick={() => pos.removeLine(l.product.id)} aria-label={`Quitar ${l.product.nombre}`}><X size={14} /></button>
+          </div>
+        ))}
+      </div>
+    </>
+  );
 
   const stockFiltered = React.useMemo(() => {
     const q = normTxt(stockSearch.trim());
@@ -821,6 +859,9 @@ export function PosPage() {
   React.useEffect(() => {
     try { window.localStorage.setItem('al-keypad', keypadOpen ? '1' : '0'); } catch { /* ignore */ }
   }, [keypadOpen]);
+  React.useEffect(() => {
+    try { window.localStorage.setItem('al-split', splitView ? '1' : '0'); } catch { /* ignore */ }
+  }, [splitView]);
 
   // desglose por día del turno que se está cerrando (si abarca más de un día)
   React.useEffect(() => {
@@ -1400,8 +1441,12 @@ export function PosPage() {
           </nav>
           <main className="al-main">
         {tab === 'caja' && (
-          <div className="al-pos-grid">
-            <section className="al-panel al-panel-prod">
+          <div className={`al-pos-grid ${splitView ? 'al-pos-split' : ''}`}>
+            <div className="al-left-col">
+              {splitView && (
+                <section className="al-panel al-panel-lines">{renderCartLines()}</section>
+              )}
+              <section className="al-panel al-panel-prod">
               <div className="al-shift-bar">
                 {shift ? (
                   <>
@@ -1434,6 +1479,12 @@ export function PosPage() {
                 <span className="al-shift-movs">
                   <button type="button" className={`al-btn al-btn-ico ${prodView === 'grid' ? 'al-ico-on' : ''}`} aria-label="Vista de tarjetas" onClick={() => setProdView('grid')}><LayoutGrid size={15} /></button>
                   <button type="button" className={`al-btn al-btn-ico ${prodView === 'lista' ? 'al-ico-on' : ''}`} aria-label="Vista de lista" onClick={() => setProdView('lista')}><List size={15} /></button>
+                  <button type="button" className={`al-btn al-btn-ico ${splitView ? 'al-ico-on' : ''}`} aria-label="Vista dividida: carrito arriba, productos abajo" aria-pressed={splitView} onClick={() => setSplitView((v) => !v)}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="7" rx="2" />
+                      <rect x="3" y="13" width="18" height="7" rx="2" />
+                    </svg>
+                  </button>
                 </span>
               </div>
               <div className="al-scan-row">
@@ -1492,6 +1543,7 @@ export function PosPage() {
               )}
               </div>
             </section>
+            </div>
 
             <section className="al-panel al-panel-cart">
               <div className="al-cart-head">
@@ -1505,35 +1557,7 @@ export function PosPage() {
                   <ChevronDown size={14} style={{ transform: cartOpen ? 'none' : 'rotate(-90deg)' }} />
                 </button>
               </div>
-              {pos.cart.length === 0 && <p className="al-hint">Escaneá un código o tocá un producto.</p>}
-              {/* Líneas con scroll propio: la botonera de cobro queda SIEMPRE
-                  a la vista aunque haya muchos productos. */}
-              <div className="al-cart-lines">
-                {cartOpen && pos.cart.map((l) => (
-                  <div
-                    key={l.product.id}
-                    className={`al-cart-line ${selectedLine === l.product.id ? 'al-cart-selected' : ''}`}
-                    onClick={() => setSelectedLine(l.product.id)}
-                  >
-                    <div className="al-cart-nombre">
-                      {l.product.nombre}
-                      <small>{fmtARS(l.product.precio)} c/u</small>
-                    </div>
-                    <div className="al-qty">
-                      <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad - 1)} aria-label="Restar">−</button>
-                      <input
-                        value={l.cantidad}
-                        onChange={(e) => pos.setQty(l.product.id, Number(e.target.value) || 1)}
-                        onFocus={() => { setSelectedLine(l.product.id); setNumTarget('cantidad'); }}
-                        aria-label={`Cantidad de ${l.product.nombre}`}
-                      />
-                      <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad + 1)} aria-label="Sumar">+</button>
-                    </div>
-                    <span className="al-line-total">{fmtARS(l.product.precio * l.cantidad)}</span>
-                    <button type="button" className="al-btn al-btn-ghost" onClick={() => pos.removeLine(l.product.id)} aria-label={`Quitar ${l.product.nombre}`}><X size={14} /></button>
-                  </div>
-                ))}
-              </div>
+              {!splitView && renderCartLines()}
 
               {/* Checkout SIEMPRE activo: con el carrito vacío se puede
                   preseleccionar la forma de pago; campos y acciones quedan

@@ -127,6 +127,11 @@
 .al-main { padding: 0 18px 16px; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 /* El bar de "Eliminar" del stock es fixed: solo ahí hace falta calce abajo */
 .al-main:has(.al-del-bar) { padding-bottom: 90px; }
+/* Columna izquierda: en modo normal lleva solo los productos; en modo
+   dividido, las líneas del carrito (arriba) + productos (abajo), mitad y
+   mitad. Todo flex: crece y achica según el alto disponible, nada fijo. */
+.al-left-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.al-panel-lines { display: flex; flex-direction: column; min-height: 0; }
 .al-pos-grid { display: grid; grid-template-columns: 1fr; gap: 14px; flex: 1 1 auto; min-height: 0; }
 @media (min-width: 900px) { .al-pos-grid { grid-template-columns: 1.5fr 1fr; grid-template-rows: minmax(0, 1fr); align-items: stretch; } }
 
@@ -398,9 +403,7 @@
    tamaño de pantalla. */
 .al-panel-cart {
   display: flex; flex-direction: column;
-  /* Más bajo que el viewport: el panel completo (con la botonera al pie)
-     entra sin scrollear ni en ventanas achicas. */
-  height: calc(100dvh - 230px); min-height: 320px;
+  min-height: 0;
 }
 .al-panel-cart > * { flex-shrink: 0; }
 .al-cart-lines { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
@@ -414,13 +417,17 @@
   padding: 8px 0 2px;
 }
 @media (min-width: 900px) {
-  /* Sin sticky ni alturas viewport-relative: el grid llena EXACTAMENTE la
-     altura de .al-main y cada columna scrollea adentro. Al scrollear la
-     lista de productos, el carrito NO se mueve ni un píxel. */
-  /* Barra de turno + escáner + búsqueda quedan fijos: el panel es una columna
-     flex y SOLO .al-prod-scroll scrollea. */
-  .al-panel-prod { height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  /* Todo fluido: el grid llena EXACTAMENTE la altura de .al-main y cada
+     región scrollea adentro. Cero alturas fijas: todo crece/achica con la
+     ventana. Al scrollear los productos, el carrito NO se mueve. */
+  .al-left-col { min-height: 0; }
+  .al-left-col > .al-panel-prod { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
   .al-prod-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  /* Modo dividido: líneas (arriba) y productos (abajo) se reparten 50/50
+     el alto de la columna izquierda; el carrito de la derecha sigue fijo. */
+  .al-pos-split .al-left-col > .al-panel-lines { flex: 1 1 0; }
+  .al-pos-split .al-left-col > .al-panel-prod { flex: 1 1 0; }
+  .al-panel-lines .al-cart-lines { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   .al-panel-cart { position: static; height: 100%; min-height: 0; }
 }
 .al-parked-wrap { margin-top: 14px; }
