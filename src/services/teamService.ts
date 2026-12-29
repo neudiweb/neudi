@@ -50,6 +50,14 @@ function mapRpcError(message: string | undefined): string {
       return 'Hay una sección con un nivel de acceso inválido.';
     case 'CANNOT_MODIFY_OWNER':
       return 'No se puede modificar al propietario.';
+    case 'CANNOT_INVITE_SELF':
+      return 'No podés invitarte a vos mismo.';
+    case 'NOT_INVITED':
+      return 'Esa invitación no existe o no es tuya.';
+    case 'INVITE_NOT_PENDING':
+      return 'Esa invitación ya fue respondida o cancelada.';
+    case 'NOT_AUTHENTICATED':
+      return 'Tenés que iniciar sesión.';
     default:
       return 'No se pudo completar la operación. Intentá de nuevo.';
   }
@@ -141,6 +149,105 @@ export async function removeTeamMember(
   const { error } = await (supabase as any).rpc('remove_business_member', {
     p_business_id: businessId,
     p_member_user_id: userId,
+  });
+  if (error) return { error: mapRpcError(error.message) };
+  return {};
+}
+
+// ---- Invitaciones (065): agregar = invitar, el invitado acepta/rechaza ----
+
+export interface TeamInvitation {
+  id: string;
+  email: string;
+  full_name: string;
+  member_title: string;
+  role: BusinessRole;
+  created_at: string;
+}
+
+export interface MyTeamInvitation {
+  id: string;
+  business_id: string;
+  business_name: string;
+  product_code: string;
+  inviter_name: string;
+  member_title: string | null;
+  role: BusinessRole;
+  created_at: string;
+}
+
+/** Invita por email: crea invitación pendiente (NO da acceso al toque). */
+export async function inviteTeamMember(
+  businessId: string,
+  opts: {
+    email: string;
+    fullName?: string;
+    memberTitle?: string;
+    memberPhone?: string;
+    sectionAccess: SectionAccess;
+  }
+): Promise<{ error?: string }> {
+  const { error } = await (supabase as any).rpc('invite_team_member', {
+    p_business_id: businessId,
+    p_email: opts.email.trim(),
+    p_full_name: opts.fullName?.trim() ?? '',
+    p_member_title: opts.memberTitle?.trim() ?? '',
+    p_member_phone: opts.memberPhone?.trim() ?? '',
+    p_role: mirrorRole(opts.sectionAccess),
+    p_section_access: opts.sectionAccess ?? {},
+  });
+  if (error) return { error: mapRpcError(error.message) };
+  return {};
+}
+
+/** Pendientes del negocio (OWNER/ADMIN). */
+export async function getTeamInvitations(
+  businessId: string
+): Promise<{ invitations: TeamInvitation[]; error?: string }> {
+  const { data, error } = await (supabase as any).rpc('get_team_invitations', {
+    p_business_id: businessId,
+  });
+  if (error) return { invitations: [], error: mapRpcError(error.message) };
+  return { invitations: (data as TeamInvitation[]) ?? [] };
+}
+
+/** El dueño/admin cancela una invitación pendiente. */
+export async function cancelTeamInvitation(
+  invitationId: string
+): Promise<{ error?: string }> {
+  const { error } = await (supabase as any).rpc('cancel_team_invitation', {
+    p_invitation_id: invitationId,
+  });
+  if (error) return { error: mapRpcError(error.message) };
+  return {};
+}
+
+/** Pendientes dirigidas al usuario logueado (banner). */
+export async function getMyTeamInvitations(): Promise<{ invitations: MyTeamInvitation[]; error?: string }> {
+  const { data, error } = await (supabase as any).rpc('get_my_team_invitations');
+  if (error) return { invitations: [], error: mapRpcError(error.message) };
+  return { invitations: (data as MyTeamInvitation[]) ?? [] };
+}
+
+/** Aceptar/rechazar una invitación propia. */
+export async function respondTeamInvitation(
+  invitationId: string,
+  accept: boolean
+): Promise<{ error?: string }> {
+  const { error } = await (supabase as any).rpc('respond_team_invitation', {
+    p_invitation_id: invitationId,
+    p_accept: accept,
+  });
+  if (error) return { error: mapRpcError(error.message) };
+  return {};
+}
+
+/** Baja voluntaria: el miembro (no OWNER) se saca del negocio. */
+export async function leaveBusiness(
+  businessId: string
+): Promise<{ error?: string }> {
+  const { error } = await (supabase as any).rpc('leave_business', {
+    p_business_id: businessId,
   });
   if (error) return { error: mapRpcError(error.message) };
   return {};

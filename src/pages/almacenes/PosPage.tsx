@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
+import { InvitationBanner } from '@/components/common/InvitationBanner';
 import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera, Pencil, Receipt, Volume2, VolumeX } from 'lucide-react';
 import { isUiSoundEnabled, setUiSoundEnabled, playClick, playCheckout } from '@/lib/uiSound';
 import { visibleBusinesses } from '@/lib/hiddenBusinesses';
@@ -2090,6 +2091,8 @@ export function PosPage() {
           {pos.notice.text}
         </div>
       )}
+
+      <InvitationBanner />
 
       {scannerOpen && (
         <ScannerModal

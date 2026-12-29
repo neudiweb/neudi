@@ -5,6 +5,7 @@ import { canSeeSection } from '@/lib/permissions';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { SoundToggle } from '@/components/common/SoundToggle';
 import { BusinessSwitcher } from '@/components/dashboard/BusinessSwitcher';
+import { InvitationBanner } from '@/components/common/InvitationBanner';
 import { guardedNavigate } from '@/lib/navGuard';
 import { syncPushIfEnabled } from '@/lib/push';
 import { useModalBackGesture } from '@/hooks/useModalBackGesture';
@@ -372,6 +373,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
 
         {/* Page content */}
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-x-clip">
+          <InvitationBanner />
           {children}
         </div>
       </main>

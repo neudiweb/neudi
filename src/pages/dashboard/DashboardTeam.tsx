@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
@@ -19,11 +20,16 @@ import {
 } from '@/lib/permissions';
 import {
   type TeamMember,
+  type TeamInvitation,
   roleLabel,
   getTeamMembers,
   getTeamMembersV2,
   upsertTeamMember,
   removeTeamMember,
+  inviteTeamMember,
+  getTeamInvitations,
+  cancelTeamInvitation,
+  leaveBusiness,
 } from '@/services/teamService';
 
 const avatarGradients = [
@@ -328,7 +334,7 @@ function MemberForm({
           Cancelar
         </button>
         <Button type="submit" disabled={submitting} className="flex-1">
-          {submitting ? <LoadingSpinner size="sm" /> : isEdit ? 'Guardar cambios' : 'Agregar'}
+          {submitting ? <LoadingSpinner size="sm" /> : isEdit ? 'Guardar cambios' : 'Enviar invitación'}
         </Button>
       </div>
     </form>
@@ -336,7 +342,8 @@ function MemberForm({
 }
 
 export function DashboardTeam() {
-  const { user, businessId, role } = useAuth();
+  const { user, businessId, role, switchBusiness } = useAuth();
+  const navigate = useNavigate();
   const access = useAccess();
   const isOwner = role === 'OWNER';
 
@@ -354,6 +361,12 @@ export function DashboardTeam() {
   const [removing, setRemoving] = React.useState(false);
   const [helpOpen, setHelpOpen] = React.useState(false);
 
+  // Invitaciones pendientes (OWNER) y baja voluntaria (no OWNER).
+  const [invitations, setInvitations] = React.useState<TeamInvitation[]>([]);
+  const [cancelingId, setCancelingId] = React.useState<string | null>(null);
+  const [leaveOpen, setLeaveOpen] = React.useState(false);
+  const [leaving, setLeaving] = React.useState(false);
+
   const fetchMembers = React.useCallback(async () => {
     if (!businessId) return;
     setLoading(true);
@@ -364,11 +377,25 @@ export function DashboardTeam() {
     setMembers(list);
     setLoadError(error ?? null);
     setLoading(false);
+    if (isOwner) {
+      const { invitations: inv } = await getTeamInvitations(businessId);
+      setInvitations(inv);
+    }
   }, [businessId, isOwner]);
 
   React.useEffect(() => {
     void fetchMembers();
   }, [fetchMembers]);
+
+  // Se refresca cuando el invitado responde desde el banner.
+  React.useEffect(() => {
+    if (!isOwner || !businessId) return;
+    const onChanged = () => {
+      void getTeamInvitations(businessId).then(({ invitations: inv }) => setInvitations(inv));
+    };
+    window.addEventListener('neudi:invitations-changed', onChanged);
+    return () => window.removeEventListener('neudi:invitations-changed', onChanged);
+  }, [isOwner, businessId]);
 
   useModalBackGesture(formOpen, () => setFormOpen(false));
 
@@ -398,14 +425,23 @@ export function DashboardTeam() {
     }
     setFormSubmitting(true);
     setFormError('');
-    const { error } = await upsertTeamMember(businessId, {
-      email: editingMember ? undefined : data.email,
-      userId: editingMember?.user_id,
-      fullName: data.fullName,
-      memberTitle: data.memberTitle,
-      memberPhone: data.memberPhone,
-      sectionAccess: data.sectionAccess,
-    });
+    // Alta nueva = INVITACIÓN pendiente (el otro acepta/rechaza);
+    // la edición de miembros existentes sigue con upsert (acceso inmediato).
+    const { error } = editingMember
+      ? await upsertTeamMember(businessId, {
+          userId: editingMember.user_id,
+          fullName: data.fullName,
+          memberTitle: data.memberTitle,
+          memberPhone: data.memberPhone,
+          sectionAccess: data.sectionAccess,
+        })
+      : await inviteTeamMember(businessId, {
+          email: data.email,
+          fullName: data.fullName,
+          memberTitle: data.memberTitle,
+          memberPhone: data.memberPhone,
+          sectionAccess: data.sectionAccess,
+        });
     setFormSubmitting(false);
     if (error) {
       setFormError(error);
@@ -428,6 +464,38 @@ export function DashboardTeam() {
     }
     setMemberToRemove(null);
     void fetchMembers();
+  };
+
+  const handleCancelInvitation = async (inv: TeamInvitation) => {
+    setCancelingId(inv.id);
+    const { error } = await cancelTeamInvitation(inv.id);
+    setCancelingId(null);
+    if (error) {
+      setActionError(error);
+      return;
+    }
+    setInvitations((prev) => prev.filter((x) => x.id !== inv.id));
+    // El banner (si está montado) se entera para refrescarse.
+    window.dispatchEvent(new Event('neudi:invitations-changed'));
+  };
+
+  // Baja voluntaria: el miembro (no OWNER) se saca del negocio y entra
+  // a otro si existe; si no, a crear negocio (/onboarding).
+  const handleLeaveTeam = async () => {
+    if (!businessId) return;
+    setLeaving(true);
+    const { error } = await leaveBusiness(businessId);
+    setLeaving(false);
+    if (error) {
+      setActionError(error);
+      return;
+    }
+    const others = (user?.businesses ?? []).filter((b) => b.businessId !== businessId);
+    if (others.length > 0) {
+      await switchBusiness(others[0].businessId);
+    } else {
+      navigate('/onboarding');
+    }
   };
 
   const formatDate = (iso: string) =>
@@ -480,6 +548,49 @@ export function DashboardTeam() {
               <path d="M12 16h.01" strokeLinecap="round" />
             </svg>
             {actionError}
+          </div>
+        )}
+
+        {/* Invitaciones pendientes (solo OWNER) */}
+        {isOwner && invitations.length > 0 && (
+          <div className="rounded-3xl border overflow-hidden mb-4" style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}>
+            <div className="px-4 sm:px-5 py-3" style={{ borderBottom: '1px solid var(--ed-hairline)' }}>
+              <p className="text-sm font-semibold" style={{ color: 'var(--ed-ink)' }}>
+                Invitaciones pendientes
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--ed-muted)' }}>
+                Esperan que la persona entre a Neudi y las acepte. Sin aceptar, no tiene acceso.
+              </p>
+            </div>
+            {invitations.map((inv, idx) => (
+              <div
+                key={inv.id}
+                className="px-4 sm:px-5 py-3 flex items-center gap-3"
+                style={{ borderTop: idx === 0 ? 'none' : '1px solid var(--ed-hairline)' }}
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate" style={{ color: 'var(--ed-ink)' }}>
+                    {inv.full_name || inv.email}
+                  </p>
+                  <p className="text-xs truncate" style={{ color: 'var(--ed-muted)' }}>{inv.email}</p>
+                </div>
+                <span
+                  className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide shrink-0"
+                  style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)' }}
+                >
+                  Pendiente
+                </span>
+                <button
+                  type="button"
+                  disabled={cancelingId === inv.id}
+                  onClick={() => void handleCancelInvitation(inv)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors"
+                  style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)', border: '1px solid var(--ed-hairline)' }}
+                >
+                  {cancelingId === inv.id ? '…' : 'Cancelar'}
+                </button>
+              </div>
+            ))}
           </div>
         )}
 
@@ -607,6 +718,19 @@ export function DashboardTeam() {
                       </button>
                     </div>
                   )}
+                  {/* Baja voluntaria: cualquier miembro que no sea OWNER */}
+                  {!isOwner && isSelf && member.role !== 'OWNER' && (
+                    <div className="flex justify-end mt-3">
+                      <button
+                        type="button"
+                        onClick={() => setLeaveOpen(true)}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors"
+                        style={{ background: 'var(--ed-surface-hover)', color: 'var(--color-danger-600, #BE123C)', border: '1px solid var(--ed-hairline)' }}
+                      >
+                        Salir del equipo
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -617,7 +741,8 @@ export function DashboardTeam() {
         {isOwner && (
           <p className="text-xs mt-4 leading-relaxed" style={{ color: 'var(--ed-muted)' }}>
             Para agregar a alguien, esa persona necesita tener una cuenta en Neudi creada con su email.
-            Si todavía no se registró, pedile que entre a agenda.neudiweb.com/register y cree su cuenta.
+            Al agregarlo se le manda una invitación: entra y la acepta (o rechaza) desde su Neudi —
+            recién ahí tiene acceso.
           </p>
         )}
       </div>
@@ -686,8 +811,8 @@ export function DashboardTeam() {
 
           {!editingMember && (
             <p className="text-xs leading-relaxed mt-4" style={{ color: 'var(--ed-muted)' }}>
-              La persona debe tener cuenta en Neudi con ese email. Si todavía no se registró,
-              va a aparecer el aviso y podrás reintentar cuando cree su cuenta.
+              Se le manda una invitación: la persona entra a Neudi y la acepta o rechaza.
+              Recién al aceptar tiene acceso, con los permisos que elegiste.
             </p>
           )}
         </Modal>
@@ -706,6 +831,17 @@ export function DashboardTeam() {
           confirmLabel={removing ? 'Quitando…' : 'Quitar'}
           onConfirm={() => void handleRemoveMember()}
           onCancel={() => setMemberToRemove(null)}
+        />
+      )}
+
+      {/* Baja voluntaria */}
+      {leaveOpen && (
+        <ConfirmDialog
+          title="Salir del equipo"
+          message="Vas a perder el acceso a este negocio. Si querés volver, el dueño tiene que invitarte de nuevo."
+          confirmLabel={leaving ? 'Saliendo…' : 'Salir'}
+          onConfirm={() => void handleLeaveTeam()}
+          onCancel={() => setLeaveOpen(false)}
         />
       )}
 

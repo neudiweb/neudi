@@ -72,6 +72,9 @@ Deno.serve(async (req) => {
     appointments?: Array<{ id: string; customer_name: string; start_at: string }>;
     names?: string[];
     count?: number;
+    user_id?: string;
+    invitation_id?: string;
+    business_name?: string;
   };
   try {
     payload = await req.json();
@@ -86,10 +89,17 @@ Deno.serve(async (req) => {
   }
 
   // Aislamiento por negocio: nunca se consultan subscriptions ajenas.
-  const { data: subs, error: subsError } = await supabase
+  // Excepción team_invite: va al USUARIO invitado (aún no es miembro,
+  // así que su fila puede estar apuntando a cualquier negocio suyo).
+  let subsQuery = supabase
     .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .eq("business_id", businessId);
+    .select("id, endpoint, p256dh, auth");
+  if (type === "team_invite" && payload.user_id) {
+    subsQuery = subsQuery.eq("user_id", payload.user_id);
+  } else {
+    subsQuery = subsQuery.eq("business_id", businessId);
+  }
+  const { data: subs, error: subsError } = await subsQuery;
 
   if (subsError) {
     console.error("Error leyendo subscriptions:", subsError.message);
@@ -192,6 +202,14 @@ Deno.serve(async (req) => {
     body = names.join(" · ").slice(0, 250);
     tag = `sub-expiry-${businessId}`;
     url = "/subscriptions";
+  } else if (type === "team_invite") {
+    // Lo dispara invite_team_member (065). El invitado todavía no es
+    // miembro: el banner in-app es el canal principal; esto es extra.
+    const bizName = payload.business_name ?? "un negocio";
+    title = "👥 Invitación al equipo";
+    body = `${bizName} te invita. Entrá a Neudi para aceptar o rechazar.`;
+    tag = `team-inv-${payload.invitation_id ?? businessId}`;
+    url = "/";
   } else {
     return Response.json({ error: `Unknown type: ${type}` }, { status: 400 });
   }
