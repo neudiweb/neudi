@@ -1383,14 +1383,6 @@ export function PosPage() {
                 {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas' }[t]}
               </button>
             ))}
-            <button type="button" className="al-btn al-parked-btn" onClick={() => setParkOpen(true)}>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <rect x="6" y="4" width="4" height="16" rx="1.5" />
-                <rect x="14" y="4" width="4" height="16" rx="1.5" />
-              </svg>
-              Carritos pausados
-              {parked.length > 0 && <span className="al-parked-count">{parked.length}</span>}
-            </button>
           </nav>
           <main className="al-main">
         {tab === 'caja' && (
@@ -1501,7 +1493,20 @@ export function PosPage() {
               )}
             </section>
 
-            <section className="al-panel al-panel-cart">
+            {/* Columna del carrito: el botón de carritos en pausa va ACÁ,
+                por fuera del panel y pegado arriba del título "Carrito". */}
+            <div className="al-cart-col">
+              <div className="al-cart-col-head">
+                <button type="button" className="al-btn al-parked-btn" onClick={() => setParkOpen(true)}>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <rect x="6" y="4" width="4" height="16" rx="1.5" />
+                    <rect x="14" y="4" width="4" height="16" rx="1.5" />
+                  </svg>
+                  Carritos pausados
+                  {parked.length > 0 && <span className="al-parked-count">{parked.length}</span>}
+                </button>
+              </div>
+              <section className="al-panel al-panel-cart">
               <div className="al-cart-head">
                 <h3>Carrito ({pos.cart.length})</h3>
                 <button
@@ -1614,7 +1619,8 @@ export function PosPage() {
                 </div>
               )}
               </div>
-            </section>
+              </section>
+            </div>
 
           </div>
         )}

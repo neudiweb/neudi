@@ -124,6 +124,9 @@
 .al-tab-active { background: var(--al-primary-soft); border-color: var(--al-primary); color: var(--al-primary); }
 
 .al-main { padding: 16px 18px 90px; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+/* Columna del carrito: botón "Carritos pausados" arriba del panel, por fuera */
+.al-cart-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.al-cart-col-head { display: flex; justify-content: flex-end; }
 .al-pos-grid { display: grid; grid-template-columns: 1fr; gap: 14px; flex: 1 1 auto; min-height: 0; }
 @media (min-width: 900px) { .al-pos-grid { grid-template-columns: 1.5fr 1fr; grid-template-rows: minmax(0, 1fr); align-items: stretch; } }
 
@@ -415,7 +418,7 @@
      altura de .al-main y cada columna scrollea adentro. Al scrollear la
      lista de productos, el carrito NO se mueve ni un píxel. */
   .al-panel-prod { height: 100%; min-height: 0; overflow-y: auto; }
-  .al-panel-cart { position: static; height: 100%; min-height: 0; }
+  .al-panel-cart { position: static; flex: 1 1 auto; height: auto; min-height: 0; }
 }
 .al-parked-wrap { margin-top: 14px; }
 .al-parked-row {
