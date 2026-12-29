@@ -100,10 +100,10 @@ export function PrivacidadPage() {
             datos personales. Para ejercer estos derechos, escribinos desde el correo con
             el que te registraste a{' '}
             <a
-              href="mailto:jorgeeneuendorf@gmail.com"
+              href="mailto:soporte@neudiweb.com"
               className={`font-semibold underline ${isDark ? 'text-accent-300' : 'text-accent-700'}`}
             >
-              jorgeeneuendorf@gmail.com
+              soporte@neudiweb.com
             </a>
             .
           </p>
@@ -131,10 +131,10 @@ export function PrivacidadPage() {
           <p className={p}>
             Para cualquier consulta sobre esta política:{' '}
             <a
-              href="mailto:jorgeeneuendorf@gmail.com"
+              href="mailto:soporte@neudiweb.com"
               className={`font-semibold underline ${isDark ? 'text-accent-300' : 'text-accent-700'}`}
             >
-              jorgeeneuendorf@gmail.com
+              soporte@neudiweb.com
             </a>
           </p>
         </section>
