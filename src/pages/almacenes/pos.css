@@ -386,6 +386,13 @@
 .al-cart-line { cursor: pointer; }
 .al-cart-selected { outline: 2px solid var(--al-primary); outline-offset: 2px; }
 .al-keypad { margin-top: 10px; }
+/* El keypad absorbe el espacio sobrante del checkout: las teclas crecen
+   verticalmente hasta quedar casi cuadradas y achican si no hay lugar —
+   así el checkout nunca scrollea. */
+.al-checkout { display: flex; flex-direction: column; }
+.al-keypad { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.al-keypad-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+.al-keypad-key { max-height: 110px; }
 /* Botón para desplegar el teclado: solo mobile (en desktop el teclado va inline) */
 .al-kp-toggle { display: none; }
 .al-keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -408,11 +415,13 @@
   min-height: 0;
 }
 .al-panel-cart > * { flex-shrink: 0; }
-.al-cart-lines { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* Las líneas NO crecen: el espacio libre se lo lleva el checkout para que
+   las teclas del teclado se agranden verticalmente (casi cuadradas). */
+.al-cart-lines { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 /* El bloque de checkout (chips → keypad) puede encoger y scrollear dentro
    del panel, y la botonera Cobrar/Pausar/Vaciar va SIEMPRE fija al pie de
    esa región: nunca queda fuera de la pantalla, en ninguna ventana. */
-.al-checkout { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.al-checkout { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .al-checkout-actions {
   position: sticky; bottom: 0; z-index: 5;
   background: var(--al-surface);
@@ -512,20 +521,24 @@
     background: var(--al-surface); border: 1px solid var(--al-hairline); border-radius: 14px;
     padding: 10px; box-shadow: 0 -8px 24px rgba(15, 25, 32, 0.22);
   }
-  .al-keypad.al-kp-open .al-keypad-key { min-height: 44px; font-size: 18px; }
+  .al-keypad.al-kp-open .al-keypad-key { aspect-ratio: auto; min-height: 44px; font-size: 18px; }
   /* Vista dividida: solo desktop */
   .al-panel-lines { display: none; }
   .al-split-btn { display: none; }
-  /* Zona de productos: altura FIJA por vista — 3 filas en lista, 4 tarjetas
-     en grid — y scroll interno; el espacio sobrante se lo damos al carrito. */
-  .al-panel-prod { flex: none; overflow: hidden; display: flex; flex-direction: column; padding: 8px 10px; }
-  .al-view-list .al-prod-scroll { flex: none; height: 146px; overflow-y: auto; }
-  .al-view-grid .al-prod-scroll { flex: none; height: 152px; overflow-y: auto; }
-  .al-shift-bar { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 4px; padding: 2px 6px; gap: 5px; }
+  /* Zona de productos: mínimo 3 filas en lista / 4 tarjetas en grid, pero
+     ESTIRA cuando el teléfono es más largo (muestra más info). */
+  .al-panel-prod { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 8px 10px; }
+  .al-view-list .al-prod-scroll { flex: 1 1 auto; min-height: 146px; overflow-y: auto; }
+  .al-view-grid .al-prod-scroll { flex: 1 1 auto; min-height: 152px; overflow-y: auto; }
+  .al-shift-bar { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 4px; padding: 2px 4px; gap: 3px; }
   .al-shift-bar .al-btn { padding: 4px 8px; font-size: 11px; }
-  .al-shift-bar .al-btn-ico { width: 28px; height: 28px; padding: 0; }
-  .al-shift-bar .al-badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30%; flex: none; font-size: 10px; }
-  .al-shift-bar .al-shift-till { font-size: 10px; gap: 4px; }
+  /* Badge de caja → punto verde "en vivo" (cierra el scroll lateral):
+     texto oculto, dot de estado; −/+ más chicos para que entre todo. */
+  .al-shift-bar .al-btn-ico { width: 24px; height: 24px; padding: 0; }
+  .al-shift-bar .al-badge { font-size: 0; padding: 7px; display: inline-flex; align-items: center; flex: none; }
+  .al-shift-bar .al-badge::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; }
+  .al-shift-bar .al-badge-on::before { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, 0.6); }
+  .al-shift-bar .al-shift-till { font-size: 0; gap: 0; }
   .al-shift-bar .al-shift-till .al-input { padding: 2px 4px; font-size: 11px; }
   .al-shift-bar .al-shift-movs { flex-wrap: nowrap; }
   .al-scan-row { flex: none; }
@@ -577,7 +590,7 @@
   .al-panel-cart .al-btn-lg { padding: 12px 16px; font-size: 16px; }
   .al-keypad { margin-top: 8px; }
   .al-keypad-grid { gap: 5px; }
-  .al-keypad-key { min-height: 34px; font-size: 15px; }
+  .al-keypad-key { min-height: 34px; font-size: 20px; }
 }
 
 /* ── Escalera por ALTURA: el checkout se compacta más cuanto menos alto es
@@ -600,7 +613,7 @@
   .al-checkout-actions { padding: 6px 0 2px; }
   .al-keypad { margin-top: 6px; }
   .al-keypad-grid { gap: 4px; }
-  .al-keypad-key { min-height: 28px; font-size: 13px; }
+  .al-keypad-key { min-height: 30px; font-size: 15px; }
 }
 @media (max-height: 700px) {
   .al-panel-cart { padding: 8px 10px; }
