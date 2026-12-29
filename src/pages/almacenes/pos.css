@@ -521,3 +521,44 @@
   .al-keypad-grid { gap: 5px; }
   .al-keypad-key { min-height: 34px; font-size: 15px; }
 }
+
+/* ── Escalera por ALTURA: el checkout se compacta más cuanto menos alto es
+      el dispositivo, para que el carrito entero (chips → keypad) SIEMPRE
+      entre sin scroll. Se aplica a cualquier ancho, por encima del bloque
+      de tablet. ── */
+@media (max-height: 820px) {
+  .al-panel-cart { padding: 10px 12px; }
+  .al-panel-cart h3 { margin-bottom: 6px; }
+  .al-pay-chips { gap: 5px; margin: 6px 0; }
+  .al-panel-cart .al-chip { padding: 5px 10px; font-size: 12px; }
+  .al-panel-cart .al-field { margin-top: 6px; }
+  .al-panel-cart .al-field label { font-size: 10px; margin-bottom: 2px; }
+  .al-panel-cart .al-input { padding: 6px 8px; font-size: 13px; }
+  .al-totales { margin-top: 6px; font-size: 12px; }
+  .al-totales-row { padding: 1px 0; }
+  .al-totales-row-total { font-size: 15px; }
+  .al-panel-cart .al-btn { padding: 7px 11px; font-size: 12px; }
+  .al-panel-cart .al-btn-lg { padding: 9px 12px; font-size: 14px; }
+  .al-checkout-actions { padding: 6px 0 2px; }
+  .al-keypad { margin-top: 6px; }
+  .al-keypad-grid { gap: 4px; }
+  .al-keypad-key { min-height: 28px; font-size: 13px; }
+}
+@media (max-height: 700px) {
+  .al-panel-cart { padding: 8px 10px; }
+  .al-panel-cart h3 { margin-bottom: 4px; font-size: 12px; }
+  .al-pay-chips { gap: 4px; margin: 5px 0; }
+  .al-panel-cart .al-chip { padding: 4px 8px; font-size: 11px; }
+  .al-panel-cart .al-field { margin-top: 4px; }
+  .al-panel-cart .al-field label { font-size: 9px; margin-bottom: 1px; }
+  .al-panel-cart .al-input { padding: 4px 7px; font-size: 12px; }
+  .al-totales { margin-top: 4px; font-size: 11px; }
+  .al-totales-row { padding: 0; }
+  .al-totales-row-total { font-size: 13px; }
+  .al-panel-cart .al-btn { padding: 5px 9px; font-size: 11px; }
+  .al-panel-cart .al-btn-lg { padding: 7px 10px; font-size: 13px; }
+  .al-checkout-actions { padding: 4px 0 2px; }
+  .al-keypad { margin-top: 4px; }
+  .al-keypad-grid { gap: 3px; }
+  .al-keypad-key { min-height: 24px; font-size: 12px; }
+}
