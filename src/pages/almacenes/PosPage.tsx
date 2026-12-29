@@ -1699,6 +1699,21 @@ export function PosPage() {
                 aria-label="Buscar o escanear en stock"
               />
             </div>
+            {(() => {
+              const low = pos.products.filter((p) => p.activo && p.stock <= p.stock_minimo);
+              if (!low.length) return null;
+              return (
+                <div className="al-parked-wrap">
+                  <h3 style={{ margin: '4px 0 6px' }}>A reponer ({low.length})</h3>
+                  {low.map((p) => (
+                    <div key={p.id} className="al-parked-row">
+                      <span>{p.nombre} · stock {p.stock} / mín {p.stock_minimo}</span>
+                      <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Reponer</button>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
             <table className="al-table">
               <thead>
                 <tr>
@@ -1755,21 +1770,6 @@ export function PosPage() {
               </div>
             )}
             {stockFiltered.length === 0 && <p className="al-hint">{pos.products.length === 0 ? 'Sin productos todavía.' : 'Sin resultados para esa búsqueda.'}</p>}
-            {(() => {
-              const low = pos.products.filter((p) => p.activo && p.stock <= p.stock_minimo);
-              if (!low.length) return null;
-              return (
-                <div className="al-parked-wrap">
-                  <h3 style={{ margin: '12px 0 4px' }}>A reponer ({low.length})</h3>
-                  {low.map((p) => (
-                    <div key={p.id} className="al-parked-row">
-                      <span>{p.nombre} · stock {p.stock} / mín {p.stock_minimo}</span>
-                      <button type="button" className="al-btn" onClick={() => setAdjustForm({ product: p, cantidad: String(p.stock), motivo: '' })}>Reponer</button>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
             </>)}
             {stockView === 'historial' && (<>
             <div className="al-parked-wrap" style={{ marginTop: 12 }}>
