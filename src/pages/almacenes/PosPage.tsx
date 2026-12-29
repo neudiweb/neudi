@@ -1446,10 +1446,10 @@ export function PosPage() {
               </button>
             ))}
             {tab === 'caja' && !shift && (
-              <button type="button" className="al-btn al-btn-primary" style={{ marginLeft: 8, padding: '8px 14px', fontSize: 13 }} onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
+              <button type="button" className="al-btn al-btn-primary al-cta-btn" onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
             )}
             {tab === 'caja' && shift && shiftStale && (
-              <button type="button" className="al-btn al-btn-primary" style={{ marginLeft: 8, padding: '8px 14px', fontSize: 13 }} onClick={() => setOpenForm({ float: '' })}>Abrir caja nueva</button>
+              <button type="button" className="al-btn al-btn-primary al-cta-btn" onClick={() => setOpenForm({ float: '' })}>Abrir caja nueva</button>
             )}
             <button type="button" className="al-btn al-parked-btn" onClick={() => setParkOpen(true)}>
               <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
