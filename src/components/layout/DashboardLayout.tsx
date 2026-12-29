@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { canSeeSection } from '@/lib/permissions';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { SoundToggle } from '@/components/common/SoundToggle';
 import { BusinessSwitcher } from '@/components/dashboard/BusinessSwitcher';
 import { guardedNavigate } from '@/lib/navGuard';
 import { syncPushIfEnabled } from '@/lib/push';
@@ -353,6 +354,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
             </Link>
           </div>
           <ThemeToggle variant="pill" />
+          <SoundToggle />
         </header>
 
         {/* Top bar (desktop): la fecha a la izquierda; el selector de
@@ -364,6 +366,7 @@ export function DashboardLayout({ children, currentTab = 'agenda' }: DashboardLa
           <div className="flex items-center gap-3">
             <BusinessSwitcher />
             <ThemeToggle variant="pill" />
+            <SoundToggle />
           </div>
         </div>
 

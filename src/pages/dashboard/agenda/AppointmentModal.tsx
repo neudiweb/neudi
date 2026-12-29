@@ -20,6 +20,7 @@ import {
 import { loadWspOverrides, wspMessage } from '@/services/wspTemplateService';
 import { createDepositPaymentLink, recordManualPayment, updateAppointmentServices, type ServiceOverlapConflict } from '@/services/appointmentService';
 import { buildGoogleCalendarUrl } from '@/utils/googleCalendar';
+import { playCheckout } from '@/lib/uiSound';
 import { ApStatusBadge } from './shared';
 import GoogleCalendarLogo from './GoogleCalendarLogo';
 import { EfectivoIcon, TarjetaIcon, TransferenciaIcon } from './PaymentIcons';
@@ -818,6 +819,7 @@ export function AppointmentModal({
         setTransferError(res.error || 'No pudimos registrar la transferencia');
         return;
       }
+      playCheckout();
       onRefetch?.();
       onClose();
     } finally {
@@ -853,6 +855,7 @@ export function AppointmentModal({
         remaining: Number(res.remaining ?? 0),
         fullyPaid: !!res.fullyPaid,
       });
+      playCheckout();
       // El saldo pendiente (y los botones de cobro) se refrescan con el pago
       // recién registrado, sin esperar a cerrar el popup.
       void reloadPayHistory();
@@ -903,6 +906,7 @@ export function AppointmentModal({
         remaining: Number(res.remaining ?? 0),
         fullyPaid: !!res.fullyPaid,
       });
+      playCheckout();
       void reloadPayHistory();
     } finally {
       setPostnetSaving(false);

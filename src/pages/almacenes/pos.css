@@ -105,6 +105,7 @@
 .al-btn-lg { padding: 13px 18px; font-size: 15px; }
 .al-btn-ico { padding: 9px 12px; min-width: 42px; font-size: 16px; font-weight: 800; }
 .al-icon-btn { padding: 8px; border-radius: 10px; }
+.al-ico-muted { opacity: 0.55; }
 .al-ico-on { border-color: var(--al-primary); color: var(--al-primary); }
 .al-shift-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .al-scanner-video { width: 100%; max-height: 50vh; border-radius: 10px; background: #000; display: block; }
@@ -422,4 +423,29 @@
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   background: var(--al-surface); border-top: 1px solid var(--al-hairline);
   box-shadow: 0 -6px 18px rgba(15, 25, 32, 0.12);
+}
+
+/* ── Tablet/POS: panel del carrito con controles más grandes y
+      pulsables desde una distancia prudente (teléfono sigue compacto) ── */
+@media (min-width: 700px) {
+  .al-panel-cart { padding: 20px 22px; }
+  .al-panel-cart h3 { font-size: 15px; margin-bottom: 14px; }
+  .al-cart-line { padding: 13px 0; gap: 12px; }
+  .al-cart-nombre { font-size: 15px; }
+  .al-qty button { width: 40px; height: 40px; font-size: 19px; border-radius: 10px; }
+  .al-qty input { width: 56px; padding: 9px 2px; font-size: 17px; }
+  .al-line-total { width: 100px; font-size: 15px; }
+  .al-pay-chips { gap: 8px; margin: 14px 0; }
+  .al-panel-cart .al-chip { padding: 10px 16px; font-size: 15px; }
+  .al-panel-cart .al-field { margin-top: 14px; }
+  .al-panel-cart .al-field label { font-size: 13px; margin-bottom: 6px; }
+  .al-panel-cart .al-input { padding: 13px 14px; font-size: 17px; }
+  .al-totales { margin-top: 14px; font-size: 16px; }
+  .al-totales-row { padding: 4px 0; }
+  .al-totales-row-total { font-size: 22px; }
+  .al-panel-cart .al-btn { padding: 12px 18px; font-size: 16px; }
+  .al-panel-cart .al-btn-lg { padding: 17px 22px; font-size: 19px; }
+  .al-keypad { margin-top: 14px; }
+  .al-keypad-grid { gap: 8px; }
+  .al-keypad-key { min-height: 56px; font-size: 21px; }
 }

@@ -4,7 +4,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePos, type ReceiptInfo } from '@/lib/almacenes/usePos';
 import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
-import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera, Pencil, Receipt } from 'lucide-react';
+import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera, Pencil, Receipt, Volume2, VolumeX } from 'lucide-react';
+import { isUiSoundEnabled, setUiSoundEnabled, playClick, playCheckout } from '@/lib/uiSound';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -289,6 +290,7 @@ export function PosPage() {
   React.useEffect(() => {
     try { window.localStorage.setItem('al-theme', theme); } catch { /* ignore */ }
   }, [theme]);
+  const [soundOn, setSoundOn] = React.useState<boolean>(() => isUiSoundEnabled());
   const [bizDropOpen, setBizDropOpen] = React.useState(false);
   const syncSwitch = React.useCallback((b: { businessId: string; productCode: string }) => {
     // preferencia + navegacion sincronicas (evita rebote de TypeHostRedirect)
@@ -645,6 +647,7 @@ export function PosPage() {
     }
     const info: ReceiptInfo | null = await pos.checkout({ method, pagado: pag, descuento: desc, customer_name: cliente, notes: '', till });
     if (!info) return;
+    playCheckout();
     setPagado('');
     setDescuento('');
     setCliente('');
@@ -867,6 +870,7 @@ export function PosPage() {
     };
     setParked((p) => [c, ...p].slice(0, 10));
     pos.clearCart();
+    playClick();
     pos.setNotice({ kind: 'ok', text: 'Carrito puesto en pausa.' });
   }, [pos, till]);
 
@@ -1287,6 +1291,15 @@ export function PosPage() {
         <button type="button" className="al-btn al-btn-ghost al-icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-label="Cambiar tema">
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
+        <button
+          type="button"
+          className={`al-btn al-btn-ghost al-icon-btn ${soundOn ? '' : 'al-ico-muted'}`}
+          onClick={() => { const n = !soundOn; setSoundOn(n); setUiSoundEnabled(n); if (n) playClick(); }}
+          aria-label={soundOn ? 'Silenciar sonidos' : 'Activar sonidos'}
+          title={soundOn ? 'Sonidos activados (click para silenciar)' : 'Sonidos silenciados (click para activar)'}
+        >
+          {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+        </button>
         {pos.pending > 0 && (
           <button type="button" className="al-badge al-badge-pending" onClick={() => { void pos.syncOutbox(); void pos.refresh(); }}>
             {pos.pending} sin sincronizar
@@ -1564,7 +1577,7 @@ export function PosPage() {
                       {pos.busy ? 'Cobrando…' : `Cobrar ${fmtARS(total)}`}
                     </button>
                     <button type="button" className="al-btn" onClick={parkCart}>Pausar</button>
-                    <button type="button" className="al-btn al-btn-danger" onClick={pos.clearCart}>Vaciar</button>
+                    <button type="button" className="al-btn al-btn-danger" onClick={() => { playClick(); pos.clearCart(); }}>Vaciar</button>
                   </div>
                   <div className="al-keypad">
                     <div className="al-kp-head">
