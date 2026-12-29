@@ -230,7 +230,7 @@ export function PosPage() {
 
   const [tab, setTab] = React.useState<Tab>('caja');
   const [scan, setScan] = React.useState('');
-  const [search, setSearch] = React.useState('');
+
   const [method, setMethod] = React.useState('efectivo');
   const [pagado, setPagado] = React.useState('');
   const [descuento, setDescuento] = React.useState('');
@@ -364,11 +364,11 @@ export function PosPage() {
   const total = Math.max(0, subtotal - desc);
 
   const filtered = React.useMemo(() => {
-    const q = normTxt(search.trim());
+    const q = normTxt(scan.trim());
     const list = pos.products.filter((p) => p.activo);
     if (!q) return list;
     return list.filter((p) => normTxt(p.nombre).includes(q) || p.codigo.includes(q) || p.codigo_interno.includes(q));
-  }, [pos.products, search]);
+  }, [pos.products, scan]);
 
   const stockFiltered = React.useMemo(() => {
     const q = normTxt(stockSearch.trim());
@@ -1449,21 +1449,13 @@ export function PosPage() {
                     if (!scan.trim() && pos.cart.length) void onCobrar();
                     else onScanEnter();
                   }}
-                  placeholder="Escaneá o escribí el código…"
+                  placeholder="Escaneá, escribí el código o buscá…"
                   autoFocus
-                  aria-label="Código de barras"
+                  aria-label="Código de barras o búsqueda de producto"
                 />
                 <button type="button" className="al-btn al-btn-ico" aria-label="Abrir cámara" onClick={() => setScannerOpen(true)}><Camera size={16} /></button>
                 <button type="button" className="al-btn" onClick={() => setAddForm({ codigo: '', nombre: '', marca: '', precio: '', stock: '' })}>+ Producto</button>
               </div>
-              <input
-                className="al-search-input"
-                style={{ marginTop: 10 }}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar producto…"
-                aria-label="Buscar producto"
-              />
               {/* Solo scrollea esta zona: la barra de turno, el escáner y la
                   búsqueda quedan fijos arriba del panel de productos. */}
               <div className="al-prod-scroll">
