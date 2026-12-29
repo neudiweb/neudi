@@ -496,27 +496,28 @@
   box-shadow: 0 -6px 18px rgba(15, 25, 32, 0.12);
 }
 
-/* ── Tablet/POS: panel del carrito con controles más grandes y
-      pulsables desde una distancia prudente (teléfono sigue compacto) ── */
+/* ── Tablet/POS: controles compactos para que el checkout ENTERO entre sin
+      scroll (chips → keypad). Todo fluido: el panel achica/crece con la
+      ventana y las líneas scrollean adentro si hiciera falta. ── */
 @media (min-width: 700px) {
-  .al-panel-cart { padding: 20px 22px; }
-  .al-panel-cart h3 { font-size: 15px; margin-bottom: 14px; }
-  .al-cart-line { padding: 13px 0; gap: 12px; }
-  .al-cart-nombre { font-size: 15px; }
-  .al-qty button { width: 40px; height: 40px; font-size: 19px; border-radius: 10px; }
-  .al-qty input { width: 56px; padding: 9px 2px; font-size: 17px; }
-  .al-line-total { width: 100px; font-size: 15px; }
-  .al-pay-chips { gap: 8px; margin: 14px 0; }
-  .al-panel-cart .al-chip { padding: 10px 16px; font-size: 15px; }
-  .al-panel-cart .al-field { margin-top: 14px; }
-  .al-panel-cart .al-field label { font-size: 13px; margin-bottom: 6px; }
-  .al-panel-cart .al-input { padding: 13px 14px; font-size: 17px; }
-  .al-totales { margin-top: 14px; font-size: 16px; }
-  .al-totales-row { padding: 4px 0; }
-  .al-totales-row-total { font-size: 22px; }
-  .al-panel-cart .al-btn { padding: 12px 18px; font-size: 16px; }
-  .al-panel-cart .al-btn-lg { padding: 17px 22px; font-size: 19px; }
-  .al-keypad { margin-top: 14px; }
-  .al-keypad-grid { gap: 8px; }
-  .al-keypad-key { min-height: 56px; font-size: 21px; }
+  .al-panel-cart { padding: 14px 16px; }
+  .al-panel-cart h3 { font-size: 13px; margin-bottom: 8px; }
+  .al-cart-line { padding: 10px 0; gap: 10px; }
+  .al-cart-nombre { font-size: 14px; }
+  .al-qty button { width: 34px; height: 34px; font-size: 17px; border-radius: 8px; }
+  .al-qty input { width: 48px; padding: 6px 2px; font-size: 15px; }
+  .al-line-total { width: 88px; font-size: 14px; }
+  .al-pay-chips { gap: 6px; margin: 8px 0; }
+  .al-panel-cart .al-chip { padding: 7px 12px; font-size: 13px; }
+  .al-panel-cart .al-field { margin-top: 8px; }
+  .al-panel-cart .al-field label { font-size: 11px; margin-bottom: 3px; }
+  .al-panel-cart .al-input { padding: 8px 10px; font-size: 14px; }
+  .al-totales { margin-top: 8px; font-size: 13px; }
+  .al-totales-row { padding: 2px 0; }
+  .al-totales-row-total { font-size: 16px; }
+  .al-panel-cart .al-btn { padding: 9px 14px; font-size: 14px; }
+  .al-panel-cart .al-btn-lg { padding: 12px 16px; font-size: 16px; }
+  .al-keypad { margin-top: 8px; }
+  .al-keypad-grid { gap: 5px; }
+  .al-keypad-key { min-height: 34px; font-size: 15px; }
 }
