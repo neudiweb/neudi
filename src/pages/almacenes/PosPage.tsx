@@ -1384,6 +1384,27 @@ export function PosPage() {
                 <strong>Neudi almacén</strong>
                 <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú"><X size={16} /></button>
               </div>
+              {/* Selector de negocios (mobile: vive acá, no en el header) */}
+              {businesses.length > 0 && (
+                <div className="al-drawer-biz">
+                  <div className="al-menu-head">Mis negocios ({businesses.length})</div>
+                  <nav className="al-drawer-nav">
+                    {businesses.map((b) => (
+                      <button
+                        key={b.businessId}
+                        type="button"
+                        className={`al-drawer-item ${b.businessId === businessId ? 'al-drawer-active' : ''}`}
+                        onClick={() => { syncSwitch(b); setSidebarOpen(false); }}
+                      >
+                        <span>{b.name}</span>
+                        <span className="al-menu-type">{b.productCode === 'almacenes' ? 'Almacén' : 'Agenda'}</span>
+                      </button>
+                    ))}
+                    <a className="al-drawer-item al-menu-create" href="/onboarding">+ Crear negocio</a>
+                  </nav>
+                  <div className="al-drawer-sep" />
+                </div>
+              )}
               <nav className="al-drawer-nav">
                 {(([['caja', 'Caja'], ['stock', 'Stock'], ['ventas', 'Ventas'], ['clientes', 'Clientes']] as [Tab, string][]).filter(([t]) => can(t))).map(([t, label]) => (
                   <button

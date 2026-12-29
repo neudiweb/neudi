@@ -327,6 +327,8 @@
 .al-sort-th { border: none; background: transparent; cursor: pointer; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0; }
 .al-drawer-active { background: var(--al-primary-soft); color: var(--al-primary); }
 .al-drawer-sep { height: 1px; background: var(--al-hairline); margin: 10px 0; }
+/* Selector de negocios en el drawer: solo mobile (desktop lo tiene en el header) */
+.al-drawer-biz { display: none; }
 /* Bloque inferior del drawer (Configuración + Salir): en mobile se pega al
    fondo del drawer; en desktop queda en el flujo (todo visible sin scroll) */
 .al-drawer-bottom { display: flex; flex-direction: column; }
@@ -396,8 +398,9 @@
 .al-keypad-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(44px, 96px); }
 .al-keypad-key { max-height: 96px; }
 /* Los campos numéricos del checkout estiran con el espacio sobrante
-   (tope 52px): el resto del carrito crece verticalmente. */
-.al-checkout .al-field { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+   (tope 52px): el resto del carrito crece verticalmente. Min 56px evita
+   que colapsen y se solapen en ventanas achicas. */
+.al-checkout .al-field { flex: 1 1 auto; min-height: 56px; display: flex; flex-direction: column; }
 .al-checkout .al-field .al-input { flex: 1 1 auto; min-height: 36px; max-height: 52px; }
 /* Botón para desplegar el teclado: solo mobile (en desktop el teclado va inline) */
 .al-kp-toggle { display: none; }
@@ -493,24 +496,27 @@
   font-weight: 600; text-align: center; cursor: pointer;
 }
 @media (max-width: 899px) {
-  /* ── Layout mobile "app": la página no scrollea; cada zona scrollea
-       adentro. Líneas 17dvh con scroll · checkout completo compacto (tope
-       55dvh, keypad oculto) · zona de productos flexible (~20%) con barra
-       compacta + escáner + lista con scroll interno. ── */
+  /* ── Layout mobile "app": proporcional al alto disponible, sin scroll de
+       página. El carrito manda: 73% para su panel (18 líneas + 55 checkout
+       con campos táctiles grandes) y 27% para escáner + productos, cada
+       zona con su scroll interno. ── */
   .al-main:has(.al-pos-grid) { overflow-y: auto; padding: 8px 10px 10px; }
   .al-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px 0; }
-  .al-pos-grid { display: flex; flex-direction: column; gap: 6px; }
-  .al-panel-cart { order: -1; flex: none; min-height: 0; padding: 8px 10px; }
+  .al-pos-grid { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+  /* OJO: los productos van dentro de .al-left-col — ELLA lleva el 27% */
+  .al-pos-grid > .al-left-col { flex: 27 1 0; min-height: 0; gap: 6px; }
+  .al-panel-cart { order: -1; flex: 73 1 0; min-height: 0; padding: 8px 10px; }
   .al-panel-cart > .al-cart-head { flex: none; margin-bottom: 6px; }
   .al-panel-cart > .al-hint { flex: none; margin: 4px 0; }
-  /* Líneas del carrito: ~20% de la pantalla, scroll interno si hay muchas */
-  .al-panel-cart .al-cart-lines { flex: none; height: 12dvh; min-height: 76px; overflow-y: auto; max-height: none; }
-  /* Checkout: siempre completo, compacto; la botonera numérica se oculta */
-  .al-panel-cart .al-checkout { flex: none; overflow-y: auto; max-height: 55dvh; }
+  /* Líneas: 18% del panel; checkout: 55% (el vendedor lo toca siempre) */
+  .al-panel-cart .al-cart-lines { flex: 18 1 0; min-height: 0; overflow-y: auto; max-height: none; }
+  .al-panel-cart .al-checkout { flex: 55 1 0; min-height: 0; overflow-y: auto; }
   .al-panel-cart .al-pay-chips { gap: 5px; margin: 4px 0; }
   .al-panel-cart .al-chip { padding: 4px 9px; font-size: 11px; }
   .al-panel-cart .al-field { margin-top: 4px; }
   .al-panel-cart .al-field label { font-size: 10px; margin-bottom: 1px; }
+  /* Campos táctiles grandes: el checkout es lo que más se toca */
+  .al-panel-cart .al-checkout .al-field .al-input { min-height: 40px; max-height: none; }
   .al-panel-cart .al-input { padding: 5px 8px; font-size: 12px; }
   .al-totales { margin-top: 4px; font-size: 12px; }
   .al-totales-row { padding: 0; }
@@ -532,11 +538,13 @@
   /* Vista dividida: solo desktop */
   .al-panel-lines { display: none; }
   .al-split-btn { display: none; }
-  /* Zona de productos: mínimo 3 filas en lista / 4 tarjetas en grid, pero
-     ESTIRA cuando el teléfono es más largo (muestra más info). */
+  /* Zona de productos: barra compacta + escáner + lista scrollea */
   .al-panel-prod { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 8px 10px; }
-  .al-view-list .al-prod-scroll { flex: 1 1 auto; min-height: 146px; overflow-y: auto; }
-  .al-view-grid .al-prod-scroll { flex: 1 1 auto; min-height: 152px; overflow-y: auto; }
+  /* Selector de negocios: solo en el drawer (menu desplegable) en mobile */
+  .al-biz-switch { display: none; }
+  .al-drawer-biz { display: block; }
+  .al-view-list .al-prod-scroll { flex: 1 1 auto; min-height: 70px; overflow-y: auto; }
+  .al-view-grid .al-prod-scroll { flex: 1 1 auto; min-height: 76px; overflow-y: auto; }
   .al-shift-bar { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 4px; padding: 2px 4px; gap: 3px; }
   .al-shift-bar .al-btn { padding: 4px 8px; font-size: 11px; }
   /* Badge de caja → punto verde "en vivo" (cierra el scroll lateral):
