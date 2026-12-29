@@ -1388,7 +1388,7 @@ export function PosPage() {
                 <rect x="6" y="4" width="4" height="16" rx="1.5" />
                 <rect x="14" y="4" width="4" height="16" rx="1.5" />
               </svg>
-              Pausados
+              Carritos pausados
               {parked.length > 0 && <span className="al-parked-count">{parked.length}</span>}
             </button>
           </nav>
