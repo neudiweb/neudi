@@ -482,6 +482,15 @@
   .al-split-btn { display: none; }
   /* Las líneas del carrito no se comen la pantalla: scrollean adentro. */
   .al-panel-cart .al-cart-lines { max-height: 30dvh; }
+  /* El checkout se ve ENTERO (sin scroll interno): chips, campos, totales,
+     botonera y keypad apilados; la página scrollea, no el panel. */
+  .al-panel-cart .al-checkout { overflow: visible; flex: none; }
+  /* El campo de escaneo/búsqueda queda FIJO: al scrollear los productos
+     siempre queda a mano, pegado arriba de la lista. */
+  .al-scan-row {
+    position: sticky; top: 0; z-index: 8;
+    background: var(--al-bg); padding: 8px 0;
+  }
 }
 .al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .al-sale-detail td { padding: 4px 10px 10px; }
