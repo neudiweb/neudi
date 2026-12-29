@@ -1387,20 +1387,6 @@ export function PosPage() {
           <main className="al-main">
         {tab === 'caja' && (
           <div className="al-shift-top al-no-print">
-            <label className="al-shift-till">
-              Caja
-              <select
-                className="al-input"
-                style={{ width: 'auto', padding: '4px 8px' }}
-                value={till}
-                onChange={(e) => setTill(Number(e.target.value))}
-                aria-label="Caja"
-              >
-                {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-            </label>
             {!shift && (
               <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
             )}
@@ -1427,7 +1413,21 @@ export function PosPage() {
                     <span className="al-badge">Caja cerrada</span>
                   </>
                 )}
-                <span className="al-shift-movs" style={{ marginLeft: 'auto' }}>
+                <label className="al-shift-till" style={{ marginLeft: 'auto' }}>
+                  Caja
+                  <select
+                    className="al-input"
+                    style={{ width: 'auto', padding: '4px 8px' }}
+                    value={till}
+                    onChange={(e) => setTill(Number(e.target.value))}
+                    aria-label="Caja"
+                  >
+                    {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+                <span className="al-shift-movs">
                   <button type="button" className={`al-btn al-btn-ico ${prodView === 'grid' ? 'al-ico-on' : ''}`} aria-label="Vista de tarjetas" onClick={() => setProdView('grid')}><LayoutGrid size={15} /></button>
                   <button type="button" className={`al-btn al-btn-ico ${prodView === 'lista' ? 'al-ico-on' : ''}`} aria-label="Vista de lista" onClick={() => setProdView('lista')}><List size={15} /></button>
                 </span>
