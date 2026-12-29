@@ -1445,7 +1445,7 @@ export function PosPage() {
                 {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas' }[t]}
               </button>
             ))}
-            <button type="button" className={`al-btn al-btn-ico al-split-btn ${splitView ? 'al-ico-on' : ''}`} aria-label="Vista dividida: carrito arriba, productos abajo" aria-pressed={splitView} onClick={() => setSplitView((v) => !v)}>
+            <button type="button" className="al-btn al-btn-ico al-split-btn" aria-label="Vista dividida: carrito arriba, productos abajo" aria-pressed={splitView} onClick={() => setSplitView((v) => !v)}>
               {splitView ? (
                 /* Vista dividida ACTIVA: columna izquierda partida en dos + checkout vertical */
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
