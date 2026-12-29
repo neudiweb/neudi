@@ -1383,8 +1383,13 @@ export function PosPage() {
                 {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas' }[t]}
               </button>
             ))}
-            <button type="button" className="al-tab al-parked-btn" onClick={() => setParkOpen(true)}>
-              Pausados{parked.length ? ` (${parked.length})` : ''}
+            <button type="button" className="al-btn al-parked-btn" onClick={() => setParkOpen(true)}>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1.5" />
+                <rect x="14" y="4" width="4" height="16" rx="1.5" />
+              </svg>
+              Pausados
+              {parked.length > 0 && <span className="al-parked-count">{parked.length}</span>}
             </button>
           </nav>
           <main className="al-main">
@@ -1509,99 +1514,106 @@ export function PosPage() {
                 </button>
               </div>
               {pos.cart.length === 0 && <p className="al-hint">Escaneá un código o tocá un producto.</p>}
-              {cartOpen && pos.cart.map((l) => (
-                <div
-                  key={l.product.id}
-                  className={`al-cart-line ${selectedLine === l.product.id ? 'al-cart-selected' : ''}`}
-                  onClick={() => setSelectedLine(l.product.id)}
-                >
-                  <div className="al-cart-nombre">
-                    {l.product.nombre}
-                    <small>{fmtARS(l.product.precio)} c/u</small>
+              {/* Líneas con scroll propio: la botonera de cobro queda SIEMPRE
+                  a la vista aunque haya muchos productos. */}
+              <div className="al-cart-lines">
+                {cartOpen && pos.cart.map((l) => (
+                  <div
+                    key={l.product.id}
+                    className={`al-cart-line ${selectedLine === l.product.id ? 'al-cart-selected' : ''}`}
+                    onClick={() => setSelectedLine(l.product.id)}
+                  >
+                    <div className="al-cart-nombre">
+                      {l.product.nombre}
+                      <small>{fmtARS(l.product.precio)} c/u</small>
+                    </div>
+                    <div className="al-qty">
+                      <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad - 1)} aria-label="Restar">−</button>
+                      <input
+                        value={l.cantidad}
+                        onChange={(e) => pos.setQty(l.product.id, Number(e.target.value) || 1)}
+                        onFocus={() => { setSelectedLine(l.product.id); setNumTarget('cantidad'); }}
+                        aria-label={`Cantidad de ${l.product.nombre}`}
+                      />
+                      <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad + 1)} aria-label="Sumar">+</button>
+                    </div>
+                    <span className="al-line-total">{fmtARS(l.product.precio * l.cantidad)}</span>
+                    <button type="button" className="al-btn al-btn-ghost" onClick={() => pos.removeLine(l.product.id)} aria-label={`Quitar ${l.product.nombre}`}><X size={14} /></button>
                   </div>
-                  <div className="al-qty">
-                    <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad - 1)} aria-label="Restar">−</button>
-                    <input
-                      value={l.cantidad}
-                      onChange={(e) => pos.setQty(l.product.id, Number(e.target.value) || 1)}
-                      onFocus={() => { setSelectedLine(l.product.id); setNumTarget('cantidad'); }}
-                      aria-label={`Cantidad de ${l.product.nombre}`}
-                    />
-                    <button type="button" onClick={() => pos.setQty(l.product.id, l.cantidad + 1)} aria-label="Sumar">+</button>
-                  </div>
-                  <span className="al-line-total">{fmtARS(l.product.precio * l.cantidad)}</span>
-                  <button type="button" className="al-btn al-btn-ghost" onClick={() => pos.removeLine(l.product.id)} aria-label={`Quitar ${l.product.nombre}`}><X size={14} /></button>
-                </div>
-              ))}
+                ))}
+              </div>
 
-              {pos.cart.length > 0 && (
-                <>
-                  <div className="al-pay-chips">
-                    {['efectivo', 'transferencia', 'tarjeta', 'mixto', 'fiado'].map((m) => (
-                      <button key={m} type="button" className={`al-chip ${method === m ? 'al-chip-active' : ''}`} onClick={() => setMethod(m)}>
-                        {m}
-                      </button>
+              {/* Checkout SIEMPRE activo: con el carrito vacío se puede
+                  preseleccionar la forma de pago; campos y acciones quedan
+                  griseados hasta que se cargue algo. */}
+              <div className="al-checkout">
+              <div className="al-pay-chips">
+                {['efectivo', 'transferencia', 'tarjeta', 'mixto', 'fiado'].map((m) => (
+                  <button key={m} type="button" className={`al-chip ${method === m ? 'al-chip-active' : ''}`} onClick={() => setMethod(m)}>
+                    {m}
+                  </button>
+                ))}
+              </div>
+              {method === 'fiado' && (
+                <div className={`al-field ${pos.cart.length === 0 ? 'al-field-dim' : ''}`}>
+                  <label>Cliente (fiado)</label>
+                  <input className="al-input" disabled={pos.cart.length === 0} list="al-customer-list" value={cliente} onChange={(e) => setCliente(e.target.value)} placeholder="Nombre del cliente" />
+                  <datalist id="al-customer-list">
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.name} />
                     ))}
-                  </div>
-                  {method === 'fiado' && (
-                    <div className="al-field">
-                      <label>Cliente (fiado)</label>
-                      <input className="al-input" list="al-customer-list" value={cliente} onChange={(e) => setCliente(e.target.value)} placeholder="Nombre del cliente" />
-                      <datalist id="al-customer-list">
-                        {customers.map((c) => (
-                          <option key={c.id} value={c.name} />
-                        ))}
-                      </datalist>
-                    </div>
-                  )}
-                  <div className="al-field">
-                    <label>Descuento</label>
-                    <input className="al-input" value={descuento} onChange={(e) => setDescuento(e.target.value)} onFocus={() => setNumTarget('descuento')} placeholder="0" inputMode="decimal" />
-                  </div>
-                  {method !== 'fiado' && (
-                    <div className="al-field">
-                      <label>Efectivo recibido (cambio)</label>
-                      <input className="al-input" value={pagado} onChange={(e) => setPagado(e.target.value)} onFocus={() => setNumTarget('pagado')} placeholder={String(total)} inputMode="decimal" />
-                    </div>
-                  )}
-                  <div className="al-totales">
-                    <div className="al-totales-row"><span>Subtotal</span><span>{fmtARS(subtotal)}</span></div>
-                    {desc > 0 && <div className="al-totales-row"><span>Descuento</span><span>−{fmtARS(desc)}</span></div>}
-                    <div className="al-totales-row al-totales-row-total"><span>Total</span><span>{fmtARS(total)}</span></div>
-                    {method !== 'fiado' && pagado.trim() !== '' && !Number.isNaN(Number(pagado)) && Number(pagado) > total && (
-                      <div className="al-totales-row"><span>Vuelto</span><span>{fmtARS(Number(pagado) - total)}</span></div>
-                    )}
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                    <button type="button" className="al-btn al-btn-primary al-btn-lg" style={{ flex: 1 }} disabled={pos.busy} onClick={() => void onCobrar()}>
-                      {pos.busy ? 'Cobrando…' : `Cobrar ${fmtARS(total)}`}
-                    </button>
-                    <button type="button" className="al-btn" onClick={parkCart}>Pausar</button>
-                    <button type="button" className="al-btn al-btn-danger" onClick={() => { playClick(); pos.clearCart(); }}>Vaciar</button>
-                  </div>
-                  <div className="al-keypad">
-                    <div className="al-kp-head">
-                      <button
-                        type="button"
-                        className="al-btn al-btn-ico"
-                        aria-label={keypadOpen ? 'Ocultar teclado' : 'Mostrar teclado'}
-                        onClick={() => setKeypadOpen((v) => !v)}
-                      >
-                        {keypadOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      </button>
-                    </div>
-                    {keypadOpen && (
-                      <div className="al-keypad-grid">
-                        {['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '⌫'].map((k) => (
-                          <button key={k} type="button" className="al-keypad-key" onClick={() => padPress(k === '⌫' ? 'back' : k)}>
-                            {k}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
+                  </datalist>
+                </div>
               )}
+              <div className={`al-field ${pos.cart.length === 0 ? 'al-field-dim' : ''}`}>
+                <label>Descuento</label>
+                <input className="al-input" disabled={pos.cart.length === 0} value={descuento} onChange={(e) => setDescuento(e.target.value)} onFocus={() => setNumTarget('descuento')} placeholder="0" inputMode="decimal" />
+              </div>
+              {method !== 'fiado' && (
+                <div className={`al-field ${pos.cart.length === 0 ? 'al-field-dim' : ''}`}>
+                  <label>Efectivo recibido (cambio)</label>
+                  <input className="al-input" disabled={pos.cart.length === 0} value={pagado} onChange={(e) => setPagado(e.target.value)} onFocus={() => setNumTarget('pagado')} placeholder={String(total)} inputMode="decimal" />
+                </div>
+              )}
+              <div className={`al-totales ${pos.cart.length === 0 ? 'al-field-dim' : ''}`}>
+                <div className="al-totales-row"><span>Subtotal</span><span>{fmtARS(subtotal)}</span></div>
+                {desc > 0 && <div className="al-totales-row"><span>Descuento</span><span>−{fmtARS(desc)}</span></div>}
+                <div className="al-totales-row al-totales-row-total"><span>Total</span><span>{fmtARS(total)}</span></div>
+                {method !== 'fiado' && pagado.trim() !== '' && !Number.isNaN(Number(pagado)) && Number(pagado) > total && (
+                  <div className="al-totales-row"><span>Vuelto</span><span>{fmtARS(Number(pagado) - total)}</span></div>
+                )}
+              </div>
+              <div className="al-checkout-actions" style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button type="button" className="al-btn al-btn-primary al-btn-lg" style={{ flex: 1 }} disabled={pos.busy || pos.cart.length === 0} onClick={() => void onCobrar()}>
+                  {pos.busy ? 'Cobrando…' : `Cobrar ${fmtARS(total)}`}
+                </button>
+                <button type="button" className="al-btn" disabled={pos.cart.length === 0} onClick={parkCart}>Pausar</button>
+                <button type="button" className="al-btn al-btn-danger" disabled={pos.cart.length === 0} onClick={() => { playClick(); pos.clearCart(); }}>Vaciar</button>
+              </div>
+              {pos.cart.length > 0 && (
+                <div className="al-keypad">
+                  <div className="al-kp-head">
+                    <button
+                      type="button"
+                      className="al-btn al-btn-ico"
+                      aria-label={keypadOpen ? 'Ocultar teclado' : 'Mostrar teclado'}
+                      onClick={() => setKeypadOpen((v) => !v)}
+                    >
+                      {keypadOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                  </div>
+                  {keypadOpen && (
+                    <div className="al-keypad-grid">
+                      {['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '⌫'].map((k) => (
+                        <button key={k} type="button" className="al-keypad-key" onClick={() => padPress(k === '⌫' ? 'back' : k)}>
+                          {k}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              </div>
             </section>
 
           </div>
