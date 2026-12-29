@@ -1477,8 +1477,8 @@ export function PosPage() {
                   <>
                     <span className="al-badge al-badge-on">Caja abierta · inicial {fmtARS(shift.opening_float)} · turno de {shift.user_id ? shiftNames[shift.user_id] ?? '…' : '—'}{shiftStale ? ` · abierta desde ${fmtFecha(shift.opened_at)}` : ''}</span>
                     <span className="al-shift-movs">
-                      <button type="button" className="al-btn al-btn-ico" aria-label="Egreso" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>−</button>
-                      <button type="button" className="al-btn al-btn-ico" aria-label="Ingreso" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+</button>
+                      <button type="button" className="al-btn al-btn-ico" aria-label="Egreso" onClick={() => setMovForm({ kind: 'out', amount: '', reason: '' })}>−$</button>
+                      <button type="button" className="al-btn al-btn-ico" aria-label="Ingreso" onClick={() => setMovForm({ kind: 'in', amount: '', reason: '' })}>+$</button>
                     </span>
                     <button type="button" className="al-btn al-btn-danger" onClick={() => setCloseForm({ counted: '' })}>Cerrar caja</button>
                   </>
@@ -1524,7 +1524,7 @@ export function PosPage() {
                   aria-label="Código de barras o búsqueda de producto"
                 />
                 <button type="button" className="al-btn al-btn-ico" aria-label="Abrir cámara" onClick={() => setScannerOpen(true)}><Camera size={16} /></button>
-                <button type="button" className="al-btn" onClick={() => setAddForm({ codigo: '', nombre: '', marca: '', precio: '', stock: '' })}>+ Producto</button>
+                <button type="button" className="al-btn al-add-btn" onClick={() => setAddForm({ codigo: '', nombre: '', marca: '', precio: '', stock: '' })}><span>+</span><span className="al-add-text"> Producto</span></button>
               </div>
               {/* Solo scrollea esta zona: la barra de turno, el escáner y la
                   búsqueda quedan fijos arriba del panel de productos. */}

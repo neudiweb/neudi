@@ -590,6 +590,9 @@
   .al-shift-bar .al-shift-movs { flex-wrap: nowrap; }
   .al-scan-row { flex: none; }
   .al-scan-row .al-scan-input { padding: 7px 10px; font-size: 13px; }
+  /* "+ Producto" se vuelve solo "+" en mobile (ocupa menos) */
+  .al-add-btn { padding: 7px 11px; }
+  .al-add-text { display: none; }
   .al-prod-scroll { flex: 1 1 auto; min-height: 96px; overflow-y: auto; }
 }
 .al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
