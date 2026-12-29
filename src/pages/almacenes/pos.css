@@ -405,7 +405,7 @@
 /* Botón para desplegar el teclado: solo mobile (en desktop el teclado va inline) */
 .al-kp-toggle { display: none; }
 /* Boton de vista dividida en la fila de tabs: mas chico que los iconos base */
-.al-tabs .al-split-btn { width: 28px; height: 28px; min-width: 0; padding: 0; }
+.al-tabs .al-split-btn { width: 28px; height: 28px; min-width: 0; padding: 0; margin-top: 4px; }
 /* Filas de turnos (reporte): fechas + pill de estado a la izquierda,
    números etiquetados a la derecha, separadas por hairline */
 .al-shift-row {
