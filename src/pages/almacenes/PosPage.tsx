@@ -1449,8 +1449,8 @@ export function PosPage() {
               {splitView ? (
                 /* Modo dividido: dos rectangulos verticales (icono "girado") */
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <rect x="4" y="3" width="7" height="18" rx="2" />
-                  <rect x="13" y="3" width="7" height="18" rx="2" />
+                  <rect x="3" y="3" width="9" height="18" rx="2" />
+                  <rect x="15" y="3" width="5" height="18" rx="2" />
                 </svg>
               ) : (
                 /* Vista normal: dos cubitos a la izquierda + checkout vertical a la derecha */
