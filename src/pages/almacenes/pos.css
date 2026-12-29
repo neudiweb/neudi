@@ -433,6 +433,7 @@
   background: var(--al-surface);
   padding: 8px 0 2px;
   margin-top: 10px;
+  gap: 8px;
 }
 @media (min-width: 900px) {
   /* Todo fluido: el grid llena EXACTAMENTE la altura de .al-main y cada
@@ -584,8 +585,8 @@
   .al-qty button { width: 34px; height: 34px; font-size: 17px; border-radius: 8px; }
   .al-qty input { width: 48px; padding: 6px 2px; font-size: 15px; }
   .al-line-total { width: 88px; font-size: 14px; }
-  .al-pay-chips { gap: 6px; margin: 8px 0; }
-  .al-panel-cart .al-chip { padding: 7px 12px; font-size: 13px; }
+  .al-pay-chips { gap: 10px; margin: 10px 0; }
+  .al-panel-cart .al-chip { padding: 10px 16px; font-size: 14px; }
   .al-panel-cart .al-field { margin-top: 8px; }
   .al-panel-cart .al-field label { font-size: 11px; margin-bottom: 3px; }
   .al-panel-cart .al-input { padding: 10px 12px; font-size: 15px; }
@@ -595,6 +596,11 @@
   .al-totales-row-total { font-size: 16px; }
   .al-panel-cart .al-btn { padding: 9px 14px; font-size: 14px; }
   .al-panel-cart .al-btn-lg { padding: 12px 16px; font-size: 16px; }
+  /* Botonera de cobro: mas aire entre botones y Cobrar achicado
+     horizontalmente para no tocar Pausar/Vaciar por error. */
+  .al-checkout-actions { gap: 14px; }
+  .al-checkout-actions .al-btn-lg { max-width: calc(100% - 250px); }
+  .al-checkout-actions .al-btn:not(.al-btn-lg) { padding: 12px 20px; font-size: 15px; }
   .al-keypad { margin-top: 8px; }
   .al-keypad-grid { gap: 5px; }
   .al-keypad-key { min-height: 34px; font-size: 20px; }

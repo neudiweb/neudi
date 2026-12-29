@@ -1602,7 +1602,7 @@ export function PosPage() {
                   <div className="al-totales-row"><span>Vuelto</span><span>{fmtARS(Number(pagado) - total)}</span></div>
                 )}
               </div>
-              <div className="al-checkout-actions" style={{ display: 'flex', gap: 8 }}>
+              <div className="al-checkout-actions" style={{ display: 'flex' }}>
                 <button type="button" className="al-btn al-btn-primary al-btn-lg" style={{ flex: 1 }} disabled={pos.busy || pos.cart.length === 0} onClick={() => void onCobrar()}>
                   {pos.busy ? 'Cobrando…' : `Cobrar ${fmtARS(total)}`}
                 </button>
