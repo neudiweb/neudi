@@ -503,9 +503,10 @@
   .al-main:has(.al-pos-grid) { overflow-y: auto; padding: 8px 10px 10px; }
   .al-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px 0; }
   .al-pos-grid { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
-  /* OJO: los productos van dentro de .al-left-col — ELLA lleva el 27% */
-  .al-pos-grid > .al-left-col { flex: 27 1 0; min-height: 0; gap: 6px; }
-  .al-panel-cart { order: -1; flex: 73 1 0; min-height: 0; padding: 8px 10px; }
+  /* OJO: los productos van dentro de .al-left-col — ELLA lleva el 40%
+     (suficiente para ver y tocar productos aunque el carrito este lleno) */
+  .al-pos-grid > .al-left-col { flex: 40 1 0; min-height: 0; gap: 6px; }
+  .al-panel-cart { order: -1; flex: 60 1 0; min-height: 0; padding: 8px 10px; }
   .al-panel-cart > .al-cart-head { flex: none; margin-bottom: 6px; }
   .al-panel-cart > .al-hint { flex: none; margin: 4px 0; }
   /* Líneas: 18% del panel; checkout: 55% (el vendedor lo toca siempre) */
@@ -543,8 +544,8 @@
   /* Selector de negocios: solo en el drawer (menu desplegable) en mobile */
   .al-biz-switch { display: none; }
   .al-drawer-biz { display: block; }
-  .al-view-list .al-prod-scroll { flex: 1 1 auto; min-height: 70px; overflow-y: auto; }
-  .al-view-grid .al-prod-scroll { flex: 1 1 auto; min-height: 76px; overflow-y: auto; }
+  .al-view-list .al-prod-scroll { flex: 1 1 auto; min-height: 110px; overflow-y: auto; }
+  .al-view-grid .al-prod-scroll { flex: 1 1 auto; min-height: 116px; overflow-y: auto; }
   .al-shift-bar { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 4px; padding: 2px 4px; gap: 3px; }
   .al-shift-bar .al-btn { padding: 4px 8px; font-size: 11px; }
   /* Badge de caja → punto verde "en vivo" (cierra el scroll lateral):
@@ -605,10 +606,12 @@
   .al-panel-cart .al-btn { padding: 9px 14px; font-size: 14px; }
   .al-panel-cart .al-btn-lg { padding: 12px 16px; font-size: 16px; }
   /* Botonera de cobro: mas aire entre botones y Cobrar achicado
-     horizontalmente para no tocar Pausar/Vaciar por error. */
+     horizontalmente para no tocar Pausar/Vaciar por error.
+     Cobrar SIEMPRE tiene un minimo legible (nunca se aplasta). */
   .al-checkout-actions { gap: 14px; }
-  .al-checkout-actions .al-btn-lg { max-width: calc(100% - 250px); }
-  .al-checkout-actions .al-btn:not(.al-btn-lg) { padding: 12px 20px; font-size: 15px; }
+  .al-checkout-actions .al-btn { white-space: nowrap; }
+  .al-checkout-actions .al-btn-lg { flex: 1 1 auto; min-width: 170px; max-width: calc(100% - 250px); }
+  .al-checkout-actions .al-btn:not(.al-btn-lg) { padding: 12px 20px; font-size: 15px; flex: 0 1 auto; min-width: 0; }
   .al-keypad { margin-top: 8px; }
   .al-keypad-grid { gap: 5px; }
   .al-keypad-key { min-height: 34px; font-size: 20px; }
