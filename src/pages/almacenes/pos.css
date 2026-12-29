@@ -116,7 +116,7 @@
   outline: 2px solid var(--al-primary); outline-offset: 2px;
 }
 
-.al-tabs { display: flex; gap: 6px; padding: 12px 18px 0; }
+.al-tabs { display: flex; gap: 6px; padding: 12px 18px 0; position: relative; }
 .al-tab {
   border: 1px solid var(--al-hairline); background: var(--al-surface); color: var(--al-ink-soft);
   border-radius: 10px 10px 0 0; padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
@@ -126,16 +126,6 @@
 .al-main { padding: 16px 18px; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 /* El bar de "Eliminar" del stock es fixed: solo ahí hace falta calce abajo */
 .al-main:has(.al-del-bar) { padding-bottom: 90px; }
-/* Calce arriba en Caja para que el botón flotante "Carritos pausados"
-   (position absolute sobre la columna) no lo recorte el scroll container */
-.al-main:has(.al-cart-col) { padding-top: 50px; }
-/* Columna del carrito: el botón "Carritos pausados" flota JUSTO arriba del
-   panel (sin consumir altura: el carrito conserva su tamaño completo) */
-.al-cart-col { position: relative; display: flex; flex-direction: column; min-height: 0; }
-.al-cart-col-head {
-  position: absolute; left: 22px; bottom: calc(100% + 6px);
-  display: flex; z-index: 6;
-}
 .al-pos-grid { display: grid; grid-template-columns: 1fr; gap: 14px; flex: 1 1 auto; min-height: 0; }
 @media (min-width: 900px) { .al-pos-grid { grid-template-columns: 1.5fr 1fr; grid-template-rows: minmax(0, 1fr); align-items: stretch; } }
 
@@ -437,7 +427,8 @@
 .al-parked-row > span { min-width: 0; }
 .al-parked-row > span:last-child { display: inline-flex; gap: 6px; justify-self: end; }
 .al-cart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-/* "Pausados": pill arriba de la columna del carrito, con badge de conteo */
+/* "Carritos pausados": en la fila de tabs, positioned above the "Carrito"
+   title (desktop). In mobile, right-aligned within the flow. */
 .al-parked-btn {
   margin-left: auto;
   border-radius: 999px; padding: 10px 16px; gap: 7px;
@@ -445,6 +436,15 @@
   border: 1px solid #f97316;
 }
 .al-parked-btn:hover { color: var(--al-ink); border-color: var(--al-primary); }
+@media (min-width: 900px) {
+  .al-parked-btn {
+    position: absolute;
+    left: calc(60% + 6px);
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: 0;
+  }
+}
 .al-parked-count {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
@@ -461,7 +461,7 @@
 }
 @media (max-width: 899px) {
   .al-pos-grid { display: flex; flex-direction: column; }
-  .al-cart-col { order: -1; }
+  .al-panel-cart { order: -1; }
 }
 .al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .al-sale-detail td { padding: 4px 10px 10px; }
