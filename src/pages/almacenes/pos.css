@@ -390,9 +390,15 @@
    verticalmente hasta quedar casi cuadradas y achican si no hay lugar —
    así el checkout nunca scrollea. */
 .al-checkout { display: flex; flex-direction: column; }
+/* Teclado con tope: teclas casi cuadradas, crecen con el espacio hasta
+   96px (tope) y achican hacia 44px cuando no hay lugar — sin scroll. */
 .al-keypad { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.al-keypad-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
-.al-keypad-key { max-height: 110px; }
+.al-keypad-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(44px, 96px); max-width: 360px; margin: 0 auto; width: 100%; }
+.al-keypad-key { max-height: 96px; }
+/* Los campos numéricos del checkout estiran con el espacio sobrante
+   (tope 52px): el resto del carrito crece verticalmente. */
+.al-checkout .al-field { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.al-checkout .al-field .al-input { flex: 1 1 auto; min-height: 36px; max-height: 52px; }
 /* Botón para desplegar el teclado: solo mobile (en desktop el teclado va inline) */
 .al-kp-toggle { display: none; }
 .al-keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -582,7 +588,8 @@
   .al-panel-cart .al-chip { padding: 7px 12px; font-size: 13px; }
   .al-panel-cart .al-field { margin-top: 8px; }
   .al-panel-cart .al-field label { font-size: 11px; margin-bottom: 3px; }
-  .al-panel-cart .al-input { padding: 8px 10px; font-size: 14px; }
+  .al-panel-cart .al-input { padding: 10px 12px; font-size: 15px; }
+  .al-checkout .al-field .al-input { min-height: 44px; }
   .al-totales { margin-top: 8px; font-size: 13px; }
   .al-totales-row { padding: 2px 0; }
   .al-totales-row-total { font-size: 16px; }
