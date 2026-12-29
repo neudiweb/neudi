@@ -123,7 +123,9 @@
 }
 .al-tab-active { background: var(--al-primary-soft); border-color: var(--al-primary); color: var(--al-primary); }
 
-.al-main { padding: 16px 18px 90px; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.al-main { padding: 16px 18px; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+/* El bar de "Eliminar" del stock es fixed: solo ahí hace falta calce abajo */
+.al-main:has(.al-del-bar) { padding-bottom: 90px; }
 /* Columna del carrito: el botón "Carritos pausados" flota JUSTO arriba del
    panel (sin consumir altura: el carrito conserva su tamaño completo) */
 .al-cart-col { position: relative; display: flex; flex-direction: column; min-height: 0; }
