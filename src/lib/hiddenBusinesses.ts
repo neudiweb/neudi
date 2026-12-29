@@ -30,6 +30,22 @@ export function hideBusiness(userId: string, biz: BizLike): void {
   window.localStorage.setItem(storeKey(userId), JSON.stringify(keys));
 }
 
+/** ¿La combinacion tipo+nombre esta oculta (borrado blando)? */
+export function isComboHidden(userId: string | undefined, name: string, productCode: string): boolean {
+  if (!userId) return false;
+  return hiddenKeys(userId).includes(`${productCode.toLowerCase()}::${name.trim().toLowerCase()}`);
+}
+
+/** Recupera una cuenta oculta: quita la clave. true si estaba oculta. */
+export function restoreCombo(userId: string | undefined, name: string, productCode: string): boolean {
+  if (!userId) return false;
+  const k = `${productCode.toLowerCase()}::${name.trim().toLowerCase()}`;
+  const keys = hiddenKeys(userId);
+  if (!keys.includes(k)) return false;
+  window.localStorage.setItem(storeKey(userId), JSON.stringify(keys.filter((x) => x !== k)));
+  return true;
+}
+
 /**
  * Lista visible de negocios: esconde los ocultos, PERO si apareció un negocio
  * nuevo con el mismo tipo + nombre (el usuario lo "recree"), la cuenta vuelve:

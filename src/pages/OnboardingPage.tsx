@@ -6,13 +6,14 @@ import { Input } from '@/components/ui/Input';
 import { LoadingSpinner } from '@/components/common/States';
 import { PRODUCTS } from '@/data/products';
 import { generateSlug, isReservedSlug } from '@/utils/validation';
+import { isComboHidden as isComboHiddenState, restoreCombo } from '@/lib/hiddenBusinesses';
 
 export function OnboardingPage() {
   const [businessName, setBusinessName] = React.useState('');
   const [productCode, setProductCode] = React.useState('agenda');
   const [error, setError] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const { createBusiness, reloadAuth, user, pendingEmail } = useAuth();
+  const { createBusiness, reloadAuth, user, pendingEmail, switchBusiness } = useAuth();
   const navigate = useNavigate();
 
   // Estado "esperando invitación" (usuario logueado sin negocio)
@@ -36,6 +37,9 @@ export function OnboardingPage() {
   const normalized = businessName.trim().toLowerCase();
   const isComboTaken = (code: string) =>
     !!normalized && takenCombos.has(`${normalized}|${code}`);
+  // Si la combinacion esta "ocupada" PERO oculta (borrado blando), es
+  // recuperable: al submitar se devuelve la cuenta existente en vez de crear.
+  const isComboHidden = (code: string) => isComboHiddenState(user?.id, businessName, code);
   const takenMessage = (code: string) => {
     const p = PRODUCTS.find((x) => x.code === code);
     return `Esta cuenta ya tiene un negocio llamado '${businessName.trim()}' de tipo ${p?.shortName ?? code}.`;
@@ -51,6 +55,16 @@ export function OnboardingPage() {
       return;
     }
     if (isComboTaken(productCode)) {
+      // Cuenta oculta con ese tipo+nombre: recuperarla (entrar a la existente)
+      if (restoreCombo(user?.id, businessName.trim(), productCode)) {
+        const biz = (user?.businesses ?? []).find(
+          (b) => b.name.trim().toLowerCase() === normalized && b.productCode === productCode
+        );
+        if (biz) {
+          await switchBusiness(biz.businessId);
+          return;
+        }
+      }
       setError(`${takenMessage(productCode)} Elegí otro tipo o cambiá el nombre.`);
       return;
     }
@@ -184,7 +198,8 @@ export function OnboardingPage() {
               <div className="grid grid-cols-1 gap-2">
                 {PRODUCTS.map((p) => {
                   const taken = isComboTaken(p.code);
-                  const disabled = !p.isAvailable || taken;
+                  const hidden = taken && isComboHidden(p.code);
+                  const disabled = !p.isAvailable || (taken && !hidden);
                   const selected = productCode === p.code;
                   return (
                     <button
@@ -207,10 +222,14 @@ export function OnboardingPage() {
                           {p.name}
                         </span>
                         <span className="block text-xs text-[var(--color-text-secondary)] mt-0.5 leading-relaxed">
-                          {taken ? takenMessage(p.code) : p.description}
+                          {hidden ? `Está oculta: "${businessName.trim()}" — precioná para recuperarla.` : taken ? takenMessage(p.code) : p.description}
                         </span>
                       </span>
-                      {taken ? (
+                      {hidden ? (
+                        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-accent-500/10 text-[var(--color-text-primary)]">
+                          Recuperable
+                        </span>
+                      ) : taken ? (
                         <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-[var(--color-bg-surface-hover)] text-[var(--color-text-secondary)]">
                           Ya lo tenés
                         </span>
