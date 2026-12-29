@@ -10,6 +10,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAccess } from '@/hooks/useAccess';
 import { NoAccess } from '@/components/common/NoAccess';
 import { useBusiness } from '@/hooks/useBusiness';
+import { Modal } from '@/components/ui/Modal';
+import { hideBusiness } from '@/lib/hiddenBusinesses';
 import { supabase } from '@/lib/supabase';
 import {
   disablePushOnDevice,
@@ -22,7 +24,8 @@ type DeviceState = 'checking' | 'enabled' | 'off' | 'denied' | 'unsupported';
 
 export function DashboardSettings() {
   const [saved, setSaved] = React.useState(false);
-  const { businessSlug, role } = useAuth();
+  const { businessSlug, role, user, switchBusiness } = useAuth();
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
   const access = useAccess();
   const { business, businessId } = useBusiness(businessSlug);
 
@@ -465,12 +468,52 @@ export function DashboardSettings() {
           <div className="mt-10 max-w-2xl">
             <h2 className="ed-section-label mb-4 ed-danger-text">Zona de peligro</h2>
             <div className="ed-card p-5" style={{ border: '1px solid rgba(244,63,94,0.32)' }}>
-              <p className="text-sm mb-4" style={{ color: 'var(--ed-muted)' }}>Eliminar tu cuenta es irreversible. Todos los datos de tu negocio serán eliminados permanentemente.</p>
-              <button type="button" className="ed-btn-danger">Eliminar cuenta</button>
+              <p className="text-sm mb-4" style={{ color: 'var(--ed-muted)' }}>Podés ocultar tu cuenta de la lista (recuperable) o pedir el borrado total y permanente escribiéndonos por mail.</p>
+              <button type="button" className="ed-btn-danger" onClick={() => setDeleteOpen(true)}>Eliminar cuenta</button>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Modal "Eliminar cuenta": ocultar (recuperable) o borrado total por mail */}
+      {deleteOpen && (
+        <Modal
+          backdropClassName="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
+          onBackdropClick={() => setDeleteOpen(false)}
+          panelClassName="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[60] sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md"
+        >
+          <div className="ed-modal-panel rounded-3xl overflow-hidden p-6">
+            <h3 className="text-lg font-bold mb-2 ed-danger-text">Eliminar cuenta</h3>
+            <p className="text-sm mb-3" style={{ color: 'var(--ed-muted)' }}>
+              Tu cuenta queda <strong>oculta</strong>, no borrada: desaparece de tu lista de negocios.
+            </p>
+            <ul className="text-sm mb-5 pl-4 space-y-2" style={{ color: 'var(--ed-ink-soft)' }}>
+              <li>• Para que vuelva: creá un negocio del <strong>mismo tipo</strong> con el <strong>mismo nombre</strong> (con este mismo mail) y reaparece solo.</li>
+              <li>• El borrado total y permanente lo hacemos nosotros: escribinos a{' '}
+                <a href="mailto:jorgeeneuendorf@gmail.com" style={{ color: 'var(--color-accent-600)', textDecoration: 'underline' }}>jorgeeneuendorf@gmail.com</a>.
+              </li>
+            </ul>
+            <div className="flex gap-2 justify-end">
+              <button type="button" className="ed-btn" onClick={() => setDeleteOpen(false)}>Cancelar</button>
+              <button
+                type="button"
+                className="ed-btn-danger"
+                onClick={() => {
+                  if (!user?.id || !businessId || !business) return;
+                  const entry = (user.businesses ?? []).find((b) => b.businessId === businessId);
+                  hideBusiness(user.id, { businessId, name: business.name ?? formName, productCode: entry?.productCode ?? '' });
+                  // Si tiene otro negocio, lo redirige a ese; si no, a crear uno nuevo
+                  const rest = (user.businesses ?? []).filter((b) => b.businessId !== businessId);
+                  if (rest.length > 0) void switchBusiness(rest[0].businessId);
+                  else window.location.href = '/onboarding';
+                }}
+              >
+                Ocultar cuenta
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </DashboardLayout>
   );
 }

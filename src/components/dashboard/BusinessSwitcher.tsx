@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { visibleBusinesses } from '@/lib/hiddenBusinesses';
 
 export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean }) {
   const { user, switchBusiness, isLoading } = useAuth();
@@ -10,7 +11,7 @@ export function BusinessSwitcher({ fullWidth = false }: { fullWidth?: boolean })
   // navega a la interfaz correspondiente (almacenes → /almacenes, resto → /agenda)
   // y el redirect por tipo evita que un negocio se quede en la otra interfaz.
   const all = user?.businesses ?? [];
-  const businesses = all;
+  const businesses = visibleBusinesses(user?.id, all);
 
   if (!user || businesses.length === 0) return null;
 

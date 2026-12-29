@@ -6,6 +6,7 @@ import { idb, type BPCacheRow } from '@/lib/almacenes/db';
 import { ScannerModal } from '@/components/almacenes/ScannerModal';
 import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera, Pencil, Receipt, Volume2, VolumeX } from 'lucide-react';
 import { isUiSoundEnabled, setUiSoundEnabled, playClick, playCheckout } from '@/lib/uiSound';
+import { visibleBusinesses } from '@/lib/hiddenBusinesses';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
@@ -223,7 +224,7 @@ function DayPicker({ value, onChange }: { value: string; onChange: (v: string) =
 
 export function PosPage() {
   const { user, logout } = useAuth();
-  const businesses = user?.businesses ?? [];
+  const businesses = visibleBusinesses(user?.id, user?.businesses ?? []);
   const almBiz = businesses.find((b) => b.businessId === user?.businessId);
   const businessId = almBiz?.businessId ?? null;
   const pos = usePos(businessId);
