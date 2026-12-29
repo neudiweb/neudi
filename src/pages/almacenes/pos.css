@@ -612,6 +612,13 @@
   .al-checkout-actions .al-btn { white-space: nowrap; }
   .al-checkout-actions .al-btn-lg { flex: 1 1 auto; min-width: 170px; max-width: calc(100% - 250px); }
   .al-checkout-actions .al-btn:not(.al-btn-lg) { padding: 12px 20px; font-size: 15px; flex: 0 1 auto; min-width: 0; }
+}
+@media (min-width: 900px) {
+  /* Desktop: campos compactos (juntos, sin estirarse — el espacio libre se
+     lo lleva el teclado) y los chips de pago pegados arriba del boton Cobrar. */
+  .al-checkout .al-field { flex: none; }
+  .al-checkout > .al-pay-chips { order: 10; }
+  .al-checkout-actions { order: 11; }
   .al-keypad { margin-top: 8px; }
   .al-keypad-grid { gap: 5px; }
   .al-keypad-key { min-height: 34px; font-size: 20px; }
