@@ -1383,18 +1383,14 @@ export function PosPage() {
                 {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas' }[t]}
               </button>
             ))}
+            {tab === 'caja' && !shift && (
+              <button type="button" className="al-btn al-btn-primary" style={{ marginLeft: 8, padding: '8px 14px', fontSize: 13 }} onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
+            )}
+            {tab === 'caja' && shift && shiftStale && (
+              <button type="button" className="al-btn al-btn-primary" style={{ marginLeft: 8, padding: '8px 14px', fontSize: 13 }} onClick={() => setOpenForm({ float: '' })}>Abrir caja nueva</button>
+            )}
           </nav>
           <main className="al-main">
-        {tab === 'caja' && (
-          <div className="al-shift-top al-no-print">
-            {!shift && (
-              <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
-            )}
-            {shift && shiftStale && (
-              <button type="button" className="al-btn al-btn-primary" onClick={() => setOpenForm({ float: '' })}>Abrir caja nueva</button>
-            )}
-          </div>
-        )}
         {tab === 'caja' && (
           <div className="al-pos-grid">
             <section className="al-panel al-panel-prod">
