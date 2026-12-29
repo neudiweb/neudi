@@ -617,7 +617,7 @@
   /* Desktop: campos compactos (juntos, sin estirarse — el espacio libre se
      lo lleva el teclado) y los chips de pago pegados arriba del boton Cobrar. */
   .al-checkout .al-field { flex: none; }
-  .al-checkout > .al-pay-chips { order: 10; }
+  .al-checkout > .al-pay-chips { order: 10; justify-content: center; }
   .al-checkout-actions { order: 11; }
   .al-keypad { margin-top: 8px; }
   .al-keypad-grid { gap: 5px; }
