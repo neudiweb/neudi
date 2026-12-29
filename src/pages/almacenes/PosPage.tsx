@@ -1464,6 +1464,9 @@ export function PosPage() {
                 placeholder="Buscar producto…"
                 aria-label="Buscar producto"
               />
+              {/* Solo scrollea esta zona: la barra de turno, el escáner y la
+                  búsqueda quedan fijos arriba del panel de productos. */}
+              <div className="al-prod-scroll">
               {filtered.length === 0 ? (
                 <p className="al-hint" style={{ marginTop: 12 }}>
                   {pos.products.length === 0
@@ -1495,6 +1498,7 @@ export function PosPage() {
                   ))}
                 </div>
               )}
+              </div>
             </section>
 
             <section className="al-panel al-panel-cart">

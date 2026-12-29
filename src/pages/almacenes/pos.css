@@ -135,8 +135,8 @@
 .al-scan-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .al-scan-input {
   flex: 1; min-width: 180px;
-  border: 2px solid var(--al-primary); border-radius: 12px;
-  padding: 12px 14px; font-size: 16px; background: var(--al-surface); color: var(--al-ink);
+  border: 1px solid var(--al-hairline); border-radius: 10px;
+  padding: 10px 12px; font-size: 14px; background: var(--al-bg); color: var(--al-ink);
   outline: none;
 }
 .al-search-input {
@@ -416,8 +416,11 @@
   /* Sin sticky ni alturas viewport-relative: el grid llena EXACTAMENTE la
      altura de .al-main y cada columna scrollea adentro. Al scrollear la
      lista de productos, el carrito NO se mueve ni un píxel. */
-  .al-panel-prod { height: 100%; min-height: 0; overflow-y: auto; }
-  .al-panel-cart { position: static; flex: 1 1 auto; height: auto; min-height: 0; }
+  /* Barra de turno + escáner + búsqueda quedan fijos: el panel es una columna
+     flex y SOLO .al-prod-scroll scrollea. */
+  .al-panel-prod { height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .al-prod-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .al-panel-cart { position: static; height: 100%; min-height: 0; }
 }
 .al-parked-wrap { margin-top: 14px; }
 .al-parked-row {
