@@ -1445,22 +1445,24 @@ export function PosPage() {
                 {{ caja: 'Caja', stock: 'Stock', ventas: 'Ventas' }[t]}
               </button>
             ))}
-            <button type="button" className="al-btn al-btn-ico al-split-btn" aria-label="Vista dividida: carrito arriba, productos abajo" aria-pressed={splitView} onClick={() => setSplitView((v) => !v)}>
-              {splitView ? (
-                /* Vista dividida ACTIVA: columna izquierda partida en dos + checkout vertical */
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <rect x="3" y="4" width="7" height="6" rx="1.5" />
-                  <rect x="3" y="14" width="7" height="6" rx="1.5" />
-                  <rect x="14" y="4" width="7" height="16" rx="2" />
-                </svg>
-              ) : (
-                /* Vista normal ACTIVA: columna de productos + checkout al costado */
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <rect x="3" y="3" width="9" height="18" rx="2" />
-                  <rect x="15" y="3" width="5" height="18" rx="2" />
-                </svg>
-              )}
-            </button>
+            {tab === 'caja' && (
+              <button type="button" className="al-btn al-btn-ico al-split-btn" aria-label="Vista dividida: carrito arriba, productos abajo" aria-pressed={splitView} onClick={() => setSplitView((v) => !v)}>
+                {splitView ? (
+                  /* Vista dividida ACTIVA: columna izquierda partida en dos + checkout vertical */
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <rect x="3" y="4" width="7" height="6" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="6" rx="1.5" />
+                    <rect x="14" y="4" width="7" height="16" rx="2" />
+                  </svg>
+                ) : (
+                  /* Vista normal ACTIVA: columna de productos + checkout al costado */
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <rect x="3" y="3" width="9" height="18" rx="2" />
+                    <rect x="15" y="3" width="5" height="18" rx="2" />
+                  </svg>
+                )}
+              </button>
+            )}
             {tab === 'caja' && !shift && (
               <button type="button" className="al-btn al-btn-primary al-cta-btn" onClick={() => setOpenForm({ float: '' })}>Abrir caja</button>
             )}
