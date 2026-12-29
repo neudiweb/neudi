@@ -474,23 +474,34 @@
   font-weight: 600; text-align: center; cursor: pointer;
 }
 @media (max-width: 899px) {
-  .al-pos-grid { display: flex; flex-direction: column; }
-  .al-panel-cart { order: -1; }
-  /* Mobile: SIEMPRE el layout normal — el panel de líneas de la columna
-     izquierda y el botón de vista dividida no aplican acá. */
+  /* ── Layout mobile "app": la página NO scrollea; cada zona scrollea
+       adentro con su scroll propio. Proporciones del alto disponible:
+       líneas del carrito 20% · checkout 55% (keypad oculto) · escáner +
+       productos 20% · el resto son márgenes. ── */
+  .al-main:has(.al-pos-grid) { overflow: hidden; padding: 8px 10px 10px; }
+  .al-pos-grid { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+  .al-panel-cart {
+    order: -1;
+    /* 75 = 20 (líneas) + 55 (checkout) sobre 95 total de zonas */
+    flex: 75 1 0; min-height: 0; padding: 10px 12px;
+  }
+  .al-panel-cart > .al-cart-head { flex: none; }
+  .al-panel-cart > .al-hint { flex: none; margin: 4px 0; }
+  /* Líneas: 20% de la pantalla, scroll interno si hay muchos productos */
+  .al-panel-cart .al-cart-lines { flex: 4 1 0; min-height: 0; overflow-y: auto; max-height: none; }
+  /* Checkout: 55%, siempre completo (la botonera numérica se oculta) */
+  .al-panel-cart .al-checkout { flex: 11 1 0; min-height: 0; overflow-y: auto; }
+  .al-keypad { display: none; }
+  /* Vista dividida: solo desktop */
   .al-panel-lines { display: none; }
   .al-split-btn { display: none; }
-  /* Las líneas del carrito no se comen la pantalla: scrollean adentro. */
-  .al-panel-cart .al-cart-lines { max-height: 30dvh; }
-  /* El checkout se ve ENTERO (sin scroll interno): chips, campos, totales,
-     botonera y keypad apilados; la página scrollea, no el panel. */
-  .al-panel-cart .al-checkout { overflow: visible; flex: none; }
-  /* El campo de escaneo/búsqueda queda FIJO: al scrollear los productos
-     siempre queda a mano, pegado arriba de la lista. */
-  .al-scan-row {
-    position: sticky; top: 0; z-index: 8;
-    background: var(--al-bg); padding: 8px 0;
-  }
+  /* Zona de productos: 20% — barra de turno compacta + escáner fijo +
+     lista con scroll interno */
+  .al-panel-prod { flex: 20 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 10px 12px; }
+  .al-shift-bar { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 8px; padding: 6px 8px; gap: 6px; }
+  .al-shift-bar .al-badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34%; flex: none; }
+  .al-scan-row { flex: none; }
+  .al-prod-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 }
 .al-row-actions { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .al-sale-detail td { padding: 4px 10px 10px; }
