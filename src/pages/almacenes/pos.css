@@ -404,6 +404,27 @@
 .al-checkout .al-field .al-input { flex: 1 1 auto; min-height: 36px; max-height: 52px; }
 /* Botón para desplegar el teclado: solo mobile (en desktop el teclado va inline) */
 .al-kp-toggle { display: none; }
+/* Filas de turnos (reporte): fechas + pill de estado a la izquierda,
+   números etiquetados a la derecha, separadas por hairline */
+.al-shift-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 2px; border-top: 1px solid var(--al-hairline);
+}
+.al-shift-row:first-of-type { border-top: none; }
+.al-shift-row-when { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.al-shift-row-dates { font-size: 12px; color: var(--al-ink-soft); white-space: nowrap; }
+.al-shift-pill {
+  font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid transparent; white-space: nowrap;
+}
+.al-shift-pill-open { background: var(--al-primary-soft); color: var(--al-primary); border-color: var(--al-primary); }
+.al-shift-pill-closed { background: var(--al-bg); color: var(--al-ink-soft); border-color: var(--al-hairline); }
+.al-shift-pill-auto { background: #fdf6e7; color: var(--al-warn); border-color: #ead9b4; }
+.al-shift-row-nums { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--al-ink-soft); }
+.al-shift-row-nums b { color: var(--al-ink); font-weight: 700; }
+.al-shift-row-note { font-size: 11px; color: var(--al-warn); }
+.al-dif-pos b { color: var(--al-primary); }
+.al-dif-neg b { color: var(--al-danger); }
 .al-keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .al-keypad-key {
   min-height: 44px; font-size: 17px; font-weight: 600;

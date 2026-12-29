@@ -1946,18 +1946,37 @@ export function PosPage() {
                             <div key={m} className="al-summary-item"><span>{m}</span><strong>{fmtARS(v)}</strong></div>
                           ))}
                         </div>
-                        {shs.map((sh) => (
-                          <div key={sh.id} className="al-ticket-line">
-                            <span>Caja {sh.till} · Turno {fmtFecha(sh.opened_at)} → {sh.closed_at ? fmtFecha(sh.closed_at) : 'abierto'}</span>
-                            <span>
-                              {sh.closed_at
-                                ? sh.counted_cash == null
-                                  ? 'cierre automático · sin conteo físico'
-                                  : `esp ${fmtARS(sh.expected_cash)} · cont ${fmtARS(sh.counted_cash)} · dif ${fmtARS(sh.difference ?? 0)}`
-                                : `abierto · inicial ${fmtARS(sh.opening_float)}`}
-                            </span>
-                          </div>
-                        ))}
+                        {shs.map((sh) => {
+                          const dif = sh.difference ?? 0;
+                          return (
+                            <div key={sh.id} className="al-shift-row">
+                              <div className="al-shift-row-when">
+                                <span className="al-shift-row-dates">
+                                  {fmtFecha(sh.opened_at)}
+                                  {sh.closed_at ? ` → ${fmtFecha(sh.closed_at)}` : ' → abierto'}
+                                </span>
+                                <span className={`al-shift-pill ${sh.closed_at ? (sh.counted_cash == null ? 'al-shift-pill-auto' : 'al-shift-pill-closed') : 'al-shift-pill-open'}`}>
+                                  {sh.closed_at ? (sh.counted_cash == null ? 'Auto' : 'Cerrado') : 'Abierto'}
+                                </span>
+                              </div>
+                              <div className="al-shift-row-nums">
+                                {sh.closed_at ? (
+                                  sh.counted_cash == null ? (
+                                    <span className="al-shift-row-note">sin conteo físico</span>
+                                  ) : (
+                                    <>
+                                      <span>esp <b>{fmtARS(sh.expected_cash)}</b></span>
+                                      <span>cont <b>{fmtARS(sh.counted_cash)}</b></span>
+                                      <span className={dif < 0 ? 'al-dif-neg' : dif > 0 ? 'al-dif-pos' : undefined}>dif <b>{fmtARS(dif)}</b></span>
+                                    </>
+                                  )
+                                ) : (
+                                  <span>inicial <b>{fmtARS(sh.opening_float)}</b></span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                         {shs.length === 0 && <p className="al-hint">Sin turnos ese día.</p>}
                       </div>
                     );
