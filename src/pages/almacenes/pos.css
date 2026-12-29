@@ -116,7 +116,7 @@
   outline: 2px solid var(--al-primary); outline-offset: 2px;
 }
 
-.al-tabs { display: flex; gap: 6px; padding: 12px 18px 0; position: relative; }
+.al-tabs { display: flex; gap: 6px; padding: 12px 18px 0 26px; position: relative; }
 .al-tab {
   border: 1px solid var(--al-hairline); background: var(--al-surface); color: var(--al-ink-soft);
   border-radius: 10px 10px 0 0; padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
