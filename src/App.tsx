@@ -16,6 +16,7 @@ import { DashboardServices } from '@/pages/dashboard/DashboardServices';
 import { DashboardClients } from '@/pages/dashboard/DashboardClients';
 import { DashboardHours } from '@/pages/dashboard/DashboardHours';
 import { DashboardTeam } from '@/pages/dashboard/DashboardTeam';
+import { TodosPage } from '@/pages/TodosPage';
 import { DashboardEconomy } from '@/pages/dashboard/DashboardEconomy';
 import { SubscriptionsPage } from '@/pages/dashboard/SubscriptionsPage';
 import { DashboardSettings } from '@/pages/dashboard/DashboardSettings';
@@ -133,6 +134,11 @@ function App() {
           <Route path="/team" element={
             <ProtectedDashboard>
               <DashboardTeam />
+            </ProtectedDashboard>
+          } />
+          <Route path="/tareas" element={
+            <ProtectedDashboard>
+              <TodosPage />
             </ProtectedDashboard>
           } />
           <Route path="/subscriptions" element={

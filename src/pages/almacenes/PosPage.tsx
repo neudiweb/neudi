@@ -1421,6 +1421,10 @@ export function PosPage() {
               </nav>
               <div className="al-drawer-sep" />
               <nav className="al-drawer-nav">
+                <a className="al-drawer-item" href="/tareas">Tareas</a>
+              </nav>
+              <div className="al-drawer-sep" />
+              <nav className="al-drawer-nav">
                 {(([['equipo', 'Equipo'], ['reportes', 'Reportes']] as [Tab, string][]).filter(([t]) => can(t))).map(([t, label]) => (
                   <button
                     key={t}
