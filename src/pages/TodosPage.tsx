@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/Button';
 import { getTeamMembers, type TeamMember } from '@/services/teamService';
 import {
   type Todo,
-  type TodoStatus,
   type TodoCadence,
   getTodos,
   createTodo,
@@ -22,27 +21,16 @@ import {
   cadenceLabel,
 } from '@/services/todoService';
 
-const TABS: { id: 'pendientes' | 'progreso' | 'finalizadas'; label: string }[] = [
-  { id: 'pendientes', label: 'Pendientes' },
-  { id: 'progreso', label: 'En progreso · Revisión' },
-  { id: 'finalizadas', label: 'Finalizadas' },
+/** Columnas del tablero: cada una agrupa estados y tiene su destino al soltar. */
+const COLUMNS: { id: string; label: string; statuses: string[]; target: 'pendiente' | 'en_progreso' | 'finalizada' }[] = [
+  { id: 'pendientes', label: 'Pendientes', statuses: ['pendiente'], target: 'pendiente' },
+  { id: 'progreso', label: 'En progreso · Revisión', statuses: ['en_progreso', 'revision'], target: 'en_progreso' },
+  { id: 'finalizadas', label: 'Finalizadas', statuses: ['finalizada'], target: 'finalizada' },
 ];
 
-const ORDER: TodoStatus[] = ['pendiente', 'en_progreso', 'finalizada'];
-
-function initialsOf(name: string): string {
-  return (
-    name
-      .split(' ')
-      .map((w) => w.charAt(0))
-      .slice(0, 2)
-      .join('')
-      .toUpperCase() || '?'
-  );
-}
-
 /**
- * To-do por negocio (066). Compartida entre Agenda (dentro del
+ * To-do por negocio (066): tablero de 3 columnas con arrastre de
+ * tarjetas (kanban). Compartida entre Agenda (dentro del
  * DashboardLayout) y Almacenes (página propia con vuelta al POS).
  */
 export function TodosPage() {
@@ -57,13 +45,16 @@ export function TodosPage() {
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
-  const [tab, setTab] = React.useState<'pendientes' | 'progreso' | 'finalizadas'>('pendientes');
 
   const [formOpen, setFormOpen] = React.useState(false);
   const [formSubmitting, setFormSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState('');
   const [toDelete, setToDelete] = React.useState<Todo | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+
+  // Arrastre
+  const [dragId, setDragId] = React.useState<string | null>(null);
+  const [overCol, setOverCol] = React.useState<string | null>(null);
 
   const refresh = React.useCallback(async () => {
     if (!businessId) return;
@@ -87,25 +78,15 @@ export function TodosPage() {
   const canMove = (t: Todo) =>
     t.assignee_user_id === null || t.created_by === myId || isOwner;
 
-  const visible = React.useMemo(() => {
-    if (tab === 'pendientes') return todos.filter((t) => t.status === 'pendiente');
-    if (tab === 'progreso')
-      return todos.filter((t) => t.status === 'en_progreso' || t.status === 'revision');
-    return todos.filter((t) => t.status === 'finalizada');
-  }, [todos, tab]);
-
-  const routines = visible.filter((t) => t.is_routine);
-  const normal = visible.filter((t) => !t.is_routine);
-
-  const handleMove = async (t: Todo, dir: 1 | -1) => {
-    const idx = ORDER.indexOf(t.status === 'revision' ? 'en_progreso' : t.status);
-    const next = ORDER[Math.min(Math.max(idx + dir, 0), ORDER.length - 1)];
-    if (next === t.status) return;
-    setActionError(null);
-    const { error } = await moveTodo(t.id, next);
-    if (error) setActionError(error);
-    else void refresh();
-  };
+  const byColumn = React.useMemo(() => {
+    const map: Record<string, Todo[]> = { pendientes: [], progreso: [], finalizadas: [] };
+    for (const t of todos) {
+      if (t.status === 'pendiente') map.pendientes.push(t);
+      else if (t.status === 'en_progreso' || t.status === 'revision') map.progreso.push(t);
+      else map.finalizadas.push(t);
+    }
+    return map;
+  }, [todos]);
 
   const handleReview = async (t: Todo, approve: boolean) => {
     setActionError(null);
@@ -128,6 +109,30 @@ export function TodosPage() {
     else void refresh();
   };
 
+  /** Soltar una tarjeta en una columna: la mueve al destino de esa columna. */
+  const handleDrop = async (col: (typeof COLUMNS)[number], todoId: string) => {
+    setDragId(null);
+    setOverCol(null);
+    const t = todos.find((x) => x.id === todoId);
+    if (!t) return;
+    if (t.status === col.statuses[0] || (col.id === 'progreso' && t.status === 'en_progreso')) return;
+    if (!canMove(t)) {
+      setActionError('Esa tarea está asignada: solo la mueve quien la creó o el dueño.');
+      return;
+    }
+    setActionError(null);
+    // Rutinaria que cae en Finalizadas: se completa (y se regenera la próxima).
+    if (t.is_routine && col.target === 'finalizada') {
+      const { error } = await completeRoutine(t.id);
+      if (error) setActionError(error);
+      else void refresh();
+      return;
+    }
+    const { error } = await moveTodo(t.id, col.target);
+    if (error) setActionError(error);
+    else void refresh();
+  };
+
   const handleDelete = async () => {
     if (!toDelete) return;
     setDeleting(true);
@@ -139,7 +144,31 @@ export function TodosPage() {
   };
 
   // ---- Formulario nueva tarea ----
-  const TodoForm = ({ onSubmit }: { onSubmit: (d: FormData) => void }) => {
+  interface FormData {
+    title: string;
+    description: string;
+    assigneeUserId: string | null;
+    needsReview: boolean;
+    reviewerUserId: string | null;
+    isRoutine: boolean;
+    cadence: TodoCadence;
+  }
+
+  const handleSubmit = async (d: FormData) => {
+    if (!businessId) return;
+    setFormSubmitting(true);
+    setFormError('');
+    const { error } = await createTodo(businessId, d);
+    setFormSubmitting(false);
+    if (error) {
+      setFormError(error);
+      return;
+    }
+    setFormOpen(false);
+    void refresh();
+  };
+
+  const TodoForm = () => {
     const [title, setTitle] = React.useState('');
     const [description, setDescription] = React.useState('');
     const [assignee, setAssignee] = React.useState('');
@@ -152,7 +181,7 @@ export function TodosPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit({
+          void handleSubmit({
             title,
             description,
             assigneeUserId: assignee || null,
@@ -203,11 +232,7 @@ export function TodosPage() {
         </div>
 
         <label className="flex items-center gap-2 text-sm" style={{ color: 'var(--ed-ink)' }}>
-          <input
-            type="checkbox"
-            checked={needsReview}
-            onChange={(e) => setNeedsReview(e.target.checked)}
-          />
+          <input type="checkbox" checked={needsReview} onChange={(e) => setNeedsReview(e.target.checked)} />
           Requiere revisión
         </label>
         {needsReview && (
@@ -276,30 +301,6 @@ export function TodosPage() {
     );
   };
 
-  interface FormData {
-    title: string;
-    description: string;
-    assigneeUserId: string | null;
-    needsReview: boolean;
-    reviewerUserId: string | null;
-    isRoutine: boolean;
-    cadence: TodoCadence;
-  }
-
-  const handleSubmit = async (d: FormData) => {
-    if (!businessId) return;
-    setFormSubmitting(true);
-    setFormError('');
-    const { error } = await createTodo(businessId, d);
-    setFormSubmitting(false);
-    if (error) {
-      setFormError(error);
-      return;
-    }
-    setFormOpen(false);
-    void refresh();
-  };
-
   // ---- Tarjeta ----
   const card = (t: Todo) => {
     const movable = canMove(t);
@@ -310,19 +311,31 @@ export function TodosPage() {
     return (
       <div
         key={t.id}
-        className="px-4 py-3"
-        style={{ borderTop: '1px solid var(--ed-hairline)' }}
+        draggable
+        onDragStart={(e) => {
+          setDragId(t.id);
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', t.id);
+        }}
+        onDragEnd={() => { setDragId(null); setOverCol(null); }}
+        className="px-3.5 py-3 rounded-2xl border mb-2 transition-opacity"
+        style={{
+          background: 'var(--ed-surface)',
+          borderColor: dragId === t.id ? 'var(--color-accent-fill)' : 'var(--ed-hairline)',
+          opacity: dragId === t.id ? 0.5 : 1,
+          cursor: 'grab',
+        }}
       >
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold" style={{ color: 'var(--ed-ink)' }}>
               {t.title}
               {t.is_routine && (
                 <span
-                  className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide align-middle"
+                  className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide align-middle"
                   style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)' }}
                 >
-                  Rutinaria · {cadenceLabel(t.routine_cadence)}
+                  {cadenceLabel(t.routine_cadence)}
                 </span>
               )}
             </p>
@@ -337,25 +350,26 @@ export function TodosPage() {
               ) : (
                 <span className="text-[11px]" style={{ color: 'var(--ed-muted)' }}>Sin asignar</span>
               )}
-              {t.needs_review && (
-                <span className="text-[11px]" style={{ color: '#B45309' }}>
-                  Revisión: {t.reviewer_name || 'jefe'}
+              {t.status === 'revision' && (
+                <span className="text-[11px] font-semibold" style={{ color: '#B45309' }}>
+                  En revisión: {t.reviewer_name || 'jefe'}
                 </span>
               )}
-              <span className="text-[11px]" style={{ color: 'var(--ed-muted)' }}>
-                por {t.created_by_name}
-              </span>
+              {t.needs_review && t.status !== 'revision' && (
+                <span className="text-[11px]" style={{ color: '#B45309' }}>
+                  Pide revisión ({t.reviewer_name || 'jefe'})
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Acciones */}
           <div className="flex items-center gap-1.5 shrink-0">
             {t.status === 'revision' && isReviewer ? (
               <>
                 <button
                   type="button"
                   onClick={() => void handleReview(t, false)}
-                  className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors"
+                  className="px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors"
                   style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)', border: '1px solid var(--ed-hairline)' }}
                 >
                   Devolver
@@ -363,7 +377,7 @@ export function TodosPage() {
                 <button
                   type="button"
                   onClick={() => void handleReview(t, true)}
-                  className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-white transition-colors"
+                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-white transition-colors"
                   style={{ background: 'var(--color-accent-fill)' }}
                 >
                   Aprobar
@@ -375,7 +389,7 @@ export function TodosPage() {
                   <button
                     type="button"
                     onClick={() => void handleCompleteRoutine(t)}
-                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-white transition-colors"
+                    className="px-2 py-1 rounded-lg text-[11px] font-semibold text-white transition-colors"
                     style={{ background: 'var(--color-accent-fill)' }}
                   >
                     Completar
@@ -384,35 +398,12 @@ export function TodosPage() {
                   <button
                     type="button"
                     onClick={() => void handleTake(t)}
-                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors"
+                    className="px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors"
                     style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink)', border: '1px solid var(--ed-hairline)' }}
                   >
                     Tomar
                   </button>
                 ) : null}
-                {movable && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Mover antes"
-                      title={movable ? undefined : 'Solo quien la creó o el dueño'}
-                      onClick={() => void handleMove(t, -1)}
-                      className="flex items-center justify-center w-8 h-8 rounded-xl transition-colors"
-                      style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)', border: '1px solid var(--ed-hairline)' }}
-                    >
-                      ←
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Mover después"
-                      onClick={() => void handleMove(t, 1)}
-                      className="flex items-center justify-center w-8 h-8 rounded-xl transition-colors"
-                      style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)', border: '1px solid var(--ed-hairline)' }}
-                    >
-                      →
-                    </button>
-                  </>
-                )}
               </>
             )}
             {canDelete && (
@@ -420,10 +411,10 @@ export function TodosPage() {
                 type="button"
                 aria-label="Borrar tarea"
                 onClick={() => setToDelete(t)}
-                className="flex items-center justify-center w-8 h-8 rounded-xl transition-colors"
+                className="flex items-center justify-center w-7 h-7 rounded-lg transition-colors"
                 style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-muted)', border: '1px solid var(--ed-hairline)' }}
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" />
                 </svg>
               </button>
@@ -434,13 +425,14 @@ export function TodosPage() {
     );
   };
 
-  const content = (
-    <div className="max-w-3xl mx-auto">
+  // ---- Tablero ----
+  const board = (
+    <div className="max-w-6xl mx-auto">
       <div className="flex items-start justify-between gap-4 mb-5">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--ed-ink)' }}>Tareas</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--ed-muted)' }}>
-            Lo pendiente del negocio, en tres pasos.
+            Arrastá las tarjetas de columna para moverlas.
           </p>
         </div>
         <button
@@ -457,25 +449,6 @@ export function TodosPage() {
         </button>
       </div>
 
-      {/* Solapas */}
-      <div className="flex items-center gap-1.5 mb-5 overflow-x-auto">
-        {TABS.map((tb) => (
-          <button
-            key={tb.id}
-            type="button"
-            onClick={() => setTab(tb.id)}
-            className="px-3.5 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors"
-            style={
-              tab === tb.id
-                ? { background: 'var(--color-accent-fill)', color: '#fff' }
-                : { background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)', border: '1px solid var(--ed-hairline)' }
-            }
-          >
-            {tb.label}
-          </button>
-        ))}
-      </div>
-
       {actionError && (
         <div className="text-sm rounded-2xl px-4 py-3 mb-4 border" style={{ background: 'rgba(244,63,94,0.08)', borderColor: 'rgba(244,63,94,0.25)', color: 'var(--color-danger-600, #BE123C)' }}>
           {actionError}
@@ -487,33 +460,58 @@ export function TodosPage() {
       ) : loadError ? (
         <div className="text-center py-16 text-sm" style={{ color: 'var(--ed-muted)' }}>{loadError}</div>
       ) : (
-        <div className="space-y-5">
-          {tab === 'pendientes' && routines.length > 0 && (
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--ed-muted)' }}>
-                Tareas rutinarias
-              </p>
-              <div className="rounded-3xl border overflow-hidden" style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}>
-                {routines.map(card)}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+          {COLUMNS.map((col) => {
+            const list = byColumn[col.id];
+            const routines = list.filter((t) => t.is_routine);
+            const normal = list.filter((t) => !t.is_routine);
+            return (
+              <div
+                key={col.id}
+                onDragOver={(e) => { e.preventDefault(); setOverCol(col.id); }}
+                onDragLeave={() => setOverCol((c) => (c === col.id ? null : c))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const id = e.dataTransfer.getData('text/plain') || dragId;
+                  if (id) void handleDrop(col, id);
+                }}
+                className="rounded-3xl border p-3 transition-colors"
+                style={{
+                  background: overCol === col.id ? 'var(--ed-surface-hover)' : 'var(--ed-paper)',
+                  borderColor: overCol === col.id ? 'var(--color-accent-fill)' : 'var(--ed-hairline)',
+                  minHeight: 160,
+                }}
+              >
+                <div className="flex items-center justify-between px-1.5 mb-3">
+                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ed-muted)' }}>
+                    {col.label}
+                  </p>
+                  <span
+                    className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold"
+                    style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)' }}
+                  >
+                    {list.length}
+                  </span>
+                </div>
+
+                {col.id === 'pendientes' && routines.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider px-1.5 mb-1.5" style={{ color: 'var(--ed-muted)' }}>
+                      Rutinarias
+                    </p>
+                    {routines.map(card)}
+                  </div>
+                )}
+                {normal.length === 0 && routines.length === 0 ? (
+                  <p className="px-1.5 py-6 text-center text-xs" style={{ color: 'var(--ed-muted)' }}>
+                    {col.id === 'finalizadas' ? 'Nada terminado todavía.' : 'Soltá una tarjeta acá.'}
+                  </p>
+                ) : (
+                  normal.map(card)
+                )}
               </div>
-            </div>
-          )}
-          <div>
-            {tab === 'pendientes' && routines.length > 0 && (
-              <p className="text-xs font-bold uppercase tracking-wider mb-2 mt-4" style={{ color: 'var(--ed-muted)' }}>
-                Pendientes
-              </p>
-            )}
-            <div className="rounded-3xl border overflow-hidden" style={{ borderColor: 'var(--ed-hairline)', background: 'var(--ed-surface)' }}>
-              {normal.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm" style={{ color: 'var(--ed-muted)' }}>
-                  Nada por acá. 🎉
-                </p>
-              ) : (
-                normal.map(card)
-              )}
-            </div>
-          </div>
+            );
+          })}
         </div>
       )}
 
@@ -532,7 +530,7 @@ export function TodosPage() {
           <h3 id="todo-form-title" className="text-lg font-bold mb-5" style={{ color: 'var(--ed-ink)' }}>
             Nueva tarea
           </h3>
-          <TodoForm onSubmit={(d) => void handleSubmit(d)} />
+          <TodoForm />
         </Modal>
       )}
 
@@ -549,10 +547,9 @@ export function TodosPage() {
   );
 
   if (isAlm) {
-    // Almacenes: página propia con vuelta al POS.
     return (
       <div className="min-h-screen p-4 sm:p-6" style={{ background: 'var(--ed-paper)' }}>
-        <div className="max-w-3xl mx-auto">
+        <div className="max-w-6xl mx-auto">
           <button
             type="button"
             onClick={() => navigate('/almacenes')}
@@ -561,7 +558,7 @@ export function TodosPage() {
           >
             ← Volver al almacén
           </button>
-          {content}
+          {board}
         </div>
       </div>
     );
@@ -569,7 +566,7 @@ export function TodosPage() {
 
   return (
     <DashboardLayout currentTab="tareas">
-      {content}
+      {board}
     </DashboardLayout>
   );
 }
