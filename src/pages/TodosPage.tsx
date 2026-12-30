@@ -23,10 +23,10 @@ import {
 } from '@/services/todoService';
 
 /** Columnas del tablero: cada una agrupa estados y tiene su destino al soltar. */
-const COLUMNS: { id: string; label: string; statuses: string[]; target: 'pendiente' | 'en_progreso' | 'finalizada' }[] = [
-  { id: 'pendientes', label: 'Pendientes', statuses: ['pendiente'], target: 'pendiente' },
-  { id: 'progreso', label: 'En progreso · Revisión', statuses: ['en_progreso', 'revision'], target: 'en_progreso' },
-  { id: 'finalizadas', label: 'Finalizadas', statuses: ['finalizada'], target: 'finalizada' },
+const COLUMNS: { id: string; label: string; statuses: string[]; target: 'pendiente' | 'en_progreso' | 'finalizada'; color: string }[] = [
+  { id: 'pendientes', label: 'Pendientes', statuses: ['pendiente'], target: 'pendiente', color: '#d97706' },
+  { id: 'progreso', label: 'En progreso · Revisión', statuses: ['en_progreso', 'revision'], target: 'en_progreso', color: '#2563eb' },
+  { id: 'finalizadas', label: 'Finalizadas', statuses: ['finalizada'], target: 'finalizada', color: '#16a34a' },
 ];
 
 /** Inicio del período actual según la cadencia (para el reset de rutinarias). */
@@ -319,7 +319,7 @@ export function TodosPage() {
   };
 
   // ---- Tarjeta ----
-  const card = (t: Todo) => {
+  const card = (t: Todo, accent?: string) => {
     const movable = canMove(t);
     const isReviewer =
       t.status === 'revision' &&
@@ -335,10 +335,12 @@ export function TodosPage() {
           e.dataTransfer.setData('text/plain', t.id);
         }}
         onDragEnd={() => { setDragId(null); setOverCol(null); }}
-        className="px-3.5 py-3 rounded-2xl border mb-2 transition-opacity"
+        className="px-3.5 py-3 rounded-2xl border mb-2 transition-all hover:shadow-md hover:-translate-y-px"
         style={{
           background: 'var(--ed-surface)',
           borderColor: dragId === t.id ? 'var(--color-accent-fill)' : 'var(--ed-hairline)',
+          borderLeft: accent ? `3px solid ${accent}` : undefined,
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
           opacity: dragId === t.id ? 0.5 : 1,
           cursor: 'grab',
         }}
@@ -472,15 +474,21 @@ export function TodosPage() {
           {/* Rutinas: checklist que se tacha y se resetea por período (arriba) */}
           <div
             className="rounded-3xl border p-3 mb-4"
-            style={{ background: 'var(--ed-paper)', borderColor: 'var(--ed-hairline)' }}
+            style={{ background: 'color-mix(in srgb, var(--ed-surface-hover) 45%, transparent)', borderColor: 'var(--ed-hairline)' }}
           >
             <div className="flex items-center justify-between px-1.5 mb-3">
-              <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ed-muted)' }}>
+              <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ed-ink-soft)' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17 2l4 4-4 4" />
+                  <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                  <path d="M7 22l-4-4 4-4" />
+                  <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                </svg>
                 Rutinas
               </p>
               <span
                 className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold"
-                style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)' }}
+                style={{ background: 'var(--color-accent-fill, #f43f5e)1a', color: 'var(--color-accent-fill, #f43f5e)' }}
               >
                 {routines.filter((t) => !routineDone(t)).length}
               </span>
@@ -496,14 +504,14 @@ export function TodosPage() {
                 return (
                   <div
                     key={t.id}
-                    className="flex items-center gap-2.5 px-1.5 py-2 rounded-xl"
-                    style={{ background: 'var(--ed-surface)' }}
+                    className="flex items-center gap-2.5 px-2.5 py-2.5 rounded-2xl border transition-all hover:shadow-sm"
+                    style={{ background: 'var(--ed-surface)', borderColor: 'var(--ed-hairline)' }}
                   >
                     <button
                       type="button"
                       onClick={() => void handleToggleRoutine(t)}
                       aria-label={done ? 'Reabrir rutina' : 'Completar rutina'}
-                      className="flex items-center justify-center w-6 h-6 rounded-full border-2 shrink-0 transition-colors"
+                      className="flex items-center justify-center w-6 h-6 rounded-full border-2 shrink-0 transition-all hover:scale-110"
                       style={
                         done
                           ? { background: 'var(--color-accent-fill)', borderColor: 'var(--color-accent-fill)', color: '#fff' }
@@ -524,16 +532,19 @@ export function TodosPage() {
                       >
                         {t.title}
                       </p>
-                      <p className="text-[10px]" style={{ color: 'var(--ed-muted)' }}>
+                      <span
+                        className="inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
+                        style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-muted)' }}
+                      >
                         {cadenceLabel(t.routine_cadence)}
-                      </p>
+                      </span>
                     </div>
                     {(t.created_by === myId || isOwner) && (
                       <button
                         type="button"
                         aria-label="Borrar rutina"
                         onClick={() => setToDelete(t)}
-                        className="flex items-center justify-center w-6 h-6 rounded-lg shrink-0"
+                        className="flex items-center justify-center w-6 h-6 rounded-lg shrink-0 transition-colors hover:text-[#BE123C]"
                         style={{ color: 'var(--ed-muted)' }}
                       >
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -563,18 +574,19 @@ export function TodosPage() {
                 }}
                 className="rounded-3xl border p-3 transition-colors"
                 style={{
-                  background: overCol === col.id ? 'var(--ed-surface-hover)' : 'var(--ed-paper)',
+                  background: overCol === col.id ? 'var(--ed-surface-hover)' : 'color-mix(in srgb, var(--ed-surface-hover) 45%, transparent)',
                   borderColor: overCol === col.id ? 'var(--color-accent-fill)' : 'var(--ed-hairline)',
                   minHeight: 160,
                 }}
               >
                 <div className="flex items-center justify-between px-1.5 mb-3">
-                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ed-muted)' }}>
+                  <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ed-ink-soft)' }}>
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: col.color }} />
                     {col.label}
                   </p>
                   <span
                     className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold"
-                    style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)' }}
+                    style={{ background: `${col.color}1a`, color: col.color }}
                   >
                     {list.length}
                   </span>
@@ -585,7 +597,7 @@ export function TodosPage() {
                     {col.id === 'finalizadas' ? 'Nada terminado todavía.' : 'Soltá una tarjeta acá.'}
                   </p>
                 ) : (
-                  list.map(card)
+                  list.map((t) => card(t, col.color))
                 )}
               </div>
             );
