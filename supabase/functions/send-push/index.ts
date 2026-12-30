@@ -75,6 +75,8 @@ Deno.serve(async (req) => {
     user_id?: string;
     invitation_id?: string;
     business_name?: string;
+    todo_id?: string;
+    todo_title?: string;
   };
   try {
     payload = await req.json();
@@ -94,7 +96,7 @@ Deno.serve(async (req) => {
   let subsQuery = supabase
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth");
-  if (type === "team_invite" && payload.user_id) {
+  if ((type === "team_invite" || type === "todo_assigned") && payload.user_id) {
     subsQuery = subsQuery.eq("user_id", payload.user_id);
   } else {
     subsQuery = subsQuery.eq("business_id", businessId);
@@ -210,6 +212,14 @@ Deno.serve(async (req) => {
     body = `${bizName} te invita. Entrá a Neudi para aceptar o rechazar.`;
     tag = `team-inv-${payload.invitation_id ?? businessId}`;
     url = "/";
+  } else if (type === "todo_assigned") {
+    // Lo dispara el trigger de todos (068) al asignar una tarea.
+    title = "📋 Nueva tarea asignada";
+    body = [payload.todo_title, payload.business_name ? `en ${payload.business_name}` : null]
+      .filter(Boolean)
+      .join(" · ");
+    tag = `todo-${payload.todo_id ?? businessId}`;
+    url = "/tareas";
   } else {
     return Response.json({ error: `Unknown type: ${type}` }, { status: 400 });
   }
