@@ -8,10 +8,11 @@ import { InvitationBanner } from '@/components/common/InvitationBanner';
 import { Menu, Moon, Sun, X, RefreshCw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Trash2, LayoutGrid, List, Camera, Pencil, Receipt, Volume2, VolumeX } from 'lucide-react';
 import { isUiSoundEnabled, setUiSoundEnabled, playClick, playCheckout } from '@/lib/uiSound';
 import { visibleBusinesses } from '@/lib/hiddenBusinesses';
+import { TodosBoard } from '@/pages/TodosPage';
 import * as XLSX from 'xlsx';
 import './pos.css';
 
-type Tab = 'caja' | 'stock' | 'ventas' | 'clientes' | 'reportes' | 'equipo';
+type Tab = 'caja' | 'stock' | 'ventas' | 'clientes' | 'reportes' | 'equipo' | 'tareas';
 
 /** Busqueda insensible a acentos y mayúsculas/minúsculas */
 const normTxt = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -230,7 +231,10 @@ export function PosPage() {
   const businessId = almBiz?.businessId ?? null;
   const pos = usePos(businessId);
 
-  const [tab, setTab] = React.useState<Tab>('caja');
+  // ?tareas=1 abre el tablero al entrar (redirección desde /tareas)
+  const [tab, setTab] = React.useState<Tab>(() =>
+    new URLSearchParams(window.location.search).has('tareas') ? 'tareas' : 'caja',
+  );
   const [scan, setScan] = React.useState('');
 
   const [method, setMethod] = React.useState('efectivo');
@@ -824,7 +828,7 @@ export function PosPage() {
 
   // Acceso por sección: null = todo; si hay lista, solo lo listado (caja siempre)
   const can = React.useCallback((s: string) => {
-    if (s === 'caja') return true;
+    if (s === 'caja' || s === 'tareas') return true;
     const p = permsMap[user?.id ?? ''];
     return !p ? true : p.includes(s);
   }, [permsMap, user]);
@@ -1421,7 +1425,13 @@ export function PosPage() {
               </nav>
               <div className="al-drawer-sep" />
               <nav className="al-drawer-nav">
-                <a className="al-drawer-item" href="/tareas">Tareas</a>
+                <button
+                  type="button"
+                  className={`al-drawer-item ${tab === 'tareas' ? 'al-drawer-active' : ''}`}
+                  onClick={() => { setTab('tareas'); if (window.innerWidth < 900) setSidebarOpen(false); }}
+                >
+                  Tareas
+                </button>
               </nav>
               <div className="al-drawer-sep" />
               <nav className="al-drawer-nav">
@@ -1923,6 +1933,25 @@ export function PosPage() {
               </div>
             )}
           </section>
+        )}
+
+        {tab === 'tareas' && (
+          // Mismo tablero que Agenda, con la paleta del POS (se remapean
+          // las variables del tema del tablero a las del almacenes).
+          <div
+            style={{
+              '--ed-paper': 'var(--al-bg)',
+              '--ed-surface': 'var(--al-surface)',
+              '--ed-surface-hover': 'var(--al-primary-soft)',
+              '--ed-hairline': 'var(--al-hairline)',
+              '--ed-ink': 'var(--al-ink)',
+              '--ed-ink-soft': 'var(--al-ink-soft)',
+              '--ed-muted': 'var(--al-ink-soft)',
+              '--color-accent-fill': 'var(--al-primary)',
+            } as React.CSSProperties}
+          >
+            <TodosBoard />
+          </div>
         )}
 
         {tab === 'reportes' && (

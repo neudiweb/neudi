@@ -73,6 +73,9 @@ function TypeHostRedirect() {
     const isAlm = biz.productCode === 'almacenes';
     if (isAlm && location.pathname === '/agenda') {
       navigate('/almacenes', { replace: true });
+    } else if (isAlm && location.pathname === '/tareas') {
+      // Tareas vive dentro del POS de almacenes (pestaña), no suelta.
+      navigate('/almacenes?tareas=1', { replace: true });
     } else if (!isAlm && location.pathname === '/almacenes') {
       navigate('/agenda', { replace: true });
     }

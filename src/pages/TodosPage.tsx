@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useNavigate } from 'react-router-dom';
+
 import { useAuth } from '@/contexts/AuthContext';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/common/States';
@@ -50,15 +50,12 @@ function routineDone(t: Todo): boolean {
 
 /**
  * To-do por negocio (066): tablero de 3 columnas con arrastre de
- * tarjetas (kanban). Compartida entre Agenda (dentro del
- * DashboardLayout) y Almacenes (página propia con vuelta al POS).
+ * tarjetas (kanban). Se usa embebido: Agenda lo envuelve con
+ * DashboardLayout (TodosPage) y Almacenes lo monta como pestaña
+ * dentro del POS (PosPage), cada uno con su estética.
  */
-export function TodosPage() {
+export function TodosBoard() {
   const { user, businessId, role } = useAuth();
-  const navigate = useNavigate();
-
-  const biz = (user?.businesses ?? []).find((b) => b.businessId === businessId);
-  const isAlm = biz?.productCode === 'almacenes';
 
   const [todos, setTodos] = React.useState<Todo[]>([]);
   const [members, setMembers] = React.useState<TeamMember[]>([]);
@@ -436,7 +433,7 @@ export function TodosPage() {
   };
 
   // ---- Tablero ----
-  const board = (
+  return (
     <div className="max-w-6xl mx-auto">
       <div className="flex items-start justify-between gap-4 mb-5">
         <div>
@@ -636,28 +633,13 @@ export function TodosPage() {
       )}
     </div>
   );
+}
 
-  if (isAlm) {
-    return (
-      <div className="min-h-screen p-4 sm:p-6" style={{ background: 'var(--ed-paper)' }}>
-        <div className="max-w-6xl mx-auto">
-          <button
-            type="button"
-            onClick={() => navigate('/almacenes')}
-            className="flex items-center gap-1.5 text-sm font-medium mb-4"
-            style={{ color: 'var(--ed-ink-soft)' }}
-          >
-            ← Volver al almacén
-          </button>
-          {board}
-        </div>
-      </div>
-    );
-  }
-
+/** Agenda: el tablero dentro del layout del dashboard. */
+export function TodosPage() {
   return (
     <DashboardLayout currentTab="tareas">
-      {board}
+      <TodosBoard />
     </DashboardLayout>
   );
 }
