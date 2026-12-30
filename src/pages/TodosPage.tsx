@@ -17,6 +17,7 @@ import {
   takeTodo,
   reviewTodo,
   completeRoutine,
+  uncompleteRoutine,
   deleteTodo,
   cadenceLabel,
 } from '@/services/todoService';
@@ -27,6 +28,25 @@ const COLUMNS: { id: string; label: string; statuses: string[]; target: 'pendien
   { id: 'progreso', label: 'En progreso · Revisión', statuses: ['en_progreso', 'revision'], target: 'en_progreso' },
   { id: 'finalizadas', label: 'Finalizadas', statuses: ['finalizada'], target: 'finalizada' },
 ];
+
+/** Inicio del período actual según la cadencia (para el reset de rutinarias). */
+function periodStart(d: Date, cadence: TodoCadence): Date {
+  if (cadence === 'diaria') return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if (cadence === 'semanal') {
+    const day = (d.getDay() + 6) % 7; // lunes = 0
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - day);
+  }
+  return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
+/** Una rutinaria está "hecha" si se completó dentro del período actual. */
+function routineDone(t: Todo): boolean {
+  return (
+    t.status === 'finalizada' &&
+    !!t.last_completed_at &&
+    new Date(t.last_completed_at) >= periodStart(new Date(), t.routine_cadence)
+  );
+}
 
 /**
  * To-do por negocio (066): tablero de 3 columnas con arrastre de
@@ -81,12 +101,15 @@ export function TodosPage() {
   const byColumn = React.useMemo(() => {
     const map: Record<string, Todo[]> = { pendientes: [], progreso: [], finalizadas: [] };
     for (const t of todos) {
+      if (t.is_routine) continue; // las rutinarias viven en su checklist
       if (t.status === 'pendiente') map.pendientes.push(t);
       else if (t.status === 'en_progreso' || t.status === 'revision') map.progreso.push(t);
       else map.finalizadas.push(t);
     }
     return map;
   }, [todos]);
+
+  const routines = React.useMemo(() => todos.filter((t) => t.is_routine), [todos]);
 
   const handleReview = async (t: Todo, approve: boolean) => {
     setActionError(null);
@@ -98,13 +121,6 @@ export function TodosPage() {
   const handleTake = async (t: Todo) => {
     setActionError(null);
     const { error } = await takeTodo(t.id);
-    if (error) setActionError(error);
-    else void refresh();
-  };
-
-  const handleCompleteRoutine = async (t: Todo) => {
-    setActionError(null);
-    const { error } = await completeRoutine(t.id);
     if (error) setActionError(error);
     else void refresh();
   };
@@ -121,14 +137,15 @@ export function TodosPage() {
       return;
     }
     setActionError(null);
-    // Rutinaria que cae en Finalizadas: se completa (y se regenera la próxima).
-    if (t.is_routine && col.target === 'finalizada') {
-      const { error } = await completeRoutine(t.id);
-      if (error) setActionError(error);
-      else void refresh();
-      return;
-    }
     const { error } = await moveTodo(t.id, col.target);
+    if (error) setActionError(error);
+    else void refresh();
+  };
+
+  /** Tachar/destachar una rutinaria del período actual. */
+  const handleToggleRoutine = async (t: Todo) => {
+    setActionError(null);
+    const { error } = routineDone(t) ? await uncompleteRoutine(t.id) : await completeRoutine(t.id);
     if (error) setActionError(error);
     else void refresh();
   };
@@ -385,16 +402,7 @@ export function TodosPage() {
               </>
             ) : t.status === 'finalizada' ? null : (
               <>
-                {t.is_routine ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleCompleteRoutine(t)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-semibold text-white transition-colors"
-                    style={{ background: 'var(--color-accent-fill)' }}
-                  >
-                    Completar
-                  </button>
-                ) : t.assignee_user_id === null && t.status === 'pendiente' ? (
+                {t.assignee_user_id === null && t.status === 'pendiente' ? (
                   <button
                     type="button"
                     onClick={() => void handleTake(t)}
@@ -460,11 +468,86 @@ export function TodosPage() {
       ) : loadError ? (
         <div className="text-center py-16 text-sm" style={{ color: 'var(--ed-muted)' }}>{loadError}</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
+          {/* Rutinas: checklist que se tacha y se resetea por período */}
+          <div
+            className="rounded-3xl border p-3"
+            style={{ background: 'var(--ed-paper)', borderColor: 'var(--ed-hairline)', minHeight: 160 }}
+          >
+            <div className="flex items-center justify-between px-1.5 mb-3">
+              <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ed-muted)' }}>
+                Rutinas
+              </p>
+              <span
+                className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold"
+                style={{ background: 'var(--ed-surface-hover)', color: 'var(--ed-ink-soft)' }}
+              >
+                {routines.filter((t) => !routineDone(t)).length}
+              </span>
+            </div>
+            {routines.length === 0 ? (
+              <p className="px-1.5 py-6 text-center text-xs" style={{ color: 'var(--ed-muted)' }}>
+                Creá una tarea rutinaria y aparece acá.
+              </p>
+            ) : (
+              routines.map((t) => {
+                const done = routineDone(t);
+                return (
+                  <div
+                    key={t.id}
+                    className="flex items-center gap-2.5 px-1.5 py-2 rounded-xl mb-1"
+                    style={{ background: 'var(--ed-surface)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleRoutine(t)}
+                      aria-label={done ? 'Reabrir rutina' : 'Completar rutina'}
+                      className="flex items-center justify-center w-6 h-6 rounded-full border-2 shrink-0 transition-colors"
+                      style={
+                        done
+                          ? { background: 'var(--color-accent-fill)', borderColor: 'var(--color-accent-fill)', color: '#fff' }
+                          : { borderColor: 'var(--ed-hairline)', color: 'transparent' }
+                      }
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 6L9 17l-5-5" />
+                      </svg>
+                    </button>
+                    <div className="flex-1 min-w-0">
+                      <p
+                        className="text-sm font-medium truncate"
+                        style={{
+                          color: done ? 'var(--ed-muted)' : 'var(--ed-ink)',
+                          textDecoration: done ? 'line-through' : 'none',
+                        }}
+                      >
+                        {t.title}
+                      </p>
+                      <p className="text-[10px]" style={{ color: 'var(--ed-muted)' }}>
+                        {cadenceLabel(t.routine_cadence)}
+                      </p>
+                    </div>
+                    {(t.created_by === myId || isOwner) && (
+                      <button
+                        type="button"
+                        aria-label="Borrar rutina"
+                        onClick={() => setToDelete(t)}
+                        className="flex items-center justify-center w-6 h-6 rounded-lg shrink-0"
+                        style={{ color: 'var(--ed-muted)' }}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                          <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7h14z" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
           {COLUMNS.map((col) => {
             const list = byColumn[col.id];
-            const routines = list.filter((t) => t.is_routine);
-            const normal = list.filter((t) => !t.is_routine);
             return (
               <div
                 key={col.id}
@@ -494,20 +577,12 @@ export function TodosPage() {
                   </span>
                 </div>
 
-                {col.id === 'pendientes' && routines.length > 0 && (
-                  <div className="mb-3">
-                    <p className="text-[10px] font-bold uppercase tracking-wider px-1.5 mb-1.5" style={{ color: 'var(--ed-muted)' }}>
-                      Rutinarias
-                    </p>
-                    {routines.map(card)}
-                  </div>
-                )}
-                {normal.length === 0 && routines.length === 0 ? (
+                {list.length === 0 ? (
                   <p className="px-1.5 py-6 text-center text-xs" style={{ color: 'var(--ed-muted)' }}>
                     {col.id === 'finalizadas' ? 'Nada terminado todavía.' : 'Soltá una tarjeta acá.'}
                   </p>
                 ) : (
-                  normal.map(card)
+                  list.map(card)
                 )}
               </div>
             );

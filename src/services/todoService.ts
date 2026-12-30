@@ -125,9 +125,16 @@ export async function reviewTodo(todoId: string, approve: boolean): Promise<{ er
   return {};
 }
 
-/** Completar una rutinaria: cierra esta y crea la próxima. */
+/** Completar una rutinaria del período actual (se tacha). */
 export async function completeRoutine(todoId: string): Promise<{ error?: string }> {
   const { error } = await (supabase as any).rpc('complete_routine', { p_todo_id: todoId });
+  if (error) return { error: mapRpcError(error.message) };
+  return {};
+}
+
+/** Reabrir una rutinaria del período actual. */
+export async function uncompleteRoutine(todoId: string): Promise<{ error?: string }> {
+  const { error } = await (supabase as any).rpc('uncomplete_routine', { p_todo_id: todoId });
   if (error) return { error: mapRpcError(error.message) };
   return {};
 }
