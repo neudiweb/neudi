@@ -468,11 +468,11 @@ export function TodosPage() {
       ) : loadError ? (
         <div className="text-center py-16 text-sm" style={{ color: 'var(--ed-muted)' }}>{loadError}</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
-          {/* Rutinas: checklist que se tacha y se resetea por período */}
+        <>
+          {/* Rutinas: checklist que se tacha y se resetea por período (arriba) */}
           <div
-            className="rounded-3xl border p-3"
-            style={{ background: 'var(--ed-paper)', borderColor: 'var(--ed-hairline)', minHeight: 160 }}
+            className="rounded-3xl border p-3 mb-4"
+            style={{ background: 'var(--ed-paper)', borderColor: 'var(--ed-hairline)' }}
           >
             <div className="flex items-center justify-between px-1.5 mb-3">
               <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ed-muted)' }}>
@@ -490,12 +490,13 @@ export function TodosPage() {
                 Creá una tarea rutinaria y aparece acá.
               </p>
             ) : (
-              routines.map((t) => {
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+              {routines.map((t) => {
                 const done = routineDone(t);
                 return (
                   <div
                     key={t.id}
-                    className="flex items-center gap-2.5 px-1.5 py-2 rounded-xl mb-1"
+                    className="flex items-center gap-2.5 px-1.5 py-2 rounded-xl"
                     style={{ background: 'var(--ed-surface)' }}
                   >
                     <button
@@ -542,10 +543,12 @@ export function TodosPage() {
                     )}
                   </div>
                 );
-              })
+              })}
+              </div>
             )}
           </div>
 
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           {COLUMNS.map((col) => {
             const list = byColumn[col.id];
             return (
@@ -587,7 +590,8 @@ export function TodosPage() {
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
       {formOpen && (
